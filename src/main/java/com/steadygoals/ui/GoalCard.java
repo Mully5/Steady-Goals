@@ -1,0 +1,492 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals.ui;
+
+import com.steadygoals.SteadyGoalsConfig;
+import com.steadygoals.SteadyGoalsPlugin;
+import com.steadygoals.model.DailyPlan;
+import com.steadygoals.model.DayRecord;
+import com.steadygoals.model.Goal;
+import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.GoalKind;
+import com.steadygoals.model.ResetClock;
+import com.steadygoals.model.SourceType;
+import com.steadygoals.util.OsrsFormat;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.function.IntConsumer;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.border.EmptyBorder;
+import net.runelite.api.Experience;
+import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.components.ProgressBar;
+
+/**
+ * One task in the side panel.
+ * <ul>
+ *   <li>Collapsed: title row (expand arrow, name, favourite star, up/down arrows) and today's bar.</li>
+ *   <li>Expanded: due-date goals add the overall bar, "xx d left" and a daily history chart;
+ *   daily tasks add their reset time and how many of the last 7 days were done.</li>
+ *   <li>Done for today / completed: grey, title only until expanded.</li>
+ * </ul>
+ * Outline: gold for favourites, red when behind, green when ahead, otherwise the category colour
+ * (daily tasks light grey, due-date goals blue).
+ */
+class GoalCard extends JPanel
+{
+	private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
+	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+	private static final Font SYMBOL_FONT = new Font(Font.DIALOG, Font.PLAIN, 11);
+
+	private final Goal goal;
+	private final DailyPlan plan;
+	private final SteadyGoalsConfig config;
+	private final SteadyGoalsPlugin plugin;
+	private final boolean compact;
+	private final boolean done;
+	private final Color category;
+	private final JPopupMenu menu;
+
+	/**
+	 * @param onToggleExpand called when the expand arrow is clicked
+	 * @param onMove         called with -1 (up) or +1 (down) when an arrow is clicked
+	 */
+	GoalCard(Goal goal, DailyPlan plan, SteadyGoalsConfig config, SteadyGoalsPlugin plugin,
+		boolean expanded, Runnable onToggleExpand, IntConsumer onMove)
+	{
+		this.goal = goal;
+		this.plan = plan;
+		this.config = config;
+		this.plugin = plugin;
+		this.compact = config.compactNumbers();
+		this.done = plan.isDoneToday() || plan.isComplete();
+		this.category = done ? config.doneColour()
+			: goal.kind == GoalKind.DAILY ? config.dailyColour() : config.goalColour();
+		this.menu = buildMenu();
+
+		setLayout(new BorderLayout(0, 4));
+		setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(2, 2, 2, 2, outlineColour()),
+			BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 4, 0, 0, category),
+				new EmptyBorder(4, 4, 5, 4))));
+
+		add(titleRow(expanded, onToggleExpand, onMove), BorderLayout.NORTH);
+
+		JPanel body = new JPanel();
+		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+		body.setOpaque(false);
+		if (!done || expanded)
+		{
+			addRow(body, todayBar());
+		}
+		if (expanded)
+		{
+			addDetails(body);
+		}
+		if (body.getComponentCount() > 0)
+		{
+			add(body, BorderLayout.CENTER);
+		}
+
+		setComponentPopupMenu(menu);
+		setToolTipText("Right-click to edit, update or delete");
+	}
+
+	private Color outlineColour()
+	{
+		if (done)
+		{
+			return config.doneColour();
+		}
+		if (goal.favourite)
+		{
+			return config.favouriteColour();
+		}
+		if (plan.isOverdue() || plan.getSchedule() == DailyPlan.Schedule.BEHIND)
+		{
+			return config.behindColour();
+		}
+		if (plan.getSchedule() == DailyPlan.Schedule.AHEAD)
+		{
+			return config.aheadColour();
+		}
+		return category;
+	}
+
+	// ---------------------------------------------------------------- title row
+
+	private JPanel titleRow(boolean expanded, Runnable onToggleExpand, IntConsumer onMove)
+	{
+		JPanel row = new JPanel(new BorderLayout(4, 0));
+		row.setOpaque(false);
+
+		JLabel arrow = symbol(expanded ? "▾" : "▸", expanded ? "Collapse" : "Expand");
+		onClick(arrow, onToggleExpand);
+		row.add(arrow, BorderLayout.WEST);
+
+		JLabel title = new JLabel(goal.name);
+		title.setFont(FontManager.getRunescapeBoldFont());
+		title.setForeground(done ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
+		onClick(title, onToggleExpand);
+		row.add(title, BorderLayout.CENTER);
+
+		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+		buttons.setOpaque(false);
+
+		JLabel star = symbol(goal.favourite ? "★" : "☆", goal.favourite ? "Remove from favourites" : "Add to favourites");
+		star.setForeground(goal.favourite ? config.favouriteColour() : ColorScheme.LIGHT_GRAY_COLOR);
+		onClick(star, () -> plugin.setFavourite(goal.id, !goal.favourite));
+		buttons.add(star);
+
+		JLabel up = symbol("▲", "Move up (resets at midnight)");
+		onClick(up, () -> onMove.accept(-1));
+		buttons.add(up);
+
+		JLabel down = symbol("▼", "Move down (resets at midnight)");
+		onClick(down, () -> onMove.accept(1));
+		buttons.add(down);
+
+		row.add(buttons, BorderLayout.EAST);
+		return row;
+	}
+
+	private JLabel symbol(String text, String tooltip)
+	{
+		JLabel label = new JLabel(text);
+		label.setFont(SYMBOL_FONT);
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		label.setToolTipText(tooltip);
+		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		return label;
+	}
+
+	/**
+	 * Left click runs the action; right click still opens the card's menu.
+	 */
+	private void onClick(JComponent c, Runnable action)
+	{
+		c.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mousePressed(MouseEvent e)
+			{
+				if (e.isPopupTrigger())
+				{
+					menu.show(c, e.getX(), e.getY());
+				}
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				if (e.isPopupTrigger())
+				{
+					menu.show(c, e.getX(), e.getY());
+				}
+				else if (e.getButton() == MouseEvent.BUTTON1)
+				{
+					action.run();
+				}
+			}
+		});
+	}
+
+	// ---------------------------------------------------------------- today bar
+
+	private JComponent todayBar()
+	{
+		Color fill = done ? config.doneColour().brighter() : category;
+
+		if (goal.source == SourceType.GAME_DAILY)
+		{
+			String text = !goal.hasValue() ? "Log in to check" : plan.isDoneToday() ? "Done for today" : "Not done yet";
+			return withMenu(new TodayBar(goal.hasValue() && plan.isDoneToday() ? 1 : 0, 1, -1, fill, text, null, null, false));
+		}
+		if (!plan.hasData())
+		{
+			String text = goal.source == SourceType.BOSS_KC ? "Waiting for a kill (right-click to set KC)" : "Log in to load progress";
+			return withMenu(new TodayBar(0, 1, -1, fill, text, null, null, false));
+		}
+		if (plan.isComplete())
+		{
+			return withMenu(new TodayBar(1, 1, -1, fill, "Complete!", null, null, false));
+		}
+		if (plan.isOverdue())
+		{
+			return withMenu(new TodayBar(0, 1, -1, config.behindColour(),
+				"Overdue: " + amount(plan.getRemaining()) + unit() + " left", null, null, false));
+		}
+
+		String text = amount(plan.getTodayProgress()) + " / " + amount(plan.getBaseDaily()) + unit();
+		String adjust = null;
+		Color adjustColour = null;
+		boolean bold = false;
+		long adj = plan.getAdjustment();
+		if (adj > 0)
+		{
+			adjust = "(" + signed(adj) + ")";
+			adjustColour = config.behindColour();
+		}
+		else if (adj < 0)
+		{
+			adjust = "(" + signed(adj) + ")";
+			adjustColour = config.aheadColour();
+			bold = true;
+		}
+		return withMenu(new TodayBar(plan.getTodayProgress(), plan.getBarFull(), plan.getBarMarker(),
+			fill, text, adjust, adjustColour, bold));
+	}
+
+	private JComponent withMenu(JComponent c)
+	{
+		c.setComponentPopupMenu(menu);
+		return c;
+	}
+
+	// ---------------------------------------------------------------- expanded details
+
+	private void addDetails(JPanel body)
+	{
+		if (goal.kind == GoalKind.DEADLINE)
+		{
+			if (goal.hasValue())
+			{
+				addRow(body, overallBar());
+			}
+			addRow(body, smallLabel(daysLeftText()));
+			if (goal.hasValue() && !plan.isComplete())
+			{
+				addRow(body, withMenu(new HistoryChart(goal.history, goal.startEpochDay, goal.dayEpochDay,
+					plan.getTodayProgress(), plan.getBaseDaily(), category)));
+			}
+		}
+		else
+		{
+			addRow(body, smallLabel(goal.resetClock == ResetClock.GAME_RESET
+				? "Resets at the game reset (" + gameResetLocalTime() + ")"
+				: "Resets at midnight"));
+			addRow(body, smallLabel(lastWeekText()));
+		}
+	}
+
+	/**
+	 * Stack rows at their own height, full width, with a small gap between them.
+	 */
+	private static void addRow(JPanel body, JComponent row)
+	{
+		if (body.getComponentCount() > 0)
+		{
+			body.add(Box.createRigidArea(new Dimension(0, 3)));
+		}
+		row.setAlignmentX(Component.LEFT_ALIGNMENT);
+		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+		body.add(row);
+	}
+
+	private ProgressBar overallBar()
+	{
+		long span = Math.max(1, goal.target - goal.startValue);
+		long gained = Math.max(0, Math.min(span, goal.currentValue - goal.startValue));
+		int percent = (int) (gained * 100 / span);
+
+		ProgressBar bar = new ProgressBar();
+		bar.setMaximumValue(100);
+		bar.setValue(percent);
+		bar.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		bar.setForeground(plan.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : category);
+		if (goal.source == SourceType.SKILL_LEVEL)
+		{
+			int level = Experience.getLevelForXp((int) Math.min(Integer.MAX_VALUE, goal.currentValue));
+			bar.setCenterLabel("Lvl " + level + " / " + goal.targetLevel + " (" + percent + "%)");
+		}
+		else
+		{
+			bar.setCenterLabel(amount(goal.currentValue) + " / " + amount(goal.target) + " (" + percent + "%)");
+		}
+		bar.setComponentPopupMenu(menu);
+		return bar;
+	}
+
+	private String daysLeftText()
+	{
+		LocalDate due = LocalDate.ofEpochDay(goal.endEpochDay);
+		if (plan.isComplete())
+		{
+			return "Finished";
+		}
+		if (plan.isOverdue())
+		{
+			return "Was due " + DUE_FORMAT.format(due);
+		}
+		long days = plan.hasData() ? plan.getDaysLeft() : goal.endEpochDay - goal.dayEpochDay + 1;
+		return days + " d left (due " + DUE_FORMAT.format(due) + ")";
+	}
+
+	private String lastWeekText()
+	{
+		int doneDays = plan.isDoneToday() ? 1 : 0;
+		if (goal.history != null)
+		{
+			for (DayRecord r : goal.history)
+			{
+				if (r.done && r.day > goal.dayEpochDay - 7)
+				{
+					doneDays++;
+				}
+			}
+		}
+		return "Done " + doneDays + " of the last 7 days";
+	}
+
+	private JLabel smallLabel(String text)
+	{
+		JLabel label = new JLabel(text);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		label.setComponentPopupMenu(menu);
+		return label;
+	}
+
+	private static String gameResetLocalTime()
+	{
+		// 00:00 UTC shown in the player's time zone; daylight saving is handled by the zone rules.
+		Instant nextReset = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+		return TIME_FORMAT.format(nextReset.atZone(ZoneId.systemDefault()));
+	}
+
+	// ---------------------------------------------------------------- formatting
+
+	private String amount(long value)
+	{
+		return goal.source.isKillCount() ? Long.toString(value) : OsrsFormat.amount(value, compact);
+	}
+
+	private String signed(long value)
+	{
+		return goal.source.isKillCount() ? (value > 0 ? "+" : "") + value : OsrsFormat.signed(value, compact);
+	}
+
+	private String unit()
+	{
+		switch (goal.source)
+		{
+			case SKILL_XP:
+			case SKILL_LEVEL:
+				return " XP";
+			case BOSS_KC:
+				return " KC";
+			case POINTS:
+				return " pts";
+			default:
+				return "";
+		}
+	}
+
+	// ---------------------------------------------------------------- menu
+
+	private JPopupMenu buildMenu()
+	{
+		JPopupMenu m = new JPopupMenu();
+
+		JMenuItem edit = new JMenuItem("Edit...");
+		edit.addActionListener(e ->
+		{
+			GoalDraft draft = GoalEditor.show(this, goal);
+			if (draft != null)
+			{
+				plugin.updateGoal(goal.id, draft);
+			}
+		});
+		m.add(edit);
+
+		if (goal.source == SourceType.BOSS_KC || goal.source == SourceType.MANUAL)
+		{
+			JMenuItem set = new JMenuItem(goal.source == SourceType.BOSS_KC ? "Set current KC..." : "Set progress...");
+			set.addActionListener(e -> promptValue());
+			m.add(set);
+		}
+
+		JMenuItem fav = new JMenuItem(goal.favourite ? "Remove from favourites" : "Add to favourites");
+		fav.addActionListener(e -> plugin.setFavourite(goal.id, !goal.favourite));
+		m.add(fav);
+
+		m.addSeparator();
+
+		JMenuItem delete = new JMenuItem("Delete...");
+		delete.addActionListener(e ->
+		{
+			int answer = JOptionPane.showConfirmDialog(this, "Delete \"" + goal.name + "\"?", "Delete goal",
+				JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+			if (answer == JOptionPane.YES_OPTION)
+			{
+				plugin.removeGoal(goal.id);
+			}
+		});
+		m.add(delete);
+		return m;
+	}
+
+	private void promptValue()
+	{
+		String label = goal.source == SourceType.BOSS_KC ? "Current KC:" : "Current amount:";
+		String initial = goal.hasValue() ? Long.toString(goal.currentValue) : "";
+		Object input = JOptionPane.showInputDialog(this, label, goal.name, JOptionPane.PLAIN_MESSAGE, null, null, initial);
+		if (input == null)
+		{
+			return;
+		}
+		Long value = OsrsFormat.parse(input.toString());
+		if (value == null)
+		{
+			JOptionPane.showMessageDialog(this, "That isn't a number.", goal.name, JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+		plugin.setManualValue(goal.id, value);
+	}
+}

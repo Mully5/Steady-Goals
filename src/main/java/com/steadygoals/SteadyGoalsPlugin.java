@@ -1,0 +1,313 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals;
+
+import com.steadygoals.model.Goal;
+import com.steadygoals.model.GoalDraft;
+import com.steadygoals.ui.SteadyGoalsPanel;
+import com.steadygoals.util.KillCountParser;
+import com.google.inject.Provides;
+import java.awt.image.BufferedImage;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.events.StatChanged;
+import net.runelite.api.events.VarbitChanged;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.task.Schedule;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.ImageUtil;
+
+/**
+ * Steady Goals: splits long goals into a daily chore list.
+ * <p>
+ * Read-only. It listens to stat, varbit and chat events and never sends input,
+ * clicks, menu actions or anything else to the game.
+ */
+@PluginDescriptor(
+	name = "Steady Goals",
+	description = "Split long goals into daily chores with due dates",
+	tags = {"goal", "daily", "task", "todo", "tracker", "planner", "kc", "tithe"}
+)
+public class SteadyGoalsPlugin extends Plugin
+{
+	@Inject
+	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
+	@Inject
+	private GoalTracker tracker;
+
+	private SteadyGoalsPanel panel;
+	private NavigationButton navButton;
+
+	// Only touched on the client thread.
+	private boolean refreshOnNextTick;
+	private boolean freshLogin;
+
+	@Provides
+	SteadyGoalsConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(SteadyGoalsConfig.class);
+	}
+
+	@Override
+	protected void startUp()
+	{
+		panel = injector.getInstance(SteadyGoalsPanel.class);
+		panel.setPlugin(this);
+
+		BufferedImage icon = ImageUtil.loadImageResource(getClass(), "icon.png");
+		navButton = NavigationButton.builder()
+			.tooltip("Steady Goals")
+			.icon(icon)
+			.priority(7)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navButton);
+
+		tracker.load();
+		clientThread.invokeLater(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				// Enabled mid-session: varbits are current, so treat it like a fresh login.
+				refreshOnNextTick = true;
+				freshLogin = true;
+			}
+		});
+		refreshPanel();
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		tracker.unload();
+		clientToolbar.removeNavigation(navButton);
+		navButton = null;
+		panel = null;
+		refreshOnNextTick = false;
+		freshLogin = false;
+	}
+
+	// ---------------------------------------------------------------- events
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		// Switching accounts: save the old account's goals, load the new one's.
+		tracker.unload();
+		tracker.load();
+		refreshOnNextTick = true;
+		refreshPanel();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		GameState state = event.getGameState();
+		if (state == GameState.LOGGED_IN)
+		{
+			refreshOnNextTick = true;
+			freshLogin = true;
+		}
+		else if (state == GameState.LOGIN_SCREEN)
+		{
+			tracker.save();
+		}
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		if (refreshOnNextTick)
+		{
+			refreshOnNextTick = false;
+			tracker.refreshFromClient(freshLogin);
+			freshLogin = false;
+		}
+		if (tracker.consumeUiDirty())
+		{
+			refreshPanel();
+		}
+	}
+
+	@Subscribe
+	public void onStatChanged(StatChanged event)
+	{
+		tracker.onSkillXp(event.getSkill(), event.getXp());
+	}
+
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		int varbitId = event.getVarbitId();
+		if (varbitId != -1)
+		{
+			if (tracker.watchesVarbit(varbitId))
+			{
+				tracker.onVarbitChanged(varbitId, event.getValue());
+			}
+		}
+		else if (tracker.watchesVarp(event.getVarpId()))
+		{
+			tracker.onVarpChanged(event.getVarpId(), event.getValue());
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		ChatMessageType type = event.getType();
+		if (type != ChatMessageType.GAMEMESSAGE && type != ChatMessageType.SPAM)
+		{
+			return;
+		}
+		KillCountParser.Result kc = KillCountParser.parse(event.getMessage());
+		if (kc != null)
+		{
+			tracker.onKillCount(kc.boss, kc.kc);
+		}
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (SteadyGoalsConfig.GROUP.equals(event.getGroup()))
+		{
+			tracker.markUiDirty();
+			refreshPanel();
+		}
+	}
+
+	/**
+	 * Once a minute: roll goals over at their reset time and save any progress.
+	 * Saving here (not on every XP drop) keeps config writes cheap.
+	 */
+	@Schedule(period = 1, unit = ChronoUnit.MINUTES)
+	public void minuteTick()
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.rolloverAll();
+			tracker.save();
+			if (tracker.consumeUiDirty())
+			{
+				refreshPanel();
+			}
+		});
+	}
+
+	// ---------------------------------------------------------------- panel actions (called from Swing)
+
+	public void addGoal(GoalDraft draft)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.add(draft);
+			refreshPanel();
+		});
+	}
+
+	public void updateGoal(String id, GoalDraft draft)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.update(id, draft);
+			refreshPanel();
+		});
+	}
+
+	public void setManualValue(String id, long value)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.setManualValue(id, value);
+			refreshPanel();
+		});
+	}
+
+	public void removeGoal(String id)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.remove(id);
+			refreshPanel();
+		});
+	}
+
+	public void setFavourite(String id, boolean favourite)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.setFavourite(id, favourite);
+			refreshPanel();
+		});
+	}
+
+	/**
+	 * Save today's manual order after an up/down arrow click. Resets at local midnight.
+	 */
+	public void setDayOrder(List<String> ids)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.setDayOrder(ids);
+			refreshPanel();
+		});
+	}
+
+	private void refreshPanel()
+	{
+		SteadyGoalsPanel p = panel;
+		if (p == null)
+		{
+			return;
+		}
+		boolean loaded = tracker.isLoaded();
+		List<Goal> goals = tracker.snapshot();
+		List<String> order = tracker.getDayOrder();
+		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order));
+	}
+}

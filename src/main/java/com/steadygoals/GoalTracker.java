@@ -1,0 +1,826 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals;
+
+import com.steadygoals.model.DailyPlan;
+import com.steadygoals.model.DayRecord;
+import com.steadygoals.model.Goal;
+import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.GoalKind;
+import com.steadygoals.model.ResetClock;
+import com.steadygoals.model.SourceType;
+import com.steadygoals.util.KillCountParser;
+import com.google.common.base.Strings;
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.inject.Inject;
+import javax.inject.Singleton;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.Experience;
+import net.runelite.api.GameState;
+import net.runelite.api.Skill;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
+import net.runelite.client.config.ConfigManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Owns the goal list for the logged-in account and keeps it up to date from game data.
+ * <p>
+ * Threading: every method that reads the game must be called on the client thread.
+ * Methods are synchronized so the Swing panel can take a snapshot safely at any time.
+ * Goals are stored per RuneScape account (RS profile), so alts keep separate lists.
+ */
+@Singleton
+public class GoalTracker
+{
+	private static final Logger log = LoggerFactory.getLogger(GoalTracker.class);
+
+	static final String DATA_KEY = "goals";
+	static final String ORDER_KEY = "dayOrder";
+
+	/**
+	 * Keep about a year of daily history per goal.
+	 */
+	private static final int HISTORY_DAYS = 366;
+
+	/**
+	 * Config group and key format used by RuneLite's Chat Commands plugin to remember KC.
+	 */
+	private static final String CHAT_COMMANDS_KC_GROUP = "killcount";
+
+	private static final Type GOAL_LIST = new TypeToken<List<Goal>>()
+	{
+	}.getType();
+
+	private final Client client;
+	private final ConfigManager configManager;
+	private final ChatMessageManager chatMessageManager;
+	private final SteadyGoalsConfig config;
+	private final Gson gson;
+
+	private final List<Goal> goals = new ArrayList<>();
+
+	/**
+	 * Today's manual order from the up/down arrows (goal ids). Resets at local midnight.
+	 */
+	private DayOrder dayOrder = new DayOrder();
+	private String profileKey;
+	private boolean dirty;
+	private boolean uiDirty;
+
+	@Inject
+	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
+		SteadyGoalsConfig config, Gson gson)
+	{
+		this.client = client;
+		this.configManager = configManager;
+		this.chatMessageManager = chatMessageManager;
+		this.config = config;
+		this.gson = gson;
+	}
+
+	// ---------------------------------------------------------------- storage
+
+	/**
+	 * Load the goals for the current RS profile. Safe to call when logged out (loads nothing).
+	 */
+	public synchronized void load()
+	{
+		goals.clear();
+		dayOrder = new DayOrder();
+		dirty = false;
+		uiDirty = true;
+		profileKey = configManager.getRSProfileKey();
+		if (profileKey == null)
+		{
+			return;
+		}
+
+		String orderJson = configManager.getConfiguration(SteadyGoalsConfig.GROUP, profileKey, ORDER_KEY);
+		if (!Strings.isNullOrEmpty(orderJson))
+		{
+			try
+			{
+				DayOrder loadedOrder = gson.fromJson(orderJson, DayOrder.class);
+				if (loadedOrder != null && loadedOrder.ids != null)
+				{
+					dayOrder = loadedOrder;
+				}
+			}
+			catch (JsonParseException e)
+			{
+				log.debug("Ignoring unreadable saved order", e);
+			}
+		}
+
+		String json = configManager.getConfiguration(SteadyGoalsConfig.GROUP, profileKey, DATA_KEY);
+		if (Strings.isNullOrEmpty(json))
+		{
+			return;
+		}
+
+		try
+		{
+			List<Goal> loaded = gson.fromJson(json, GOAL_LIST);
+			if (loaded != null)
+			{
+				for (Goal g : loaded)
+				{
+					if (g != null && g.kind != null && g.source != null && g.resetClock != null)
+					{
+						goals.add(g);
+					}
+				}
+			}
+		}
+		catch (JsonParseException e)
+		{
+			log.warn("Could not read saved goals, starting with an empty list", e);
+		}
+	}
+
+	/**
+	 * Write the goals back to the profile they were loaded from, if anything changed.
+	 * Saving to the remembered key (not the current one) means switching accounts can
+	 * never copy one account's goals onto another.
+	 */
+	public synchronized void save()
+	{
+		if (!dirty || profileKey == null)
+		{
+			return;
+		}
+		configManager.setConfiguration(SteadyGoalsConfig.GROUP, profileKey, DATA_KEY, gson.toJson(goals));
+		configManager.setConfiguration(SteadyGoalsConfig.GROUP, profileKey, ORDER_KEY, gson.toJson(dayOrder));
+		dirty = false;
+	}
+
+	public synchronized void unload()
+	{
+		save();
+		goals.clear();
+		profileKey = null;
+		uiDirty = true;
+	}
+
+	public synchronized boolean isLoaded()
+	{
+		return profileKey != null;
+	}
+
+	public synchronized List<Goal> snapshot()
+	{
+		List<Goal> copy = new ArrayList<>(goals.size());
+		for (Goal g : goals)
+		{
+			copy.add(g.copy());
+		}
+		return copy;
+	}
+
+	/**
+	 * @return true if the panel needs redrawing since the last call
+	 */
+	public synchronized boolean consumeUiDirty()
+	{
+		boolean was = uiDirty;
+		uiDirty = false;
+		return was;
+	}
+
+	public synchronized void markUiDirty()
+	{
+		uiDirty = true;
+	}
+
+	/**
+	 * Replaceable in tests to simulate the day changing.
+	 */
+	static Clock clock = Clock.systemDefaultZone();
+
+	public static long todayFor(Goal goal)
+	{
+		return goal.resetClock.dayOf(Instant.now(clock), clock.getZone()).toEpochDay();
+	}
+
+	// ---------------------------------------------------------------- edits (client thread)
+
+	public synchronized void add(GoalDraft draft)
+	{
+		Goal g = new Goal();
+		g.name = draft.name;
+		g.source = draft.source;
+		g.sourceKey = draft.sourceKey;
+		g.kind = draft.kind;
+		g.resetClock = draft.resetClock;
+
+		if (g.source == SourceType.GAME_DAILY)
+		{
+			// The game resets these itself, so they are always daily and follow the game clock.
+			g.kind = GoalKind.DAILY;
+			g.resetClock = ResetClock.GAME_RESET;
+		}
+
+		if (g.source == SourceType.SKILL_LEVEL && g.kind == GoalKind.DAILY)
+		{
+			// "Levels per day" does not make sense; a daily skill goal is XP per day.
+			g.source = SourceType.SKILL_XP;
+		}
+
+		applyTarget(g, draft.target);
+		long today = todayFor(g);
+		g.startEpochDay = today;
+		g.dayEpochDay = today;
+		g.endEpochDay = Math.max(today, draft.endEpochDay);
+
+		Long value = readCurrent(g, draft.knownValue);
+		if (value != null)
+		{
+			g.currentValue = value;
+			g.startValue = g.source == SourceType.GAME_DAILY ? 0 : value;
+			g.dayStartValue = g.startValue;
+		}
+		if (draft.targetIsGain && g.kind == GoalKind.DEADLINE)
+		{
+			if (value != null)
+			{
+				g.target = g.startValue + Math.max(1, draft.target);
+			}
+			else
+			{
+				g.pendingGain = Math.max(1, draft.target);
+			}
+		}
+
+		// Do not announce something that was already done before the goal existed.
+		DailyPlan plan = DailyPlan.of(g, today);
+		g.notifiedToday = plan.isDoneToday();
+		g.notifiedComplete = plan.isComplete();
+
+		goals.add(g);
+		changed();
+		save();
+	}
+
+	/**
+	 * Change a goal's name, target, end date, reset time or typed-in value.
+	 * The tracked source is fixed once created; delete and re-add to change it.
+	 */
+	public synchronized void update(String id, GoalDraft draft)
+	{
+		Goal g = find(id);
+		if (g == null)
+		{
+			return;
+		}
+		g.name = draft.name;
+		applyTarget(g, draft.target);
+		if (draft.targetIsGain && g.kind == GoalKind.DEADLINE)
+		{
+			if (g.hasValue())
+			{
+				g.target = g.startValue + Math.max(1, draft.target);
+			}
+			else
+			{
+				g.pendingGain = Math.max(1, draft.target);
+			}
+		}
+		if (g.kind == GoalKind.DEADLINE)
+		{
+			g.endEpochDay = Math.max(g.startEpochDay, draft.endEpochDay);
+		}
+		if (g.source != SourceType.GAME_DAILY && draft.resetClock != null && draft.resetClock != g.resetClock)
+		{
+			g.resetClock = draft.resetClock;
+			g.dayEpochDay = todayFor(g);
+		}
+		if (draft.knownValue != null)
+		{
+			setTypedValue(g, draft.knownValue);
+		}
+		g.notifiedComplete = g.notifiedComplete && g.isComplete();
+		changed();
+		save();
+	}
+
+	public synchronized void setManualValue(String id, long value)
+	{
+		Goal g = find(id);
+		if (g != null)
+		{
+			rollover(g, true);
+			setTypedValue(g, value);
+			notifyIfNeeded(g);
+			changed();
+			save();
+		}
+	}
+
+	public synchronized void remove(String id)
+	{
+		if (goals.removeIf(g -> g.id.equals(id)))
+		{
+			changed();
+			save();
+		}
+	}
+
+	public synchronized void setFavourite(String id, boolean favourite)
+	{
+		Goal g = find(id);
+		if (g != null && g.favourite != favourite)
+		{
+			g.favourite = favourite;
+			changed();
+			save();
+		}
+	}
+
+	/**
+	 * Today's manual order (goal ids, top first). Empty once local midnight has passed.
+	 */
+	public synchronized List<String> getDayOrder()
+	{
+		long today = LocalDate.now(clock).toEpochDay();
+		if (dayOrder.day != today)
+		{
+			return new ArrayList<>();
+		}
+		return new ArrayList<>(dayOrder.ids);
+	}
+
+	public synchronized void setDayOrder(List<String> ids)
+	{
+		dayOrder = new DayOrder();
+		dayOrder.day = LocalDate.now(clock).toEpochDay();
+		dayOrder.ids = new ArrayList<>(ids);
+		changed();
+		save();
+	}
+
+	// ---------------------------------------------------------------- game data (client thread)
+
+	/**
+	 * Re-read every automatically tracked value. Called on the first game tick after login.
+	 *
+	 * @param freshLogin true right after logging in, when the game has re-sent daily varbits
+	 */
+	public synchronized void refreshFromClient(boolean freshLogin)
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		for (Goal g : goals)
+		{
+			if (freshLogin)
+			{
+				g.staleUntilRelog = false;
+			}
+			Long value = readFromGame(g);
+			if (value != null)
+			{
+				applyValue(g, value);
+			}
+		}
+	}
+
+	public synchronized void onSkillXp(Skill skill, int xp)
+	{
+		for (Goal g : goals)
+		{
+			if ((g.source == SourceType.SKILL_XP || g.source == SourceType.SKILL_LEVEL)
+				&& skill.name().equals(g.sourceKey))
+			{
+				applyValue(g, xp);
+			}
+		}
+	}
+
+	public synchronized boolean watchesVarbit(int varbitId)
+	{
+		for (Goal g : goals)
+		{
+			if (varbitFor(g) == varbitId)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public synchronized boolean watchesVarp(int varpId)
+	{
+		for (Goal g : goals)
+		{
+			if (varpFor(g) == varpId)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public synchronized void onVarpChanged(int varpId, int value)
+	{
+		for (Goal g : goals)
+		{
+			if (varpFor(g) == varpId)
+			{
+				applyValue(g, value);
+			}
+		}
+	}
+
+	public synchronized void onVarbitChanged(int varbitId, int value)
+	{
+		for (Goal g : goals)
+		{
+			if (varbitFor(g) != varbitId)
+			{
+				continue;
+			}
+			if (g.source == SourceType.GAME_DAILY)
+			{
+				// A real change from the server, so the value is current again.
+				g.staleUntilRelog = false;
+				GameDaily daily = GameDaily.fromName(g.sourceKey);
+				applyValue(g, daily != null && daily.isDone(value) ? 1 : 0);
+			}
+			else
+			{
+				applyValue(g, value);
+			}
+		}
+	}
+
+	public synchronized void onKillCount(String boss, int kc)
+	{
+		String name = KillCountParser.normalise(boss);
+		for (Goal g : goals)
+		{
+			if (g.source != SourceType.BOSS_KC || !KillCountParser.normalise(g.sourceKey).equals(name))
+			{
+				continue;
+			}
+			if (!g.hasValue())
+			{
+				// First KC we have seen: count the kill that produced this message.
+				rollover(g, true);
+				g.currentValue = kc - 1;
+				g.dayStartValue = kc - 1;
+				if (g.startEpochDay == g.dayEpochDay)
+				{
+					g.startValue = kc - 1;
+				}
+			}
+			applyValue(g, kc);
+		}
+	}
+
+	/**
+	 * Move goals onto a new day when their reset time has passed. Called every minute.
+	 */
+	public synchronized void rolloverAll()
+	{
+		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+		for (Goal g : goals)
+		{
+			rollover(g, loggedIn);
+		}
+	}
+
+	// ---------------------------------------------------------------- internals
+
+	private void rollover(Goal g, boolean loggedIn)
+	{
+		long today = todayFor(g);
+		if (g.dayEpochDay == today)
+		{
+			return;
+		}
+		recordHistory(g);
+		g.dayEpochDay = today;
+		g.notifiedToday = false;
+		if (g.source == SourceType.GAME_DAILY)
+		{
+			g.dayStartValue = 0;
+			if (g.hasValue())
+			{
+				g.currentValue = 0;
+			}
+			// The game only clears these varbits on the next login.
+			g.staleUntilRelog = loggedIn;
+		}
+		else if (g.hasValue())
+		{
+			g.dayStartValue = g.currentValue;
+		}
+		changed();
+	}
+
+	/**
+	 * Store how the day that is ending went, for the history chart.
+	 */
+	private void recordHistory(Goal g)
+	{
+		if (!g.hasValue() || g.dayEpochDay <= 0)
+		{
+			return;
+		}
+		if (g.history == null)
+		{
+			g.history = new ArrayList<>();
+		}
+		DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
+		g.history.add(new DayRecord(g.dayEpochDay, plan.getTodayProgress(), plan.getDoneTarget(), plan.isDoneToday()));
+		long oldest = g.dayEpochDay - HISTORY_DAYS;
+		g.history.removeIf(r -> r.day <= oldest);
+	}
+
+	private void applyValue(Goal g, long value)
+	{
+		rollover(g, true);
+		if (g.source == SourceType.GAME_DAILY && g.staleUntilRelog)
+		{
+			return;
+		}
+
+		boolean firstRead = !g.hasValue();
+		if (firstRead)
+		{
+			g.dayStartValue = g.source == SourceType.GAME_DAILY ? 0 : value;
+			if (g.startEpochDay == g.dayEpochDay && g.source != SourceType.GAME_DAILY)
+			{
+				g.startValue = value;
+			}
+			if (g.pendingGain > 0)
+			{
+				g.target = g.startValue + g.pendingGain;
+				g.pendingGain = 0;
+			}
+		}
+		if (g.currentValue == value)
+		{
+			return;
+		}
+		g.currentValue = value;
+		if (value < g.dayStartValue)
+		{
+			// e.g. Tithe Farm points spent: count today's gains from the new balance.
+			g.dayStartValue = value;
+		}
+		changed();
+
+		if (firstRead)
+		{
+			DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
+			g.notifiedToday = plan.isDoneToday();
+			g.notifiedComplete = plan.isComplete();
+		}
+		else
+		{
+			notifyIfNeeded(g);
+		}
+	}
+
+	private void setTypedValue(Goal g, long value)
+	{
+		if (!g.hasValue())
+		{
+			g.dayStartValue = value;
+			if (g.startEpochDay == g.dayEpochDay)
+			{
+				g.startValue = value;
+			}
+		}
+		g.currentValue = value;
+		g.dayStartValue = Math.min(g.dayStartValue, value);
+	}
+
+	private void notifyIfNeeded(Goal g)
+	{
+		DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
+		if (plan.isComplete())
+		{
+			if (!g.notifiedComplete)
+			{
+				g.notifiedComplete = true;
+				g.notifiedToday = true;
+				if (config.notifyComplete())
+				{
+					sendChat("Goal complete: " + g.name + "!");
+				}
+			}
+			return;
+		}
+		if (plan.isDoneToday() && !g.notifiedToday)
+		{
+			g.notifiedToday = true;
+			if (config.notifyDoneToday())
+			{
+				sendChat(g.name + " is done for today.");
+			}
+		}
+	}
+
+	private void sendChat(String text)
+	{
+		String message = new ChatMessageBuilder()
+			.append(ChatColorType.HIGHLIGHT)
+			.append("Steady Goals: ")
+			.append(ChatColorType.NORMAL)
+			.append(text)
+			.build();
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(message)
+			.build());
+	}
+
+	private void applyTarget(Goal g, long target)
+	{
+		if (g.source == SourceType.GAME_DAILY)
+		{
+			g.target = 1;
+		}
+		else if (g.source == SourceType.SKILL_LEVEL && g.kind == GoalKind.DEADLINE)
+		{
+			int level = (int) Math.max(2, Math.min(Experience.MAX_REAL_LEVEL, target));
+			g.targetLevel = level;
+			g.target = Experience.getXpForLevel(level);
+		}
+		else
+		{
+			g.target = Math.max(1, target);
+		}
+	}
+
+	/**
+	 * Starting value for a new goal: typed value first, then the game, then Chat Commands' remembered KC.
+	 */
+	private Long readCurrent(Goal g, Long typed)
+	{
+		if (typed != null)
+		{
+			return typed;
+		}
+		if (g.source == SourceType.BOSS_KC)
+		{
+			if (!config.useChatCommandsKc())
+			{
+				return null;
+			}
+			String key = g.sourceKey.toLowerCase(Locale.ROOT).replace(":", "");
+			Integer kc = configManager.getRSProfileConfiguration(CHAT_COMMANDS_KC_GROUP, key, Integer.class);
+			return kc == null ? null : (long) kc;
+		}
+		if (g.source == SourceType.MANUAL)
+		{
+			return 0L;
+		}
+		return client.getGameState() == GameState.LOGGED_IN ? readFromGame(g) : null;
+	}
+
+	private Long readFromGame(Goal g)
+	{
+		switch (g.source)
+		{
+			case SKILL_XP:
+			case SKILL_LEVEL:
+			{
+				Skill skill = skillOf(g);
+				if (skill == null)
+				{
+					return null;
+				}
+				// Hitpoints never has 0 XP on a real account, so 0 means stats have not arrived yet.
+				if (client.getSkillExperience(Skill.HITPOINTS) == 0)
+				{
+					return null;
+				}
+				return (long) client.getSkillExperience(skill);
+			}
+			case POINTS:
+			{
+				PointSystem points = PointSystem.fromName(g.sourceKey);
+				if (points == null)
+				{
+					return null;
+				}
+				return (long) (points.isVarp() ? client.getVarpValue(points.getId()) : client.getVarbitValue(points.getId()));
+			}
+			case GAME_DAILY:
+			{
+				GameDaily daily = GameDaily.fromName(g.sourceKey);
+				if (daily == null)
+				{
+					return null;
+				}
+				return daily.isDone(client.getVarbitValue(daily.getVarbitId())) ? 1L : 0L;
+			}
+			default:
+				return null;
+		}
+	}
+
+	private static int varpFor(Goal g)
+	{
+		if (g.source == SourceType.POINTS)
+		{
+			PointSystem points = PointSystem.fromName(g.sourceKey);
+			return points != null && points.isVarp() ? points.getId() : -1;
+		}
+		return -1;
+	}
+
+	private static int varbitFor(Goal g)
+	{
+		if (g.source == SourceType.POINTS)
+		{
+			PointSystem points = PointSystem.fromName(g.sourceKey);
+			return points != null && !points.isVarp() ? points.getId() : -1;
+		}
+		if (g.source == SourceType.GAME_DAILY)
+		{
+			GameDaily daily = GameDaily.fromName(g.sourceKey);
+			return daily == null ? -1 : daily.getVarbitId();
+		}
+		return -1;
+	}
+
+	private static Skill skillOf(Goal g)
+	{
+		try
+		{
+			return Skill.valueOf(g.sourceKey);
+		}
+		catch (IllegalArgumentException e)
+		{
+			return null;
+		}
+	}
+
+	private Goal find(String id)
+	{
+		for (Goal g : goals)
+		{
+			if (g.id.equals(id))
+			{
+				return g;
+			}
+		}
+		return null;
+	}
+
+	private void changed()
+	{
+		dirty = true;
+		uiDirty = true;
+	}
+
+	/**
+	 * Saved form of today's manual order.
+	 */
+	static class DayOrder
+	{
+		long day;
+		List<String> ids = new ArrayList<>();
+	}
+}

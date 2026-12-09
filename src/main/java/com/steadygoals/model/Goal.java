@@ -1,0 +1,167 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals.model;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * One tracked goal. Plain fields so it serialises cleanly with RuneLite's Gson.
+ * Dates are stored as epoch days (LocalDate.toEpochDay) to avoid needing a Gson adapter.
+ * <p>
+ * Progress values are always "higher is better" longs: XP for skills (level goals are
+ * converted to the XP for that level), KC for bosses, point balance for minigame points,
+ * 0/1 for game dailies, and a free number for manual goals.
+ */
+public class Goal
+{
+	public String id = UUID.randomUUID().toString();
+	public String name = "";
+	public GoalKind kind = GoalKind.DEADLINE;
+	public SourceType source = SourceType.MANUAL;
+
+	/**
+	 * Skill name (net.runelite.api.Skill#name), boss name, GameDaily#name or PointSystem#name depending on source.
+	 */
+	public String sourceKey = "";
+
+	/**
+	 * For SKILL_LEVEL goals, the level the player chose. The target below is the XP for it.
+	 */
+	public int targetLevel;
+
+	public ResetClock resetClock = ResetClock.LOCAL_MIDNIGHT;
+
+	/**
+	 * DEADLINE: the value to reach. DAILY: the amount to gain each day.
+	 */
+	public long target;
+
+	/**
+	 * "Gain X XP" goals created before the starting XP was known: added to the start value on first read.
+	 */
+	public long pendingGain;
+
+	/**
+	 * Value when the goal was created (or when its parameters were last re-based).
+	 */
+	public long startValue;
+	public long startEpochDay;
+
+	/**
+	 * Last day (inclusive) of a DEADLINE goal. Unused for DAILY goals.
+	 */
+	public long endEpochDay;
+
+	/**
+	 * Latest known value. -1 until the plugin has read it at least once.
+	 */
+	public long currentValue = -1;
+
+	/**
+	 * Value at the start of the current day, and which day that is.
+	 */
+	public long dayStartValue;
+	public long dayEpochDay;
+
+	/**
+	 * GAME_DAILY only: set when the game reset passed while logged in. The game does not clear
+	 * these varbits until the next login, so the old "claimed" value must be ignored until then.
+	 */
+	public boolean staleUntilRelog;
+
+	/**
+	 * True once the "done for today" chat message has been sent for dayEpochDay.
+	 */
+	public boolean notifiedToday;
+
+	/**
+	 * True once the "goal complete" chat message has been sent.
+	 */
+	public boolean notifiedComplete;
+
+	/**
+	 * Favourites sit at the top of the list with a gold outline.
+	 */
+	public boolean favourite;
+
+	/**
+	 * One entry per finished day (most recent last), capped at about a year.
+	 */
+	public List<DayRecord> history = new ArrayList<>();
+
+	public boolean hasValue()
+	{
+		return currentValue >= 0;
+	}
+
+	public long todayProgress()
+	{
+		if (!hasValue())
+		{
+			return 0;
+		}
+		return Math.max(0, currentValue - dayStartValue);
+	}
+
+	public boolean isComplete()
+	{
+		return kind == GoalKind.DEADLINE && hasValue() && currentValue >= target;
+	}
+
+	public Goal copy()
+	{
+		Goal g = new Goal();
+		g.id = id;
+		g.name = name;
+		g.kind = kind;
+		g.source = source;
+		g.sourceKey = sourceKey;
+		g.targetLevel = targetLevel;
+		g.resetClock = resetClock;
+		g.target = target;
+		g.pendingGain = pendingGain;
+		g.startValue = startValue;
+		g.startEpochDay = startEpochDay;
+		g.endEpochDay = endEpochDay;
+		g.currentValue = currentValue;
+		g.dayStartValue = dayStartValue;
+		g.dayEpochDay = dayEpochDay;
+		g.staleUntilRelog = staleUntilRelog;
+		g.notifiedToday = notifiedToday;
+		g.notifiedComplete = notifiedComplete;
+		g.favourite = favourite;
+		g.history = new ArrayList<>();
+		if (history != null)
+		{
+			for (DayRecord r : history)
+			{
+				g.history.add(r.copy());
+			}
+		}
+		return g;
+	}
+}

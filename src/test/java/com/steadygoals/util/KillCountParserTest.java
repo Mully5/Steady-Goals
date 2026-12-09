@@ -1,0 +1,75 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals.util;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import org.junit.Test;
+
+public class KillCountParserTest
+{
+	@Test
+	public void parsesKillCount()
+	{
+		KillCountParser.Result r = KillCountParser.parse("Your Zulrah kill count is: <col=ff0000>1,152</col>.");
+		assertEquals("Zulrah", r.boss);
+		assertEquals(1152, r.kc);
+	}
+
+	@Test
+	public void parsesCompletionCount()
+	{
+		KillCountParser.Result r = KillCountParser.parse("Your Corrupted Gauntlet completion count is: <col=ff0000>12</col>.");
+		assertEquals("Corrupted Gauntlet", r.boss);
+		assertEquals(12, r.kc);
+	}
+
+	@Test
+	public void parsesCompletedRaid()
+	{
+		KillCountParser.Result r = KillCountParser.parse("Your completed Theatre of Blood count is: <col=ff0000>30</col>.");
+		assertEquals("Theatre of Blood", r.boss);
+	}
+
+	@Test
+	public void parsesCountFor()
+	{
+		KillCountParser.Result r = KillCountParser.parse("Your completion count for Tombs of Amascut: Expert Mode is: <col=ff0000>7</col>.");
+		assertEquals("Tombs of Amascut: Expert Mode", r.boss);
+		assertEquals(7, r.kc);
+	}
+
+	@Test
+	public void ignoresOtherMessages()
+	{
+		assertNull(KillCountParser.parse("You have a funny feeling like you're being followed."));
+	}
+
+	@Test
+	public void normalisesNames()
+	{
+		assertEquals(KillCountParser.normalise("Kree'arra"), KillCountParser.normalise("kreearra"));
+	}
+}
