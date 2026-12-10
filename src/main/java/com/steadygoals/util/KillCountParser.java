@@ -24,7 +24,11 @@
  */
 package com.steadygoals.util;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -87,10 +91,44 @@ public final class KillCountParser
 	}
 
 	/**
-	 * Compare boss names loosely: case, apostrophes and colons ignored.
+	 * Compare boss names loosely: case, apostrophes, colons, a leading "The" and a trailing "chest(s)" are ignored,
+	 * so "The Leviathan", "Leviathan", "Barrows" and "Barrows Chests" match the names the game and RuneLite use.
 	 */
 	public static String normalise(String boss)
 	{
-		return boss == null ? "" : boss.toLowerCase(Locale.ROOT).replaceAll("[':]", "").replaceAll("\\s+", " ").trim();
+		if (boss == null)
+		{
+			return "";
+		}
+		String n = boss.toLowerCase(Locale.ROOT).replaceAll("[':]", "").replaceAll("\\s+", " ").trim();
+		if (n.startsWith("the "))
+		{
+			n = n.substring(4);
+		}
+		if (n.endsWith(" chests"))
+		{
+			n = n.substring(0, n.length() - 7);
+		}
+		else if (n.endsWith(" chest"))
+		{
+			n = n.substring(0, n.length() - 6);
+		}
+		return n;
+	}
+
+	/**
+	 * Keys RuneLite's Chat Commands plugin may have stored this boss's KC under (it lower-cases its own
+	 * boss names, e.g. "barrows chests", "leviathan").
+	 */
+	public static List<String> chatCommandsKeys(String boss)
+	{
+		Set<String> keys = new LinkedHashSet<>();
+		String plain = boss.toLowerCase(Locale.ROOT).replace(":", "").trim();
+		keys.add(plain);
+		String n = normalise(boss);
+		keys.add(n);
+		keys.add("the " + n);
+		keys.add(n + " chests");
+		return new ArrayList<>(keys);
 	}
 }

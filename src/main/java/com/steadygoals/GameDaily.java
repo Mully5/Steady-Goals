@@ -24,6 +24,7 @@
  */
 package com.steadygoals;
 
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 
 /**
@@ -32,14 +33,14 @@ import net.runelite.api.gameval.VarbitID;
  */
 public enum GameDaily
 {
-	ZAFF_BATTLESTAVES("Zaff's battlestaves", VarbitID.ZAFF_LAST_CLAIMED),
-	BERT_SAND("Bert's buckets of sand", VarbitID.YANILLE_SAND_CLAIMED),
-	CROMPERTY_ESSENCE("Cromperty's pure essence", VarbitID.ARDOUGNE_FREE_ESSENCE),
-	LUNDAIL_RUNES("Lundail's random runes", VarbitID.LUNDAIL_LAST_CLAIMED),
-	FLAX_BOWSTRINGS("Flax keeper's bowstrings", VarbitID.SEERS_FREE_FLAX),
-	RANTZ_ARROWS("Rantz's ogre arrows", VarbitID.WESTERN_RANTZ_ARROWS),
-	THIRUS_DYNAMITE("Thirus's dynamite", VarbitID.KOUREND_FREE_DYNAMITE),
-	KINGDOM_APPROVAL("Miscellania approval at 100%", VarbitID.MISC_APPROVAL)
+	ZAFF_BATTLESTAVES("Zaff's battlestaves", VarbitID.ZAFF_LAST_CLAIMED, ItemID.BATTLESTAFF),
+	BERT_SAND("Bert's buckets of sand", VarbitID.YANILLE_SAND_CLAIMED, ItemID.BUCKET_SAND),
+	CROMPERTY_ESSENCE("Cromperty's pure essence", VarbitID.ARDOUGNE_FREE_ESSENCE, ItemID.BLANKRUNE_HIGH),
+	LUNDAIL_RUNES("Lundail's random runes", VarbitID.LUNDAIL_LAST_CLAIMED, ItemID.NATURERUNE),
+	FLAX_BOWSTRINGS("Flax keeper's bowstrings", VarbitID.SEERS_FREE_FLAX, ItemID.BOW_STRING),
+	RANTZ_ARROWS("Rantz's ogre arrows", VarbitID.WESTERN_RANTZ_ARROWS, ItemID.OGRE_ARROW),
+	THIRUS_DYNAMITE("Thirus's dynamite", VarbitID.KOUREND_FREE_DYNAMITE, ItemID.LOVAKENGJ_DYNAMITE_FUSED),
+	KINGDOM_APPROVAL("Miscellania approval at 100%", VarbitID.MISC_APPROVAL, ItemID.COINS)
 		{
 			@Override
 			public boolean isDone(int value)
@@ -54,10 +55,21 @@ public enum GameDaily
 	private final String label;
 	private final int varbitId;
 
-	GameDaily(String label, int varbitId)
+	private final int iconItemId;
+
+	GameDaily(String label, int varbitId, int iconItemId)
 	{
 		this.label = label;
 		this.varbitId = varbitId;
+		this.iconItemId = iconItemId;
+	}
+
+	/**
+	 * Item shown as the default icon for this task.
+	 */
+	public int getIconItemId()
+	{
+		return iconItemId;
 	}
 
 	public int getVarbitId()

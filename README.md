@@ -23,8 +23,10 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress.
+- **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss or item.
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
-- Goals are saved separately for each account.
+- Goals are saved separately for each account, with automatic daily backups. **...** lets you export goals to a file,
+  import them again, or restore a backup. Saved goals that can't be read are never overwritten.
 
 This plugin only reads game information. It never clicks, types or acts in the game for you.
 
@@ -32,5 +34,5 @@ This plugin only reads game information. It never clicks, types or acts in the g
 
 1. Open the panel from the sidebar (calendar icon).
 2. Click **+ Add goal**, pick what it tracks, set a target and a due date (or choose "Every day").
-3. Click the arrow on a card to expand it, the star to favourite it, and the up/down arrows to reorder.
+3. Click a card to expand it, the star to favourite it, and the up/down arrows to reorder.
 4. Right-click a card to edit it, set your current KC or delete it.

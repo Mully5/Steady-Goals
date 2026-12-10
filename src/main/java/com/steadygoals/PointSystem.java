@@ -24,6 +24,7 @@
  */
 package com.steadygoals;
 
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
@@ -36,20 +37,32 @@ import net.runelite.api.gameval.VarbitID;
  */
 public enum PointSystem
 {
-	TITHE_FARM("Tithe Farm points", VarbitID.HOSIDIUS_TITHE_REWARDPOINTS, false),
-	SLAYER("Slayer points", VarbitID.SLAYER_POINTS, false),
-	NIGHTMARE_ZONE("Nightmare Zone points", VarPlayerID.NZONE_REWARDPOINTS, true),
-	GIANTS_FOUNDRY("Giants' Foundry reward points", VarPlayerID.GIANTS_FOUNDRY_REWARD_SHOP_POINTS, true);
+	TITHE_FARM("Tithe Farm points", VarbitID.HOSIDIUS_TITHE_REWARDPOINTS, false, "skill:FARMING"),
+	SLAYER("Slayer points", VarbitID.SLAYER_POINTS, false, "skill:SLAYER"),
+	NIGHTMARE_ZONE("Nightmare Zone points", VarPlayerID.NZONE_REWARDPOINTS, true,
+		"item:" + ItemID.NZONE4DOSEABSORPTIONPOTION),
+	GIANTS_FOUNDRY("Giants' Foundry reward points", VarPlayerID.GIANTS_FOUNDRY_REWARD_SHOP_POINTS, true,
+		"item:" + ItemID.GIANTS_FOUNDRY_COLOSSAL_BLADE);
 
 	private final String label;
 	private final int id;
 	private final boolean varp;
+	private final String icon;
 
-	PointSystem(String label, int id, boolean varp)
+	PointSystem(String label, int id, boolean varp, String icon)
 	{
 		this.label = label;
 		this.id = id;
 		this.varp = varp;
+		this.icon = icon;
+	}
+
+	/**
+	 * Default icon for goals that track these points.
+	 */
+	public String getIcon()
+	{
+		return icon;
 	}
 
 	public int getId()

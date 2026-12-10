@@ -41,6 +41,56 @@ Assumptions made in v1 (change if wrong):
 - Goals are saved per account (RuneScape profile).
 - Progress gained while playing without RuneLite (e.g. mobile) counts toward the goal on next login, and toward that day's amount.
 
+## Before the first Plugin Hub submission (added 2026-12-09)
+
+### Release process (decided by Mully 2026-12-09)
+Every version goes through the same steps:
+1. Build the new version (e.g. 1.2.1) and test it internally.
+2. Once it's tested, do a **code clean-up / consolidation** pass, release it as the next number (1.2.2) and test it again.
+3. Release that publicly, or make another fix version (1.2.3) first if testing finds errors.
+Status: first clean-up pass done as **1.1.4** (2026-12-09), on top of 1.1.3:
+- Saving, loading, backups and import/export moved out of GoalTracker into their own class, `data/GoalStore`
+  (GoalTracker went from 1,268 to about 1,000 lines).
+- The panel's "..." menu (export / import / restore) moved into `ui/DataMenu`.
+- Shared wording (units, amounts, "Mining XP", skill names) moved into `util/GoalText`, used by the cards and the form.
+- Removed unused code (an unused "automatic" flag on SourceType, an unused kill-count formatter) and unused imports.
+- No behaviour changes: all tests (41), the data-safety simulation, the tracker simulation and a pixel-identical
+  panel preview match 1.1.3.
+- **1.1.5 (fix from testing 1.1.4):** Barrows KC wasn't picked up from `!kc` / the logs because RuneLite stores it
+  as "barrows chests"; The Leviathan and The Whisperer had the same problem ("leviathan", "whisperer"). Boss names
+  now match ignoring a leading "The" and a trailing "chest(s)", the remembered-KC lookup tries those spellings, and
+  waiting KC goals check the remembered KC again at login. 43 tests.
+
+### Code clean-up and consolidation
+- Goal: a plugin that's quick to review. Reviewers are overloaded, so smaller, tidier code gets approved faster.
+- Remove leftovers and duplication (e.g. amount/unit formatting repeated in the card and editor), keep classes short
+  and single-purpose, consistent naming, comments only where they explain *why*, no unused config or code paths.
+- Keep the total size down: no extra libraries, no features hidden behind unfinished toggles.
+- Re-run all tests and a full in-game check after the clean-up.
+
+### Protecting players' data across updates: built in 1.1.2 (2026-12-09)
+- Saved data lives in RuneLite's own settings under the config group `steadygoals`, per account. Keys `goals` and
+  `dayOrder` are unchanged since 1.1, so updates keep existing goals.
+- **Format version:** new key `dataVersion` (missing = version 0, the 1.1/1.1.1 format). `SaveCodec.CURRENT_VERSION` is 1.
+  When the goal format changes, bump it and add a step to `SaveCodec.upgrade`. Older saves are copied to
+  `backupBeforeUpgrade` before upgrading.
+- **Never overwrite unreadable data:**
+  - Goals are read one at a time, so one damaged goal doesn't lose the rest. Damaged goals are left out, the original
+    text goes to `backupUnreadable`, and a dismissable warning is shown.
+  - If nothing can be read: nothing is ever saved over it. A red warning offers Export (the original text, untouched),
+    Restore a backup, or Start fresh (the original is still kept).
+  - Data from a newer plugin version (or an unreadable version number) is shown read-only and never saved over.
+- **Automatic backups:** before the first save of each local day (`backupDaily`), before an import or restore
+  (`backupBeforeImport`), and before an upgrade. Restored from **... > Restore a backup...**; a restore can itself be undone.
+- **Export / Import:** **... > Export goals to file...** writes a `.json` file
+  (`{plugin, version, savedAt, goals, dayOrder}`). Import accepts that or a bare goal list, refuses files from newer
+  versions, and asks **Add to my goals** (skips goals already there, by id) or **Replace my goals** (backed up first).
+- Loading still ignores unknown fields and fills missing ones with defaults.
+- **Before each release:** `SaveCodecTest` loads `src/test/resources/com/steadygoals/data/save-v0-plugin-1.1.1.json`
+  (goals exactly as 1.1.1 saved them). Add a fixture for each release that changes the format, and also load real
+  saved goals from the previous version in the test client.
+
+
 ## v1.1.1: changes from Mully's first test run (built 2026-12-09)
 
 - Due-date goals take **number of days or a due date** (calendar picker); each updates the other. **Start tomorrow?** checkbox:
@@ -63,7 +113,17 @@ Assumptions made in v1 (change if wrong):
 - **Changing a daily task's amount** (e.g. 1 KC to 2 KC a day): Mully's suggestion is to keep past days as they were
   (judged against 1 KC) and use 2 KC from the change onward, without breaking the streak. History entries already store each
   day's own target, so this mostly works already; the streak view (v1.4) should judge each day by its stored target.
-- **Nicer cards:** softer, rounder, shaded rather than flat single colours. Mully may share examples from other plugins.
+- **Nicer cards: first pass built in 1.1.3 (2026-12-09),** modelled on the Leagues Tasks Tracker list Mully shared:
+  icon column on the left, bold title, grey wrapping description ("Mining XP, due Sat Dec 12"), rounded corners,
+  soft top-to-bottom shading, a faint tint for behind / ahead / favourite, hover highlight, flat underlined tabs.
+  The expand arrow was removed: clicking the icon, title or description expands. Done cards stay title-only with a faded icon.
+  - **Icons** (pulled forward from the overlay idea): defaults are the skill icon, the boss's hiscore icon,
+    an item for game dailies (battlestaff, bucket of sand, ...) and for NMZ / Giants' Foundry points, the Farming /
+    Slayer skill icon for Tithe / Slayer points, and the plugin icon for manual goals. **Change...** in the goal form
+    picks any skill, any hiscore boss, or an item by name (tradeable items only, from RuneLite's item search), or
+    **Use default**. Saved on the goal as `icon` text (`skill:MINING`, `boss:VORKATH`, `item:1391`); a new optional
+    field, so no save-format version bump was needed and older saves just show defaults.
+  - Possible next passes (not planned yet): untradeable item search, icon on the in-game overlay (1.2).
 - **Small celebration animation** on a card when a task is completed, if the side panel is open.
 - **Pop-up notification** for "done for today" and "goal complete": a small drop-down in the game view, clearly smaller
   and different from the collection log / combat achievement pop-ups so it can't be mistaken for them. Plus a settings
@@ -92,7 +152,7 @@ Answers from Mully, 2026-12-08. Open follow-up questions are marked **Q**.
 - Renamed "Daily Goal Tracker" to **Steady Goals** (Mully's pick; "OSRS" and "daily" ruled out). No plugin named
   Steady Goals found on the Plugin Hub. Package `com.steadygoals`, config group `steadygoals`, repo `steady-goals`.
 
-### Goals not finished by their due date (shelved 2026-12-09; questions parked until Mully returns to it)
+### Goals not finished by their due date (shelved 2026-12-09; re-raised by Mully, needs answers to QO1-4 before building)
 
 - Today (v1.1): the card turns red and its bar reads "Overdue: X left". It stays in the list, keeps tracking progress,
   and becomes Complete if the target is reached later.
@@ -171,11 +231,205 @@ Answers from Mully, 2026-12-08. Open follow-up questions are marked **Q**.
   all this design needs. RuneLite's own Bank and Loot Tracker plugins (BSD licensed) are better references. A Leagues tracker
   would only have helped with live counting, which bank + inventory now covers, and even then its license decides whether code can be used.
 
+### 5. Quest goals with skill requirements (added by Mully 2026-12-09, shelved)
+- A goal type for completing a quest, optionally with goals for its skill requirements grouped with it (e.g. "Dragon Slayer II"
+  plus a goal for each skill level needed).
+- **Changed 2026-12-09:** no sub-tasks. A quest becomes a custom group with the quest goal requiring its skill goals (item 8).
+- RuneLite can read each quest's state (not started / in progress / finished), so the quest goal could complete itself.
+- Open questions:
+  - **QQ1** Should the requirement goals be added automatically from the quest's requirements (needs a requirements table kept up
+    to date with game updates), or picked by hand from a list of skills, or both (auto-filled, then editable)?
+  - **QQ2** Answered by item 8: each requirement goal has its own due date and daily amount. (Was: share the quest's due date and split the work
+    evenly?)
+  - **QQ3** Should requirements you already meet be hidden, shown as done, or left out entirely? Count boostable levels
+    as met?
+  - **QQ4** Besides skills, should other requirements be goals too (other quests, quest points, items), or skills only?
+  - **QQ5** Where do quest goals sit in the list: their own "Quests" group, or under Custom?
+
+### 6. More points to track (added by Mully 2026-12-09, shelved)
+- **Magic Training Arena (MTA) points:** one goal covering all four point types (Telekinetic, Alchemist, Enchantment,
+  Graveyard), as a custom group of four point goals, one per type (item 8).
+  - The game keeps these points, but it isn't confirmed yet that the client can read all four at any time; they may only
+    be readable from the points display inside the arena. Needs checking in the test client before promising automatic
+    tracking.
+  - **QM1** Is the goal "reach X of each type" (e.g. enough for an Infinity set) or one target per type set separately?
+  - **QM2** (now covered by item 11, rewards) Would a preset be useful, e.g. "Points for: Master wand / Infinity robes / Bones to peaches", filling in the
+    four amounts for you?
+- **Combat Achievement points** as a new entry under "Minigame / reward points". RuneLite has a readable value for the
+  total (varbit `CA_POINTS`), so it would update automatically like Slayer points. Small change.
+  - **QC1** Total CA points only, or also number of tasks done per tier (Easy ... Grandmaster)?
+### 6b. Achievement Diaries (added by Mully 2026-12-09, shelved)
+- **Achievement Diaries** as a goal type. The game has a "complete" flag per diary and tier (e.g. Ardougne Hard), so
+  completion can be detected automatically. Individual diary *tasks* aren't all readable, so progress inside a tier
+  would be manual or based on skill requirements.
+  - **QD1** One goal per diary tier (e.g. "Ardougne Hard by Jan 5"), done when the game says it's complete?
+  - **QD2** Should diary skill requirements be added automatically as grouped prerequisite goals, like quests (items 5 and 8)?
+### 6c. Drops (added by Mully 2026-12-09, shelved)
+- **Drops** as a goal type, e.g. "get a Dragon warhammer" or "10 Zulrah scales drops". RuneLite announces loot from
+  NPCs and raids, which a plugin can listen to.
+  - **QDr1** Count a specific item (one drop or a total quantity), or "any drop from the collection log"?
+  - **QDr2** Should drops count only from kills while RuneLite is running, or also read the collection log when it's
+    opened (catches items received before the goal existed)?
+  - **QDr3** How does this relate to item 4 (gathering counts by bank)? Same goal type, or separate?
+
+### 7. Home page and filters (added by Mully 2026-12-09, shelved; redesigned 2026-12-09)
+- **One fully customisable Home page** replaces By group / Unlocked. **No Grouped toggle** (removed by Mully): you
+  arrange tasks yourself and use the filter to narrow the list.
+- **Remove the Sort button** (decided): order is set by moving tasks yourself (drag and drop, item 8).
+- **Remember task positions day over day** on Home (today the arrow moves reset at midnight).
+  - **QV2** Where do brand-new tasks go: top or bottom of Home?
+- **Collapsible sections at the bottom of Home:** **Completed** (as now) and **Locked** (tasks waiting on
+  prerequisites, item 8).
+- **Filter button** to narrow Home by what's tracked (skill, boss, minigame points, game daily, manual), by custom
+  group, favourites, and long-term.
+  - **QF1** Should the filter be remembered after closing RuneLite, or reset each session?
+  - **QF2** Filter only, or also a search box like the Leagues tracker?
+- **"Long-term"** for goals due more than 3 days out.
+  - Claude's view: work it out automatically from the due date and offer it as a filter option, with the cut-off as a
+    setting (default 3 days), rather than a tag you set by hand.
+  - **QL1** Automatic (Claude's suggestion) or a tag you set yourself?
+
+### 8. Custom groups, prerequisites and drag and drop (added by Mully 2026-12-09, shelved; redesigned 2026-12-09)
+**Decided: no parent/sub-task layering.** Player-made groups plus prerequisites instead. Each goal keeps its own
+target and due date. Right-click Move to top / bottom stays.
+
+- **Custom groups:** the player creates named groups, e.g. "Recipe for Disaster - Awowegi", and adds goals to them
+  (e.g. "70 Cooking"). Each goal is in **at most one** group.
+  - **A tab per group** (next to Goals / Archive) shows just that group's tasks together for viewing and editing,
+    with a summary such as **"2 / 5 done"** (QG6: yes).
+  - On Home, a goal's **group name shows on its card without expanding it** (e.g. on the grey description line).
+  - **Deleting a group deletes its tasks**, after a pop-up warning that says so (QG5; may be revisited).
+  - A goal can be moved out of its group to stand alone again.
+- **Prerequisites:** an optional "requires" link from one goal to other goals (e.g. the quest goal requires
+  "70 Cooking").
+  - Until everything it requires is done, a goal is **Locked**: greyed out and moved to the **Locked** section of
+    Home. It **doesn't track progress while locked** (QG3: you can't make progress on a goal before its prerequisites
+    are done, which is the point of a prerequisite).
+  - When its prerequisites are done it unlocks and moves back to its place on Home. Nothing completes automatically;
+    the quest goal still needs the quest finished.
+- **Drag and drop instead of the ▲▼ arrows:** drag a card between others to move it; drop it on a group's tab to add
+  it to that group.
+- **Feasible?** Yes: the side panel is ordinary Java Swing, so the plugin can handle press / drag / release itself, and
+  it touches nothing in the game, so it's fine for the Plugin Hub. To get right: telling a click (expand) from a
+  drag, scrolling while dragging, and clear drop targets. Medium-sized; best built together with the Home page (item 7).
+- Uses so far: quests (item 5: a group per quest, the quest goal requiring its skill goals), diaries (6b), and
+  **MTA** (6: a group of four point goals, one per point type).
+- Answered / removed: QG1 (built-in grouping removed), QG2 (done tasks go to Completed on Home; see QG8),
+  QG3 (no progress while locked), QG5 (delete with warning), QG6 (yes, "2 / 5 done").
+- **QG4 (provisional, Mully 2026-12-09; revisit when building):** each goal is its own goal, and prerequisites are
+  separate per goal. Example: if a group needs "55 Woodcutting" and you already have a "60 Woodcutting" task, they're
+  two separate tasks and two separate prerequisites; nothing is merged or shared automatically.
+- **QG7 answered:** when a locked goal unlocks, its due date stays the same (for now).
+- **QG8 answered:** yes, a group's tab has its own Completed and Locked sections, like Home.
+- **QG9 answered:** yes, use a drop-down instead of tabs when there are many groups, sorted A to Z.
+- **QG10 answered:** locked goals can still be edited and moved.
+- **Whole group as a prerequisite (shelved option, provisional design; corrected by Mully 2026-12-09):**
+  - A goal can require other goals **and/or a whole group** (QG14: yes). A group counts as done when all its goals are
+    done (archived goals count as done, QG13).
+  - **A lock applies only to the goal that has the prerequisite.** Other goals in the same group keep tracking
+    progress. Example: the "RFD - Final Battle" group has a "175 Quest Points" goal and an "RFD - Final Battle"
+    quest goal. The quest goal requires the "RFD - Awowegei" group and the 175 QP goal, so it's Locked; the 175 QP goal
+    has no prerequisite, so it keeps making progress.
+  - **QG11 answered:** the form refuses a link that would make a loop (A needs B, B needs A, or longer) and says why.
+  - **QG12 answered:** adding a goal to a group that was done makes it count as not done again, so goals that require
+    that group lock again until it's done.
+  - **QG13 answered:** archived goals count as done. (Confirmed: completed goals go to "Completed today", then move
+    to the Archive the next day, which is how 1.1.1 already works.)
+  - **QG15 answered: goal by goal, no group shortcut.** Example: Desert Treasure II's skill goals don't need
+    "RFD - Awowegei", so requirements are always set on each goal that needs them.
+
+### 9. Automatic prerequisites for quest goals (added by Mully 2026-12-09, shelved)
+- When a player adds a quest goal (e.g. Desert Treasure II), the plugin works out every requirement they're still
+  missing (skill levels, other quests, quest points) and adds those as goals, set as prerequisites of the quest goal.
+  Requirements already met aren't added.
+- **Feasible? Yes, with a requirements table we keep up to date.**
+  - What RuneLite gives us: whether each quest is not started / in progress / finished, quest points, and skill levels.
+    It does **not** include what each quest requires.
+  - Where requirement data can come from: the **Quest Helper** plugin lists every quest's requirements in its code
+    (e.g. DT2: Desert Treasure, Secrets of the North, Enakhra's Lament, ..., 75 Magic, 75 Firemaking, 70 Thieving, ...).
+    Its licence is **BSD 2-Clause**, the same as ours, so we may reuse that data as long as we keep its copyright
+    notice. We can't call Quest Helper while it runs (plugins can't depend on each other), so we'd copy the data
+    into a small table inside Steady Goals.
+  - The OSRS Wiki also has requirements, but its licence (non-commercial, share-alike) is a poor fit, and the plugin
+    shouldn't look things up online, so Quest Helper's data is the better source.
+  - Cost: the table has to be updated when Jagex releases or changes quests, i.e. a plugin update each time.
+    Diaries (6b) could use the same approach later (Quest Helper covers them too).
+- **Answered by Mully 2026-12-09:**
+  - **QA1: add the whole chain.** Any added prerequisite that has missing prerequisites of its own gets its **own
+    auto-created group** with them. Example: setting DT2 as a goal when Desert Treasure I still has missing requirements
+    also creates a "Desert Treasure I" group.
+  - **QA2: yes**, the quest goal and its added goals go in a group named after the quest.
+  - **QA3: added goals start with no due date** (in Future, item 10).
+- Questions:
+  - **QA4** Levels that can be boosted (Quest Helper marks them): add them anyway, add them marked "boostable", or skip?
+  - **QA5** Item requirements (e.g. "bring a dragon dagger"): skip for now? Claude suggests skip; they aren't really goals.
+  - **QA7** Where does the DT1 quest goal itself live: in the DT1 group (with its requirements), with DT2 still requiring
+    it from there? (Claude suggests yes, since a goal is in only one group.)
+  - **QA8 answered:** an identical requirement (e.g. 60 Construction for two quests) is added once and shared; different
+    levels (58 vs 60 Construction) are separate goals.
+  - **QA6** If the player already has a matching goal (e.g. "60 Woodcutting" when the quest needs 55), still add a
+    separate goal, per QG4? (Probably yes, to stay consistent.)
+
+### 10. Goals with no due date: "Future" (added by Mully 2026-12-09, shelved)
+- **Every new goal starts with no due date** by default, including ones the player adds by hand, so they can plan
+  without being "under the gun". Undated goals go in a collapsible **Future** section on Home, like Locked and Completed
+  today. Giving one a due date moves it onto Home.
+- **Future goals still track overall progress** (e.g. 40k / 500k XP) without a "today" bar, because a player may be
+  working toward a goal without realising it.
+- **Setting a due date restarts an XP or level goal from today's amount.** Example: a goal at 40k / 500k XP gets a
+  46-day due date; it becomes 0 / 460k XP at 10k a day.
+- Questions:
+  - **QFu2** If a goal is both Locked and undated, which section wins: Locked or Future? (Claude suggests Locked.)
+  - **QFu3** Daily tasks repeat every day, so they'd never be in Future. OK?
+  - **QFu4** Section order at the bottom of Home: Future, Locked, then Completed today?
+  - **QFu5 answered:** setting a due date restarts every kind of goal (XP, level, KC, points, manual) from today's amount.
+  - **QFu6 answered:** yes, a goal's date can be removed to send it back to Future. Still to decide when building:
+    does its overall progress then show from the original starting point again?
+  - **QFu7** The add form currently asks for days / a due date. It would default to "No due date" with the date as
+    an option. OK?
+
+### 11. Track toward a minigame reward instead of a point total (added by Mully 2026-12-09, shelved)
+- When adding a points goal, the player can pick a **reward** (e.g. Tithe Farm: Farmer's jacket; Nightmare Zone: Imbue
+  ring; Slayer: Slayer helmet unlock) instead of typing a number. The target becomes that reward's cost, and the goal
+  is named and iconed after it.
+- **MTA rewards** cost four point types (e.g. Master wand), so picking one creates a **group of up to four point goals**
+  (item 8), one per type it costs. This replaces QM2's "preset" idea.
+- **Feasible? Yes.** The plugin already reads the point balances; it only needs a built-in list of rewards and their
+  costs per minigame. Costs are plain facts, so we type the list ourselves (no licence issue).
+- Upkeep: when Jagex adds or changes rewards or prices, the list needs a plugin update.
+- Questions:
+- **Answered by Mully 2026-12-09:**
+  - **QR1: yes**, the goal aims for the current balance to reach the cost; spending points elsewhere makes it go back.
+  - **QR2: yes, one goal can cover several rewards** (e.g. the whole Farmer's outfit). **Approved:** the goal lists each
+    piece **with its price**, and each can be ticked **"bought"**, by hand or automatically
+    from the collection log where the game records it. Ticked pieces drop out of the target, so the target is the cost
+    of the pieces still to buy, compared with the current balance. Buying the hat lowers both the balance and the
+    target by the same amount, so the goal doesn't go backwards.
+  - **QR4 (changed by Mully 2026-12-09): a reward goal is complete when it's bought, not when the points are reached.**
+    "Bought" is ticked by hand, or detected from the collection log where the game records it. This applies to single
+    and multi-piece goals.
+- Questions:
+  - **QR3** Which minigames first: Tithe Farm, MTA, Nightmare Zone, Slayer, Giants' Foundry? (Only ones whose points the
+    client can read can be automatic, see item 6 for MTA.)
+  - **QR5 answered:** a multi-piece goal is complete when every piece is bought.
+  - **QR6 answered: yes.** When the balance covers a piece not yet bought, the card says so, e.g. "Can afford: Farmer's hat".
+
+### 12. Manual "Mark complete" on any goal (added by Mully 2026-12-09, shelved)
+- Right-click any goal > **Mark complete**: an override for when the plugin can't see something finished (e.g. a reward
+  bought, a task done while RuneLite was closed). It then behaves like any completed goal (Completed today, then the
+  Archive the next day).
+- Questions:
+  - **QMC1** Should there be an "Undo / mark not complete" too, e.g. from the Archive's Restore?
+  - **QMC2 answered:** on a daily task it means done for today only (it resets tomorrow). "Mark as finished" still stops
+    it repeating.
+  - **QMC3 answered:** yes, a manually completed goal counts as done for prerequisites.
+
 ## Suggested release order (not started)
 
 Each step is a separate, smaller Plugin Hub update, which also reviews faster.
 
 1. **v1** (written): superseded by 1.1.
+1b. **v1.1.x**: test 1.1.1 in normal play, fix bugs, then the clean-up and data-safety work above, then submit to the Plugin Hub.
 2. **v1.1 Cards and history** (BUILT 2026-12-08, first public release once tested): collapsible cards, today bar with behind/ahead markers, the
    "done for today" rule and grey done cards at the bottom, favourites and daily up/down ordering, per-day history (1 year), "xx d left" and the daily bar chart. Everything below builds on this.
 3. **v1.2 Overlay**: one icon box per task with today's bar, plus the side panel toggles. Small, reuses the 1.1 bar.

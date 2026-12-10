@@ -27,6 +27,7 @@ package com.steadygoals.ui;
 import com.steadygoals.GoalTracker;
 import com.steadygoals.SteadyGoalsConfig;
 import com.steadygoals.SteadyGoalsPlugin;
+import com.steadygoals.data.DataStatus;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
@@ -39,6 +40,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
@@ -49,6 +51,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.inject.Inject;
+import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
@@ -62,6 +65,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JToggleButton;
 import javax.swing.border.EmptyBorder;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
@@ -75,6 +79,8 @@ import net.runelite.client.ui.components.PluginErrorPanel;
 public class SteadyGoalsPanel extends PluginPanel
 {
 	private final SteadyGoalsConfig config;
+	private final GoalIcons icons;
+	private final ItemManager itemManager;
 	private final JPanel list = new JPanel();
 	private final JButton addButton = new JButton("+ Add goal");
 	private final JToggleButton goalsTab = new JToggleButton("Goals");
@@ -82,6 +88,12 @@ public class SteadyGoalsPanel extends PluginPanel
 	private final JComboBox<ViewMode> viewBox = new JComboBox<>(ViewMode.values());
 	private final JButton sortButton = new JButton("Sort ▾");
 	private final JPanel controls = new JPanel(new BorderLayout(4, 0));
+	private final JButton menuButton = new JButton("...");
+	private final JPanel banner = new JPanel(new BorderLayout(0, 6));
+	private final JLabel bannerText = new JLabel();
+	private final JButton startFreshButton = new JButton("Start fresh");
+	private final JButton dismissButton = new JButton("OK");
+	private final JPanel bannerButtons = new JPanel(new GridLayout(1, 0, 4, 0));
 	private SteadyGoalsPlugin plugin;
 
 	/**
@@ -93,12 +105,16 @@ public class SteadyGoalsPanel extends PluginPanel
 	private boolean lastLoaded;
 	private List<Goal> lastGoals = new ArrayList<>();
 	private List<String> lastOrder = new ArrayList<>();
+	private DataStatus lastStatus = DataStatus.OK;
 	private boolean updatingControls;
 
+
 	@Inject
-	SteadyGoalsPanel(SteadyGoalsConfig config)
+	SteadyGoalsPanel(SteadyGoalsConfig config, GoalIcons icons, ItemManager itemManager)
 	{
 		this.config = config;
+		this.icons = icons;
+		this.itemManager = itemManager;
 
 		setLayout(new BorderLayout(0, 8));
 		setBorder(new EmptyBorder(10, 10, 10, 10));
@@ -117,26 +133,60 @@ public class SteadyGoalsPanel extends PluginPanel
 		addButton.setFocusPainted(false);
 		addButton.addActionListener(e ->
 		{
-			GoalDraft draft = GoalEditor.show(this, null, null);
+			GoalDraft draft = GoalEditor.show(this, null, null, icons, itemManager);
 			if (draft != null && plugin != null)
 			{
 				plugin.addGoal(draft);
 			}
 		});
-		header.add(addButton, BorderLayout.EAST);
+		menuButton.setFocusPainted(false);
+		menuButton.setMargin(new Insets(2, 4, 2, 4));
+		addButton.setMargin(new Insets(2, 6, 2, 6));
+		menuButton.setToolTipText("Export, import or restore your goals");
+		menuButton.addActionListener(e -> showDataMenu());
+		JPanel headerButtons = new JPanel(new BorderLayout(4, 0));
+		headerButtons.setOpaque(false);
+		headerButtons.add(addButton, BorderLayout.CENTER);
+		headerButtons.add(menuButton, BorderLayout.EAST);
+		header.add(headerButtons, BorderLayout.EAST);
 		addTopRow(top, header);
 
-		JPanel tabs = new JPanel(new GridLayout(1, 2, 4, 0));
+		banner.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		banner.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createLineBorder(new Color(229, 57, 53)),
+			new EmptyBorder(6, 6, 6, 6)));
+		bannerText.setForeground(Color.WHITE);
+		bannerText.setFont(FontManager.getRunescapeSmallFont());
+		banner.add(bannerText, BorderLayout.CENTER);
+		bannerButtons.setOpaque(false);
+		startFreshButton.setFocusPainted(false);
+		startFreshButton.setToolTipText("Start with an empty list. The unreadable data is kept as a backup.");
+		startFreshButton.addActionListener(e -> confirmStartFresh());
+		dismissButton.setFocusPainted(false);
+		dismissButton.addActionListener(e ->
+		{
+			if (plugin != null)
+			{
+				plugin.dismissDataWarning();
+			}
+		});
+		banner.add(bannerButtons, BorderLayout.SOUTH);
+		banner.setVisible(false);
+		addTopRow(top, banner);
+
+		JPanel tabs = new JPanel(new GridLayout(1, 2, 0, 0));
 		tabs.setOpaque(false);
 		ButtonGroup tabGroup = new ButtonGroup();
 		tabGroup.add(goalsTab);
 		tabGroup.add(archiveTab);
 		goalsTab.setSelected(true);
-		goalsTab.setFocusPainted(false);
-		archiveTab.setFocusPainted(false);
+		styleTab(goalsTab);
+		styleTab(archiveTab);
 		archiveTab.setToolTipText("Finished Archive: completed goals and daily tasks you stopped");
 		goalsTab.addActionListener(e -> redraw());
 		archiveTab.addActionListener(e -> redraw());
+		goalsTab.addItemListener(e -> styleTab(goalsTab));
+		archiveTab.addItemListener(e -> styleTab(archiveTab));
 		tabs.add(goalsTab);
 		tabs.add(archiveTab);
 		addTopRow(top, tabs);
@@ -170,11 +220,12 @@ public class SteadyGoalsPanel extends PluginPanel
 		this.plugin = plugin;
 	}
 
-	public void rebuild(boolean loaded, List<Goal> goals, List<String> dayOrder)
+	public void rebuild(boolean loaded, List<Goal> goals, List<String> dayOrder, DataStatus status)
 	{
 		lastLoaded = loaded;
 		lastGoals = goals;
 		lastOrder = dayOrder;
+		lastStatus = status == null ? DataStatus.OK : status;
 		redraw();
 	}
 
@@ -185,7 +236,25 @@ public class SteadyGoalsPanel extends PluginPanel
 		updatingControls = false;
 
 		list.removeAll();
-		addButton.setEnabled(lastLoaded);
+		addButton.setEnabled(lastLoaded && !lastStatus.readOnly);
+		menuButton.setEnabled(lastLoaded);
+		boolean showBanner = lastLoaded && lastStatus.warning != null;
+		banner.setVisible(showBanner);
+		if (showBanner)
+		{
+			bannerText.setText("<html><body style='width:150px'>" + escape(lastStatus.warning) + "</body></html>");
+			// GridLayout counts hidden buttons, so add only the ones that apply.
+			bannerButtons.removeAll();
+			if (lastStatus.unreadable)
+			{
+				bannerButtons.add(startFreshButton);
+			}
+			if (!lastStatus.readOnly)
+			{
+				bannerButtons.add(dismissButton);
+			}
+			bannerButtons.setVisible(bannerButtons.getComponentCount() > 0);
+		}
 		boolean archiveView = archiveTab.isSelected();
 		controls.setVisible(!archiveView);
 
@@ -199,6 +268,10 @@ public class SteadyGoalsPanel extends PluginPanel
 		if (!lastLoaded)
 		{
 			showMessage("Log in to see your goals", "Goals are saved separately for each account.");
+		}
+		else if (lastStatus.unreadable)
+		{
+			// The banner explains; there's nothing to list.
 		}
 		else if (archiveView)
 		{
@@ -254,7 +327,7 @@ public class SteadyGoalsPanel extends PluginPanel
 				continue;
 			}
 			String id = e.goal.id;
-			addCard(new GoalCard(e.goal, e.plan, config, plugin, expanded.contains(id),
+			addCard(new GoalCard(e.goal, e.plan, config, plugin, icons, itemManager, expanded.contains(id),
 				() -> toggleExpanded(id),
 				delta -> move(ordered, id, delta, view)));
 		}
@@ -368,8 +441,48 @@ public class SteadyGoalsPanel extends PluginPanel
 		{
 			String id = g.id;
 			DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
-			addCard(new GoalCard(g, plan, config, plugin, expanded.contains(id), () -> toggleExpanded(id), delta -> { }));
+			addCard(new GoalCard(g, plan, config, plugin, icons, itemManager, expanded.contains(id), () -> toggleExpanded(id), delta -> { }));
 		}
+	}
+
+	// ---------------------------------------------------------------- data safety
+
+	private void showDataMenu()
+	{
+		if (plugin != null)
+		{
+			DataMenu.show(menuButton, this, plugin);
+		}
+	}
+
+	private void confirmStartFresh()
+	{
+		if (plugin != null)
+		{
+			DataMenu.confirmStartFresh(this, plugin);
+		}
+	}
+
+	/**
+	 * Flat tabs: the selected one is bright with a coloured underline, the other is dim.
+	 */
+	private void styleTab(JToggleButton tab)
+	{
+		boolean on = tab.isSelected();
+		tab.setFocusPainted(false);
+		tab.setContentAreaFilled(false);
+		tab.setOpaque(false);
+		tab.setFont(on ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeFont());
+		tab.setForeground(on ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR.darker());
+		tab.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 0, on ? 2 : 1, 0, on ? config.goalColour() : ColorScheme.MEDIUM_GRAY_COLOR),
+			new EmptyBorder(4, 0, on ? 3 : 4, 0)));
+		tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+	}
+
+	private static String escape(String text)
+	{
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
 	// ---------------------------------------------------------------- helpers

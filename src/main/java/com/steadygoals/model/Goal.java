@@ -125,6 +125,12 @@ public class Goal
 	public boolean archived;
 	public long archivedEpochDay;
 
+	/**
+	 * Icon chosen by the player, e.g. "skill:MINING", "boss:VORKATH" or "item:1391".
+	 * Null means the default icon for what the goal tracks. (Added in 1.1.3; older saves have none.)
+	 */
+	public String icon;
+
 	public boolean hasValue()
 	{
 		return currentValue >= 0;
@@ -177,6 +183,7 @@ public class Goal
 		g.targetIsGain = targetIsGain;
 		g.archived = archived;
 		g.archivedEpochDay = archivedEpochDay;
+		g.icon = icon;
 		g.history = new ArrayList<>();
 		if (history != null)
 		{

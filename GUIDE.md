@@ -31,8 +31,8 @@ You don't need to install Java separately; IntelliJ downloads it for you in Part
 **Download it to your PC**
 
 7. Open **GitHub Desktop**. Click **File > Clone repository**.
-8. Pick `steady-goals` from the list. Note the **Local path** (for example
-   `C:\Users\you\Documents\GitHub\steady-goals`) and click **Clone**.
+8. Pick `steady-goals` from the list. Set the **Local path** to a folder that is **not inside OneDrive**, for example
+   `C:\Users\you\GitHub\steady-goals` (OneDrive locks build files and makes runs fail), and click **Clone**.
 
 **Add the plugin files**
 
@@ -48,19 +48,69 @@ You don't need to install Java separately; IntelliJ downloads it for you in Part
 **Upload (commit and push)**
 
 13. Back in GitHub Desktop, the left side now lists all the new files.
-14. At the bottom left, type a summary such as `First version`, then click **Commit to main**.
+14. At the bottom left, type a **Summary** such as `First version` (required: the Commit button stays greyed out until
+    you do), then click **Commit to main**.
 15. Click **Push origin** at the top. Refresh your repository page on github.com: the files are there.
 
-Every later change works the same way: change files in that folder, then **Commit** and **Push** in GitHub Desktop.
+Every later change works the same way: change files in that folder, then type a **Summary** (required), **Commit** and **Push** in GitHub Desktop.
 
 **Updating to a new version I send you**
 
-1. Close the test copy of RuneLite if it's open.
+1. Optional but a good habit: in the plugin, click **...** (next to + Add goal) > **Export goals to file...** and save the file
+   somewhere safe. Then close the test copy of RuneLite.
 2. In your `steady-goals` folder, delete the **src** folder (new versions can remove or rename files, and this clears the old ones).
-3. Extract the new zip and copy everything from its inner `steady-goals` folder into yours, choosing **Replace** for every file.
+3. Extract the new zip. Open its inner `steady-goals` folder, select **everything inside it** (Ctrl+A), copy, and paste
+   into your own project folder, choosing **Replace** for every file. Copy the *contents*, not the folder itself:
+   you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
+   **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, commit (e.g. `Update to 1.1.1`) and **Push origin**.
-6. In IntelliJ, if a small elephant icon with a refresh arrow appears, click it to reload, then run again.
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.1.5`, click **Commit to main**,
+   then **Push origin**.
+6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
+   button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
+   (The `.gradle` and `build` folders showing in orange is normal: Git ignores them.)
+
+**If running fails with "Unable to delete directory ... build\classes"**
+
+Something still has the old build files open. Usually it's a test copy of RuneLite that's still running, or OneDrive
+syncing the project folder.
+1. Close every test RuneLite window. In IntelliJ's **Run** panel, click the red square (Stop) if it's lit.
+2. If your `steady-goals` folder is inside **OneDrive**, pause OneDrive while you build: click the OneDrive cloud icon
+   by the clock > the gear (Settings) > **Pause syncing** > 2 hours.
+3. In the Gradle panel, run **Tasks > build > clean**, then **Tasks > other > run** again.
+4. Still stuck? Close IntelliJ, delete the `build` folder inside `steady-goals` in File Explorer, reopen IntelliJ and run.
+
+**If running fails with "non-zero exit value -1073741819" (or 0xC0000005)**
+
+The test RuneLite crashed on start, usually because IntelliJ is running it with the wrong Java version (for example
+after opening the project from a new folder). Steady Goals is built and tested with Java 11.
+1. **File > Settings > Build, Execution, Deployment > Build Tools > Gradle.**
+   - **Distribution:** Wrapper.
+   - **Gradle JVM:** pick **11** (Eclipse Temurin). If it isn't listed, choose **Download JDK...**, version **11**,
+     vendor **Eclipse Temurin**.
+   - Click **OK**.
+2. **File > Project Structure > Project > SDK:** pick the same **11**, then **OK**.
+3. In the Gradle panel, click **Reload All Gradle Projects**, then run **Tasks > other > run** again.
+4. Still crashing? Look in your project folder for a file named `hs_err_pid....log` and send it to me.
+
+**If syncing says "incompatible Java 11 and Gradle 9.x"**
+
+IntelliJ upgraded the project's Gradle. Open `gradle/wrapper/gradle-wrapper.properties` and make sure the
+`distributionUrl` line ends in `gradle-8.10-all.zip` (copy the whole file from the latest zip if unsure), save,
+then **Reload All Gradle Projects**. If IntelliJ offers to upgrade Gradle, click **Dismiss**.
+
+**Moving the project out of OneDrive (once)**
+1. Close IntelliJ and every test RuneLite window.
+2. Open **Task Manager** (Ctrl+Shift+Esc). On **Processes**, end anything named **Java**, **OpenJDK Platform binary**
+   or **OpenJDK** (right-click > **End task**). These are leftover Gradle helpers that keep files locked.
+3. In File Explorer, open your project folder and delete the `build` and `.gradle` folders inside it (they're rebuilt
+   automatically). If Windows says a file is in use, repeat step 2.
+4. Make a new folder `C:\Users\<your name>\GitHub`. **Cut** (Ctrl+X) the whole project folder from OneDrive and
+   **paste** (Ctrl+V) it there.
+5. Open **GitHub Desktop**. It will say the repository can't be found: click **Locate...** and pick the folder in its
+   new place. Your history and commits are kept.
+6. Open IntelliJ: **File > Open**, choose the folder in its new place, click **Trust Project**, wait for the sync, then
+   run **Tasks > other > run** from the Gradle panel. (You can remove the old entry from IntelliJ's recent projects.)
 
 ---
 
@@ -101,7 +151,7 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
 | Tick **Start tomorrow?** and save | Card says "Starts tomorrow"; XP gained today doesn't count |
 | Add one without Start tomorrow, chop logs | Blue card's bar fills on every XP drop |
-| Click the card's ▸ arrow | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
+| Click a card's icon, title or grey description | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
 | Click the ☆ star | Card moves to Favourites with a gold outline |
 | Switch the view box to **Unlocked**, use ▲ / ▼ | A custom goal can now move above a daily task; done tasks stay in "Completed today" at the bottom |
 | Click a group heading (By group view) | The group collapses / expands. "Completed today" starts collapsed |
@@ -113,6 +163,35 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Add **Game daily task**: Zaff's battlestaves | Shows done/not done for today |
 | Log out and back in, or switch account | Each account keeps its own goals |
 | Turn the plugin off and on (Configuration panel) | Sidebar button disappears and comes back; goals kept |
+
+**1.1.5** = the 1.1.4 clean-up plus a fix: Boss KC from RuneLite (`!kc`, Boss Kill Log, kill messages) now also
+matches bosses whose names differ slightly, such as **Barrows** (RuneLite calls it "Barrows Chests"),
+**The Leviathan** and **The Whisperer**. Waiting KC goals also pick up a remembered KC when you log in.
+
+**Look and icons (new in 1.1.3)**
+
+| Try this | You should see |
+|---|---|
+| Open the panel with your existing goals | Each card has an icon on the left, a bold title and a grey line such as "Mining XP, due Sat Dec 12". Rounded, softly shaded cards; behind / ahead / favourite cards have a faint red / green / gold tint |
+| **+ Add goal**, pick Skill XP > Woodcutting | The **Icon** row shows the Woodcutting icon. Switching to Boss KC > Vorkath shows the Vorkath hiscore icon |
+| Click **Change...** next to Icon | A window with **Skills**, **Bosses** and **Items** tabs. On Items, type `rune` and pick any item; the card uses it after you save |
+| Edit the goal again, **Change...** > **Use default** | The card goes back to the default icon |
+| A game daily (e.g. Zaff's battlestaves) | Shows the item (battlestaff) as its icon |
+| A task that's done for today | Its icon is faded grey |
+| Hover over a card | It lightens slightly |
+
+**Data safety checks (new in 1.1.2)**
+
+| Try this | You should see |
+|---|---|
+| Start 1.1.2 with goals you made in 1.1.1 | All your goals are still there, no warning |
+| **...** > **Export goals to file...**, save it | A `steady-goals-<date>.json` file; message "Saved your goals to ..." |
+| Delete a test goal, then **...** > **Import goals from file...**, pick that file, choose **Add to my goals** | Only the deleted goal comes back ("Imported 1 goal.") |
+| **...** > **Restore a backup...** | A list such as "Before plugin update" and "Before last import/restore", with dates and goal counts |
+| Pick "Before last import/restore" and click OK | Your goals go back to how they were before the import |
+
+You should normally never see a red warning box at the top of the panel. If you do, don't click anything else:
+click **...** > **Export goals to file...**, then send me the file and a screenshot.
 
 **Run the automatic tests** (optional): Gradle panel > **Tasks > verification > test**.
 

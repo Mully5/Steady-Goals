@@ -33,12 +33,18 @@ import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.util.GoalText;
 import com.steadygoals.util.OsrsFormat;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.MouseAdapter;
@@ -50,7 +56,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.function.IntConsumer;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -60,85 +65,124 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.border.EmptyBorder;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.components.ProgressBar;
 
 /**
- * One task in the side panel.
+ * One task in the side panel, styled like a list entry: icon on the left, bold title with a grey
+ * description underneath, and today's bar below.
  * <ul>
- *   <li>Collapsed: title row (expand arrow, name, favourite star, up/down arrows) and today's bar.</li>
- *   <li>Expanded: due-date goals add the overall bar, "xx d left" and a daily history chart;
- *   daily tasks add their reset time and how many of the last 7 days were done.</li>
- *   <li>Done for today / completed: grey, title only until expanded.</li>
+ *   <li>Click the icon, title or description to expand. Due-date goals add the overall bar, "xx d left" and a
+ *   daily history chart; daily tasks add their reset time and how many of the last 7 days were done.</li>
+ *   <li>Done for today / completed: grey with a faded icon, title only until expanded.</li>
  * </ul>
  * Outline: gold for favourites, red when behind, green when ahead, otherwise the category colour
- * (daily tasks light grey, due-date goals blue).
+ * (daily tasks light grey, due-date goals blue). Behind, ahead and favourite cards also get a faint tint of
+ * that colour, and every card is softly shaded with rounded corners.
  */
 class GoalCard extends JPanel
 {
 	private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
 	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 	private static final Font SYMBOL_FONT = new Font(Font.DIALOG, Font.PLAIN, 11);
+	private static final int ARC = 10;
+	/**
+	 * Width the description wraps at, in pixels.
+	 */
+	private static final int TEXT_WIDTH = 135;
 
 	private final Goal goal;
 	private final DailyPlan plan;
 	private final SteadyGoalsConfig config;
 	private final SteadyGoalsPlugin plugin;
+	private final GoalIcons icons;
+	private final ItemManager itemManager;
 	private final boolean compact;
 	private final boolean done;
 	private final Color category;
+	private final Color outline;
+	private final Color tint;
 	private final JPopupMenu menu;
+	private boolean hover;
 
 	/**
-	 * @param onToggleExpand called when the expand arrow is clicked
+	 * @param onToggleExpand called when the card is clicked to expand or collapse it
 	 * @param onMove         called with -1 (up) or +1 (down) when an arrow is clicked
 	 */
-	GoalCard(Goal goal, DailyPlan plan, SteadyGoalsConfig config, SteadyGoalsPlugin plugin,
-		boolean expanded, Runnable onToggleExpand, IntConsumer onMove)
+	GoalCard(Goal goal, DailyPlan plan, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons,
+		ItemManager itemManager, boolean expanded, Runnable onToggleExpand, IntConsumer onMove)
 	{
 		this.goal = goal;
 		this.plan = plan;
 		this.config = config;
 		this.plugin = plugin;
+		this.icons = icons;
+		this.itemManager = itemManager;
 		this.compact = config.compactNumbers();
 		this.done = goal.archived || plan.isDoneToday() || plan.isComplete();
 		this.category = done ? config.doneColour()
 			: goal.kind == GoalKind.DAILY ? config.dailyColour() : config.goalColour();
+		this.outline = outlineColour();
+		this.tint = done || outline.equals(category) ? null : outline;
 		this.menu = buildMenu();
 
-		setLayout(new BorderLayout(0, 4));
-		setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(2, 2, 2, 2, outlineColour()),
-			BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(0, 4, 0, 0, category),
-				new EmptyBorder(4, 4, 5, 4))));
+		setOpaque(false);
+		setLayout(new BorderLayout(6, 0));
+		setBorder(new EmptyBorder(6, 6, 6, 6));
 
-		add(titleRow(expanded, onToggleExpand, onMove), BorderLayout.NORTH);
+		add(iconColumn(onToggleExpand), BorderLayout.WEST);
 
-		JPanel body = new JPanel();
-		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-		body.setOpaque(false);
-		if (goal.archived)
+		JPanel column = new JPanel();
+		column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+		column.setOpaque(false);
+		addRow(column, titleRow(onToggleExpand, onMove));
+		if (!done || expanded || goal.archived)
 		{
-			addRow(body, smallLabel(archivedText()));
+			JLabel description = description(goal.archived ? archivedText() : descriptionText());
+			onClick(description, onToggleExpand);
+			addRow(column, description);
 		}
 		if (!goal.archived && (!done || expanded))
 		{
-			addRow(body, todayBar(expanded));
+			addRow(column, todayBar(expanded));
 		}
 		if (expanded)
 		{
-			addDetails(body);
+			addDetails(column);
 		}
-		if (body.getComponentCount() > 0)
-		{
-			add(body, BorderLayout.CENTER);
-		}
+		add(column, BorderLayout.CENTER);
 
 		setComponentPopupMenu(menu);
-		setToolTipText("Right-click to edit, update or delete");
+		setToolTipText("Click to " + (expanded ? "collapse" : "expand") + ". Right-click to edit, update or delete.");
+		addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				setHover(true);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				// Moving onto a child component also counts as leaving; only clear when really outside.
+				if (!contains(e.getPoint()))
+				{
+					setHover(false);
+				}
+			}
+		});
+	}
+
+	private void setHover(boolean hover)
+	{
+		if (this.hover != hover)
+		{
+			this.hover = hover;
+			repaint();
+		}
 	}
 
 	private Color outlineColour()
@@ -162,20 +206,73 @@ class GoalCard extends JPanel
 		return category;
 	}
 
-	// ---------------------------------------------------------------- title row
+	// ---------------------------------------------------------------- painting
 
-	private JPanel titleRow(boolean expanded, Runnable onToggleExpand, IntConsumer onMove)
+	@Override
+	protected void paintComponent(Graphics g)
+	{
+		Graphics2D g2 = (Graphics2D) g.create();
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		int w = getWidth();
+		int h = getHeight();
+
+		Color base = done ? ColorScheme.DARK_GRAY_COLOR : ColorScheme.DARKER_GRAY_COLOR;
+		if (tint != null)
+		{
+			base = mix(base, tint, 0.14f);
+		}
+		if (hover)
+		{
+			base = mix(base, Color.WHITE, 0.05f);
+		}
+		// Soft shading: a touch lighter at the top, a touch darker at the bottom.
+		g2.setPaint(new GradientPaint(0, 0, mix(base, Color.WHITE, done ? 0.02f : 0.06f),
+			0, h, mix(base, Color.BLACK, 0.12f)));
+		g2.fillRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
+
+		g2.setStroke(new BasicStroke(done ? 1f : 1.6f));
+		g2.setColor(outline);
+		g2.drawRoundRect(1, 1, w - 3, h - 3, ARC, ARC);
+		g2.dispose();
+	}
+
+	private static Color mix(Color a, Color b, float amount)
+	{
+		float k = 1 - amount;
+		return new Color(
+			Math.round(a.getRed() * k + b.getRed() * amount),
+			Math.round(a.getGreen() * k + b.getGreen() * amount),
+			Math.round(a.getBlue() * k + b.getBlue() * amount));
+	}
+
+	// ---------------------------------------------------------------- icon, title and description
+
+	private JComponent iconColumn(Runnable onToggleExpand)
+	{
+		JLabel icon = new JLabel();
+		icon.setPreferredSize(new Dimension(GoalIcons.SIZE, GoalIcons.SIZE));
+		if (icons != null)
+		{
+			icons.apply(icon, GoalIcons.iconFor(goal), done);
+		}
+		icon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		onClick(icon, onToggleExpand);
+
+		JPanel wrap = new JPanel(new BorderLayout());
+		wrap.setOpaque(false);
+		wrap.add(icon, BorderLayout.NORTH);
+		return wrap;
+	}
+
+	private JPanel titleRow(Runnable onToggleExpand, IntConsumer onMove)
 	{
 		JPanel row = new JPanel(new BorderLayout(4, 0));
 		row.setOpaque(false);
 
-		JLabel arrow = symbol(expanded ? "▾" : "▸", expanded ? "Collapse" : "Expand");
-		onClick(arrow, onToggleExpand);
-		row.add(arrow, BorderLayout.WEST);
-
 		JLabel title = new JLabel(goal.name);
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(done ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
+		title.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		onClick(title, onToggleExpand);
 		row.add(title, BorderLayout.CENTER);
 
@@ -204,6 +301,61 @@ class GoalCard extends JPanel
 		return row;
 	}
 
+	private JLabel description(String text)
+	{
+		JLabel label = new JLabel("<html><body style='width:" + TEXT_WIDTH + "px'>" + escape(text) + "</body></html>");
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR.darker());
+		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		label.setComponentPopupMenu(menu);
+		return label;
+	}
+
+	/**
+	 * One line on what the goal tracks and when it's due, e.g. "Mining XP, due Sat Dec 12".
+	 */
+	private String descriptionText()
+	{
+		String what = whatText();
+		if (goal.source == SourceType.GAME_DAILY)
+		{
+			return "Game daily, resets " + gameResetLocalTime();
+		}
+		if (goal.kind == GoalKind.DAILY)
+		{
+			return what + ", every day";
+		}
+		if (plan.isComplete())
+		{
+			return what + ", complete";
+		}
+		if (plan.isOverdue())
+		{
+			return what + ", overdue";
+		}
+		if (plan.isNotStarted())
+		{
+			return what + ", starts tomorrow";
+		}
+		long today = goal.dayEpochDay;
+		if (goal.endEpochDay <= today)
+		{
+			return what + ", due today";
+		}
+		return what + ", due " + DUE_FORMAT.format(LocalDate.ofEpochDay(goal.endEpochDay));
+	}
+
+	private String whatText()
+	{
+		String what = GoalText.tracks(goal.source, goal.sourceKey);
+		return goal.source == SourceType.SKILL_LEVEL ? what + " " + goal.targetLevel : what;
+	}
+
+	private static String escape(String text)
+	{
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
 	private JLabel symbol(String text, String tooltip)
 	{
 		JLabel label = new JLabel(text);
@@ -215,12 +367,18 @@ class GoalCard extends JPanel
 	}
 
 	/**
-	 * Left click runs the action; right click still opens the card's menu.
+	 * Left click runs the action; right click still opens the card's menu. Hovering keeps the card highlighted.
 	 */
 	private void onClick(JComponent c, Runnable action)
 	{
 		c.addMouseListener(new MouseAdapter()
 		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				setHover(true);
+			}
+
 			@Override
 			public void mousePressed(MouseEvent e)
 			{
@@ -417,7 +575,7 @@ class GoalCard extends JPanel
 	{
 		JLabel label = new JLabel(text);
 		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR.darker());
 		label.setComponentPopupMenu(menu);
 		return label;
 	}
@@ -433,28 +591,17 @@ class GoalCard extends JPanel
 
 	private String amount(long value)
 	{
-		return goal.source.isKillCount() ? Long.toString(value) : OsrsFormat.amount(value, compact);
+		return GoalText.amount(goal.source, value, compact);
 	}
 
 	private String signed(long value)
 	{
-		return goal.source.isKillCount() ? (value > 0 ? "+" : "") + value : OsrsFormat.signed(value, compact);
+		return GoalText.signed(goal.source, value, compact);
 	}
 
 	private String unit()
 	{
-		switch (goal.source)
-		{
-			case SKILL_XP:
-			case SKILL_LEVEL:
-				return " XP";
-			case BOSS_KC:
-				return " KC";
-			case POINTS:
-				return " pts";
-			default:
-				return "";
-		}
+		return GoalText.unit(goal.source);
 	}
 
 	// ---------------------------------------------------------------- menu
@@ -477,7 +624,7 @@ class GoalCard extends JPanel
 		edit.addActionListener(e ->
 		{
 			Integer known = goal.source == SourceType.BOSS_KC ? plugin.rememberedKc(goal.sourceKey) : null;
-			GoalDraft draft = GoalEditor.show(this, goal, known);
+			GoalDraft draft = GoalEditor.show(this, goal, known, icons, itemManager);
 			if (draft != null)
 			{
 				plugin.updateGoal(goal.id, draft);

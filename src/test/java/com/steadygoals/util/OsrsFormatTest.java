@@ -58,10 +58,4 @@ public class OsrsFormatTest
 		assertEquals(null, OsrsFormat.parse("abc"));
 		assertEquals(null, OsrsFormat.parse(""));
 	}
-
-	@Test
-	public void killCountIsWhole()
-	{
-		assertEquals("1,250 KC", OsrsFormat.killCount(1250));
-	}
 }

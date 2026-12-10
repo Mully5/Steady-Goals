@@ -31,6 +31,7 @@ import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.util.GoalText;
 import com.steadygoals.util.OsrsFormat;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -59,6 +60,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
+import net.runelite.client.game.ItemManager;
 
 /**
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
@@ -70,7 +72,7 @@ final class GoalEditor
 {
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.US);
 
-	private static final String[] BOSSES = {
+	static final String[] BOSSES = {
 		"Abyssal Sire", "Alchemical Hydra", "Araxxor", "Barrows", "Callisto", "Cerberus", "Chambers of Xeric",
 		"Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet", "Dagannoth Prime", "Dagannoth Rex",
 		"Dagannoth Supreme", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
@@ -112,13 +114,24 @@ final class GoalEditor
 	private final JComponent[] tomorrowRow;
 	private final JComponent[] resetRow;
 
+	private final JLabel iconLabel = new JLabel();
+	private final JButton iconButton = new JButton("Change...");
+	private final GoalIcons icons;
+	private final ItemManager itemManager;
+	/**
+	 * Icon the player picked, or null for the default.
+	 */
+	private String chosenIcon;
+
 	private final Goal existing;
 	private LocalDate dueDate;
 	private boolean syncing;
 
-	private GoalEditor(Goal existing, Integer rememberedKc)
+	private GoalEditor(Goal existing, Integer rememberedKc, GoalIcons icons, ItemManager itemManager)
 	{
 		this.existing = existing;
+		this.icons = icons;
+		this.itemManager = itemManager;
 
 		JPanel dueWrap = new JPanel(new BorderLayout());
 		dueWrap.add(dueButton, BorderLayout.CENTER);
@@ -136,6 +149,17 @@ final class GoalEditor
 		dueRow = addRow("Due date", dueWrap);
 		tomorrowRow = addRow(new JLabel(""), startTomorrow);
 		resetRow = addRow("Day resets at", resetBox);
+
+		JPanel iconRow = new JPanel(new BorderLayout(8, 0));
+		iconRow.add(iconLabel, BorderLayout.WEST);
+		iconRow.add(iconButton, BorderLayout.CENTER);
+		iconButton.setToolTipText("Pick a skill, boss or item icon for this goal");
+		iconButton.addActionListener(e -> pickIcon());
+		addRow("Icon", iconRow);
+		skillBox.addActionListener(e -> updateIcon());
+		bossBox.addActionListener(e -> updateIcon());
+		dailyBox.addActionListener(e -> updateIcon());
+		pointsBox.addActionListener(e -> updateIcon());
 
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
@@ -164,9 +188,9 @@ final class GoalEditor
 	 *
 	 * @param rememberedKc KC RuneLite already knows for an existing boss goal, used to pre-fill; may be null
 	 */
-	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc)
+	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc, GoalIcons icons, ItemManager itemManager)
 	{
-		GoalEditor editor = new GoalEditor(existing, rememberedKc);
+		GoalEditor editor = new GoalEditor(existing, rememberedKc, icons, itemManager);
 		String title = existing == null ? "Add goal" : "Edit goal";
 		while (true)
 		{
@@ -237,6 +261,7 @@ final class GoalEditor
 	private void fillFrom(Goal g, Integer rememberedKc)
 	{
 		nameField.setText(g.name);
+		chosenIcon = g.icon;
 		sourceBox.setSelectedItem(g.source);
 		kindBox.setSelectedItem(g.kind);
 		resetBox.setSelectedItem(g.resetClock);
@@ -309,6 +334,7 @@ final class GoalEditor
 
 	private void updateVisibility()
 	{
+		updateIcon();
 		SourceType source = (SourceType) sourceBox.getSelectedItem();
 		GoalKind kind = (GoalKind) kindBox.getSelectedItem();
 		boolean gameDaily = source == SourceType.GAME_DAILY;
@@ -420,26 +446,13 @@ final class GoalEditor
 		d.endEpochDay = dueDate.toEpochDay();
 		d.startTomorrow = existing == null && startTomorrow.isSelected();
 
-		switch (d.source)
+		d.sourceKey = selectedSourceKey(d.source);
+		if (d.source == SourceType.GAME_DAILY)
 		{
-			case SKILL_XP:
-			case SKILL_LEVEL:
-				d.sourceKey = skillBox.selectedValue().skill.name();
-				break;
-			case BOSS_KC:
-				d.sourceKey = bossBox.text();
-				break;
-			case POINTS:
-				d.sourceKey = pointsBox.selectedValue().name();
-				break;
-			case GAME_DAILY:
-				d.sourceKey = dailyBox.selectedValue().name();
-				d.kind = GoalKind.DAILY;
-				d.resetClock = ResetClock.GAME_RESET;
-				break;
-			default:
-				break;
+			d.kind = GoalKind.DAILY;
+			d.resetClock = ResetClock.GAME_RESET;
 		}
+		d.icon = chosenIcon;
 
 		Long target = OsrsFormat.parse(targetField.getText());
 		d.target = target == null ? 1 : target;
@@ -456,14 +469,75 @@ final class GoalEditor
 		return d;
 	}
 
+	/**
+	 * The skill, boss, task or point system picked for this source ("" if none applies).
+	 */
+	private String selectedSourceKey(SourceType source)
+	{
+		if (source == null)
+		{
+			return "";
+		}
+		switch (source)
+		{
+			case SKILL_XP:
+			case SKILL_LEVEL:
+				return skillBox.selectedValue() == null ? "" : skillBox.selectedValue().skill.name();
+			case BOSS_KC:
+				return bossBox.text();
+			case POINTS:
+				return pointsBox.selectedValue() == null ? "" : pointsBox.selectedValue().name();
+			case GAME_DAILY:
+				return dailyBox.selectedValue() == null ? "" : dailyBox.selectedValue().name();
+			default:
+				return "";
+		}
+	}
+
+	// ---------------------------------------------------------------- icon
+
+	private String shownIcon()
+	{
+		if (chosenIcon != null)
+		{
+			return chosenIcon;
+		}
+		SourceType source = (SourceType) sourceBox.getSelectedItem();
+		return GoalIcons.defaultFor(source == null ? null : source.name(), selectedSourceKey(source));
+	}
+
+	private void updateIcon()
+	{
+		if (icons != null)
+		{
+			icons.apply(iconLabel, shownIcon(), false);
+		}
+		iconLabel.setToolTipText(chosenIcon == null ? "Default icon" : "Your chosen icon");
+	}
+
+	private void pickIcon()
+	{
+		if (icons == null || itemManager == null)
+		{
+			return;
+		}
+		String picked = IconPicker.show(form, icons, itemManager, shownIcon());
+		if (picked == null)
+		{
+			return;
+		}
+		chosenIcon = picked.equals(IconPicker.DEFAULT) ? null : picked;
+		updateIcon();
+	}
+
 	private String defaultName(GoalDraft d)
 	{
 		switch (d.source)
 		{
 			case SKILL_XP:
-				return Skill.valueOf(d.sourceKey).getName() + (d.kind == GoalKind.DAILY ? " XP" : " +" + OsrsFormat.amount(d.target, true) + " XP");
+				return GoalText.skillName(d.sourceKey) + (d.kind == GoalKind.DAILY ? " XP" : " +" + OsrsFormat.amount(d.target, true) + " XP");
 			case SKILL_LEVEL:
-				return Skill.valueOf(d.sourceKey).getName() + " level " + d.target;
+				return GoalText.skillName(d.sourceKey) + " level " + d.target;
 			case BOSS_KC:
 				return d.sourceKey + (d.kind == GoalKind.DAILY ? " daily" : " " + d.target + " KC");
 			case POINTS:

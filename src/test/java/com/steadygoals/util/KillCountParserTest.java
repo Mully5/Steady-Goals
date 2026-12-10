@@ -26,6 +26,7 @@ package com.steadygoals.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class KillCountParserTest
@@ -71,5 +72,25 @@ public class KillCountParserTest
 	public void normalisesNames()
 	{
 		assertEquals(KillCountParser.normalise("Kree'arra"), KillCountParser.normalise("kreearra"));
+	}
+
+	@Test
+	public void matchesTheNamesRuneLiteAndTheGameUse()
+	{
+		// The goal list says "Barrows", the game says "Barrows chest count", Chat Commands stores "barrows chests".
+		assertEquals(KillCountParser.normalise("Barrows"), KillCountParser.normalise("Barrows Chests"));
+		assertEquals(KillCountParser.normalise("Barrows"),
+			KillCountParser.normalise(KillCountParser.parse("Your Barrows chest count is: 52.").boss));
+		assertEquals(KillCountParser.normalise("The Leviathan"), KillCountParser.normalise("leviathan"));
+		assertEquals(KillCountParser.normalise("The Whisperer"), KillCountParser.normalise("Whisperer"));
+	}
+
+	@Test
+	public void chatCommandsKeys()
+	{
+		assertTrue(KillCountParser.chatCommandsKeys("Barrows").contains("barrows chests"));
+		assertTrue(KillCountParser.chatCommandsKeys("The Leviathan").contains("leviathan"));
+		assertTrue(KillCountParser.chatCommandsKeys("Kree'Arra").contains("kree'arra"));
+		assertEquals("zulrah", KillCountParser.chatCommandsKeys("Zulrah").get(0));
 	}
 }

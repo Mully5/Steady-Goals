@@ -24,6 +24,9 @@
  */
 package com.steadygoals;
 
+import com.steadygoals.data.DataStatus;
+import com.steadygoals.data.GoalStore;
+import com.steadygoals.data.SaveCodec;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
 import com.steadygoals.ui.SteadyGoalsPanel;
@@ -33,6 +36,7 @@ import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import net.runelite.api.ChatMessageType;
@@ -262,7 +266,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.add(draft);
+			if (!tracker.isReadOnly())
+			{
+				tracker.add(draft);
+			}
 			refreshPanel();
 		});
 	}
@@ -271,7 +278,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.update(id, draft);
+			if (!tracker.isReadOnly())
+			{
+				tracker.update(id, draft);
+			}
 			refreshPanel();
 		});
 	}
@@ -280,7 +290,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.setManualValue(id, value);
+			if (!tracker.isReadOnly())
+			{
+				tracker.setManualValue(id, value);
+			}
 			refreshPanel();
 		});
 	}
@@ -289,7 +302,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.remove(id);
+			if (!tracker.isReadOnly())
+			{
+				tracker.remove(id);
+			}
 			refreshPanel();
 		});
 	}
@@ -298,7 +314,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.setFavourite(id, favourite);
+			if (!tracker.isReadOnly())
+			{
+				tracker.setFavourite(id, favourite);
+			}
 			refreshPanel();
 		});
 	}
@@ -307,7 +326,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.archive(id);
+			if (!tracker.isReadOnly())
+			{
+				tracker.archive(id);
+			}
 			refreshPanel();
 		});
 	}
@@ -316,8 +338,11 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.restore(id);
-			tracker.refreshFromClient(false);
+			if (!tracker.isReadOnly())
+			{
+				tracker.restore(id);
+				tracker.refreshFromClient(false);
+			}
 			refreshPanel();
 		});
 	}
@@ -345,7 +370,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		clientThread.invokeLater(() ->
 		{
-			tracker.setDayOrder(ids);
+			if (!tracker.isReadOnly())
+			{
+				tracker.setDayOrder(ids);
+			}
 			refreshPanel();
 		});
 	}
@@ -360,6 +388,87 @@ public class SteadyGoalsPlugin extends Plugin
 		boolean loaded = tracker.isLoaded();
 		List<Goal> goals = tracker.snapshot();
 		List<String> order = tracker.getDayOrder();
-		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order));
+		DataStatus status = tracker.dataStatus();
+		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order, status));
+	}
+
+	// ---------------------------------------------------------------- data safety (called from Swing)
+
+	/**
+	 * Text to write to an export file.
+	 */
+	public String exportJson()
+	{
+		return tracker.exportJson();
+	}
+
+	/**
+	 * Read an import file. Throws IllegalArgumentException with a message for the player.
+	 */
+	public SaveCodec.SaveData parseImport(String text)
+	{
+		return tracker.parseImport(text);
+	}
+
+	public boolean hasGoals()
+	{
+		return !tracker.snapshot().isEmpty();
+	}
+
+	/**
+	 * Replace or add goals from a file. {@code done} gets the number of goals added, on the Swing thread.
+	 */
+	public void importData(SaveCodec.SaveData data, boolean replace, Consumer<Integer> done)
+	{
+		clientThread.invokeLater(() ->
+		{
+			int added = tracker.importData(data, replace);
+			tracker.refreshFromClient(false);
+			refreshPanel();
+			SwingUtilities.invokeLater(() -> done.accept(added));
+		});
+	}
+
+	public List<GoalStore.BackupInfo> listBackups()
+	{
+		return tracker.listBackups();
+	}
+
+	/**
+	 * Restore a backup. {@code done} gets null on success or a message for the player, on the Swing thread.
+	 */
+	public void restoreBackup(String key, Consumer<String> done)
+	{
+		clientThread.invokeLater(() ->
+		{
+			String error = null;
+			try
+			{
+				tracker.restoreBackup(key);
+				tracker.refreshFromClient(false);
+			}
+			catch (IllegalArgumentException e)
+			{
+				error = e.getMessage();
+			}
+			refreshPanel();
+			String message = error;
+			SwingUtilities.invokeLater(() -> done.accept(message));
+		});
+	}
+
+	public void startFresh()
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.startFresh();
+			refreshPanel();
+		});
+	}
+
+	public void dismissDataWarning()
+	{
+		tracker.dismissWarning();
+		refreshPanel();
 	}
 }

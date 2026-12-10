@@ -1,0 +1,114 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals.util;
+
+import com.steadygoals.PointSystem;
+import com.steadygoals.model.SourceType;
+import net.runelite.api.Skill;
+
+/**
+ * Shared wording for goals: units, amounts and what a goal tracks. Used by the cards and the goal form.
+ */
+public final class GoalText
+{
+	private GoalText()
+	{
+	}
+
+	/**
+	 * Unit suffix with a leading space (" XP", " KC", " pts"), or "" for manual counts and game dailies.
+	 */
+	public static String unit(SourceType source)
+	{
+		switch (source)
+		{
+			case SKILL_XP:
+			case SKILL_LEVEL:
+				return " XP";
+			case BOSS_KC:
+				return " KC";
+			case POINTS:
+				return " pts";
+			default:
+				return "";
+		}
+	}
+
+	/**
+	 * An amount in OSRS style (100k, 1.23M); kill counts are always whole numbers.
+	 */
+	public static String amount(SourceType source, long value, boolean compact)
+	{
+		return source.isKillCount() ? Long.toString(value) : OsrsFormat.amount(value, compact);
+	}
+
+	/**
+	 * Like {@link #amount} with a + or - sign.
+	 */
+	public static String signed(SourceType source, long value, boolean compact)
+	{
+		return source.isKillCount() ? (value > 0 ? "+" : "") + value : OsrsFormat.signed(value, compact);
+	}
+
+	/**
+	 * Display name for a saved skill key ("MINING" -> "Mining"); the key itself if it isn't a skill.
+	 */
+	public static String skillName(String key)
+	{
+		try
+		{
+			return Skill.valueOf(key).getName();
+		}
+		catch (IllegalArgumentException | NullPointerException e)
+		{
+			return key == null ? "" : key;
+		}
+	}
+
+	/**
+	 * What a goal tracks, e.g. "Mining XP", "Zulrah KC", "Tithe Farm points".
+	 */
+	public static String tracks(SourceType source, String sourceKey)
+	{
+		switch (source)
+		{
+			case SKILL_XP:
+				return skillName(sourceKey) + " XP";
+			case SKILL_LEVEL:
+				return skillName(sourceKey) + " level";
+			case BOSS_KC:
+				return sourceKey + " KC";
+			case POINTS:
+			{
+				PointSystem p = PointSystem.fromName(sourceKey);
+				return p == null ? "Points" : p.toString();
+			}
+			case GAME_DAILY:
+				return "Game daily";
+			default:
+				return "Your own count";
+		}
+	}
+}

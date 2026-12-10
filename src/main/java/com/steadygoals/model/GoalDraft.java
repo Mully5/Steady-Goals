@@ -58,4 +58,9 @@ public class GoalDraft
 	 * A value the player typed in (current KC, manual progress). Null means "read it from the game".
 	 */
 	public Long knownValue;
+
+	/**
+	 * Icon chosen in the form, or null for the default.
+	 */
+	public String icon;
 }

@@ -72,14 +72,6 @@ public final class OsrsFormat
 	}
 
 	/**
-	 * Kill counts never show partial kills or k/M shortening: "34 KC".
-	 */
-	public static String killCount(long value)
-	{
-		return NumberFormat.getIntegerInstance(Locale.US).format(value) + " KC";
-	}
-
-	/**
 	 * Parse an amount the way players write it: "500k", "1.2m", "13,034,431", "250".
 	 *
 	 * @return the value, or null if the text is not a number

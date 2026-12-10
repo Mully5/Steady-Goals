@@ -24,7 +24,11 @@
  */
 package com.steadygoals;
 
+import com.steadygoals.data.DataStatus;
+import com.steadygoals.data.GoalStore;
+import com.steadygoals.data.SaveCodec;
 import com.steadygoals.model.DailyPlan;
+import com.steadygoals.model.DayOrder;
 import com.steadygoals.model.DayRecord;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
@@ -32,17 +36,13 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.util.KillCountParser;
-import com.google.common.base.Strings;
-import com.google.gson.Gson;
-import com.google.gson.JsonParseException;
-import com.google.gson.reflect.TypeToken;
-import java.lang.reflect.Type;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.ChatMessageType;
@@ -70,9 +70,6 @@ public class GoalTracker
 {
 	private static final Logger log = LoggerFactory.getLogger(GoalTracker.class);
 
-	static final String DATA_KEY = "goals";
-	static final String ORDER_KEY = "dayOrder";
-
 	/**
 	 * Keep about a year of daily history per goal.
 	 */
@@ -83,15 +80,11 @@ public class GoalTracker
 	 */
 	static final String CHAT_COMMANDS_KC_GROUP = "killcount";
 
-	private static final Type GOAL_LIST = new TypeToken<List<Goal>>()
-	{
-	}.getType();
-
 	private final Client client;
 	private final ConfigManager configManager;
 	private final ChatMessageManager chatMessageManager;
 	private final SteadyGoalsConfig config;
-	private final Gson gson;
+	private final GoalStore store;
 
 	private final List<Goal> goals = new ArrayList<>();
 
@@ -102,76 +95,31 @@ public class GoalTracker
 	private String profileKey;
 	private boolean dirty;
 	private boolean uiDirty;
-
 	@Inject
 	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
-		SteadyGoalsConfig config, Gson gson)
+		SteadyGoalsConfig config, GoalStore store)
 	{
 		this.client = client;
 		this.configManager = configManager;
 		this.chatMessageManager = chatMessageManager;
 		this.config = config;
-		this.gson = gson;
+		this.store = store;
 	}
 
-	// ---------------------------------------------------------------- storage
+	// ---------------------------------------------------------------- storage (see GoalStore for the safety rules)
 
 	/**
 	 * Load the goals for the current RS profile. Safe to call when logged out (loads nothing).
 	 */
 	public synchronized void load()
 	{
-		goals.clear();
-		dayOrder = new DayOrder();
-		dirty = false;
-		uiDirty = true;
 		profileKey = configManager.getRSProfileKey();
-		if (profileKey == null)
-		{
-			return;
-		}
-
-		String orderJson = configManager.getConfiguration(SteadyGoalsConfig.GROUP, profileKey, ORDER_KEY);
-		if (!Strings.isNullOrEmpty(orderJson))
-		{
-			try
-			{
-				DayOrder loadedOrder = gson.fromJson(orderJson, DayOrder.class);
-				if (loadedOrder != null && loadedOrder.ids != null)
-				{
-					dayOrder = loadedOrder;
-				}
-			}
-			catch (JsonParseException e)
-			{
-				log.debug("Ignoring unreadable saved order", e);
-			}
-		}
-
-		String json = configManager.getConfiguration(SteadyGoalsConfig.GROUP, profileKey, DATA_KEY);
-		if (Strings.isNullOrEmpty(json))
-		{
-			return;
-		}
-
-		try
-		{
-			List<Goal> loaded = gson.fromJson(json, GOAL_LIST);
-			if (loaded != null)
-			{
-				for (Goal g : loaded)
-				{
-					if (g != null && g.kind != null && g.source != null && g.resetClock != null)
-					{
-						goals.add(g);
-					}
-				}
-			}
-		}
-		catch (JsonParseException e)
-		{
-			log.warn("Could not read saved goals, starting with an empty list", e);
-		}
+		GoalStore.Loaded loaded = store.load(profileKey, now());
+		goals.clear();
+		goals.addAll(loaded.goals);
+		dayOrder = loaded.dayOrder;
+		dirty = loaded.needsSave;
+		uiDirty = true;
 	}
 
 	/**
@@ -181,13 +129,123 @@ public class GoalTracker
 	 */
 	public synchronized void save()
 	{
-		if (!dirty || profileKey == null)
+		if (dirty && store.save(goals, dayOrder, LocalDate.now(clock).toEpochDay(), now()))
+		{
+			dirty = false;
+		}
+	}
+
+	private long now()
+	{
+		return Instant.now(clock).toEpochMilli();
+	}
+
+	public synchronized DataStatus dataStatus()
+	{
+		return store.status();
+	}
+
+	/**
+	 * True while the saved data is protected and changes won't be saved.
+	 */
+	public synchronized boolean isReadOnly()
+	{
+		return store.isReadOnly();
+	}
+
+	public synchronized void dismissWarning()
+	{
+		store.dismissWarning();
+		uiDirty = true;
+	}
+
+	/**
+	 * Read an export or backup file.
+	 *
+	 * @throws IllegalArgumentException with a message for the player if it can't be used
+	 */
+	public SaveCodec.SaveData parseImport(String text)
+	{
+		return store.parse(text);
+	}
+
+	public synchronized String exportJson()
+	{
+		return store.exportJson(goals, dayOrder, now());
+	}
+
+	/**
+	 * Replace the goals with {@code data}, or add the goals that aren't already in the list.
+	 * The current goals are backed up first, so this can be undone with Restore backup.
+	 *
+	 * @return how many goals were added
+	 */
+	public synchronized int importData(SaveCodec.SaveData data, boolean replace)
+	{
+		if (profileKey == null)
+		{
+			return 0;
+		}
+		store.backupBeforeImport(goals, dayOrder, now());
+		int added = 0;
+		if (replace)
+		{
+			goals.clear();
+			goals.addAll(data.goals);
+			dayOrder = data.dayOrder == null ? new DayOrder() : data.dayOrder;
+			added = data.goals.size();
+		}
+		else
+		{
+			Set<String> ids = new HashSet<>();
+			for (Goal g : goals)
+			{
+				ids.add(g.id);
+			}
+			for (Goal g : data.goals)
+			{
+				if (ids.add(g.id))
+				{
+					goals.add(g);
+					added++;
+				}
+			}
+		}
+		store.unprotect();
+		changed();
+		save();
+		return added;
+	}
+
+	/**
+	 * Drop data that couldn't be read and start with an empty list. A copy is already kept as a backup.
+	 */
+	public synchronized void startFresh()
+	{
+		if (profileKey == null)
 		{
 			return;
 		}
-		configManager.setConfiguration(SteadyGoalsConfig.GROUP, profileKey, DATA_KEY, gson.toJson(goals));
-		configManager.setConfiguration(SteadyGoalsConfig.GROUP, profileKey, ORDER_KEY, gson.toJson(dayOrder));
-		dirty = false;
+		goals.clear();
+		dayOrder = new DayOrder();
+		store.unprotect();
+		changed();
+		save();
+	}
+
+	public synchronized List<GoalStore.BackupInfo> listBackups()
+	{
+		return store.listBackups();
+	}
+
+	/**
+	 * Replace the goals with a backup. The current goals are backed up first.
+	 *
+	 * @throws IllegalArgumentException if the backup can't be read
+	 */
+	public synchronized int restoreBackup(String key)
+	{
+		return importData(store.readBackup(key), true);
 	}
 
 	public synchronized void unload()
@@ -244,6 +302,7 @@ public class GoalTracker
 	{
 		Goal g = new Goal();
 		g.name = draft.name;
+		g.icon = draft.icon;
 		g.source = draft.source;
 		g.sourceKey = draft.sourceKey;
 		g.kind = draft.kind;
@@ -310,6 +369,7 @@ public class GoalTracker
 			return;
 		}
 		g.name = draft.name;
+		g.icon = draft.icon;
 		applyTarget(g, draft.target);
 		if (draft.targetIsGain && g.kind == GoalKind.DEADLINE)
 		{
@@ -433,20 +493,27 @@ public class GoalTracker
 		String name = KillCountParser.normalise(bossKey);
 		for (Goal g : goals)
 		{
-			if (g.archived || g.source != SourceType.BOSS_KC || !KillCountParser.normalise(g.sourceKey).equals(name))
+			if (!g.archived && g.source == SourceType.BOSS_KC && KillCountParser.normalise(g.sourceKey).equals(name))
 			{
-				continue;
+				applyRememberedKc(g, kc);
 			}
-			if (!g.hasValue())
-			{
-				rollover(g, true);
-				setTypedValue(g, kc);
-				changed();
-			}
-			else if (kc > g.currentValue)
-			{
-				applyValue(g, kc);
-			}
+		}
+	}
+
+	/**
+	 * Use a KC that RuneLite remembers: the first known value for a goal, or a newer, higher one.
+	 */
+	private void applyRememberedKc(Goal g, int kc)
+	{
+		if (!g.hasValue())
+		{
+			rollover(g, true);
+			setTypedValue(g, kc);
+			changed();
+		}
+		else if (kc > g.currentValue)
+		{
+			applyValue(g, kc);
 		}
 	}
 
@@ -455,8 +522,15 @@ public class GoalTracker
 	 */
 	public Integer rememberedKc(String boss)
 	{
-		String key = boss.toLowerCase(Locale.ROOT).replace(":", "");
-		return configManager.getRSProfileConfiguration(CHAT_COMMANDS_KC_GROUP, key, Integer.class);
+		for (String key : KillCountParser.chatCommandsKeys(boss))
+		{
+			Integer kc = configManager.getRSProfileConfiguration(CHAT_COMMANDS_KC_GROUP, key, Integer.class);
+			if (kc != null)
+			{
+				return kc;
+			}
+		}
+		return null;
 	}
 
 	public synchronized String profileKey()
@@ -508,6 +582,16 @@ public class GoalTracker
 			if (freshLogin)
 			{
 				g.staleUntilRelog = false;
+			}
+			if (g.source == SourceType.BOSS_KC)
+			{
+				// Pick up KC RuneLite learned while this goal was waiting (e.g. from !kc or the Boss Kill Log).
+				Integer kc = config.useChatCommandsKc() ? rememberedKc(g.sourceKey) : null;
+				if (kc != null)
+				{
+					applyRememberedKc(g, kc);
+				}
+				continue;
 			}
 			Long value = readFromGame(g);
 			if (value != null)
@@ -950,9 +1034,4 @@ public class GoalTracker
 	/**
 	 * Saved form of today's manual order.
 	 */
-	static class DayOrder
-	{
-		long day;
-		List<String> ids = new ArrayList<>();
-	}
 }

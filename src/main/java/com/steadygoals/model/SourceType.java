@@ -29,25 +29,18 @@ package com.steadygoals.model;
  */
 public enum SourceType
 {
-	SKILL_XP("Skill XP", true),
-	SKILL_LEVEL("Skill level", true),
-	BOSS_KC("Boss KC", true),
-	POINTS("Minigame / reward points", true),
-	GAME_DAILY("Game daily task", true),
-	MANUAL("Manual", false);
+	SKILL_XP("Skill XP"),
+	SKILL_LEVEL("Skill level"),
+	BOSS_KC("Boss KC"),
+	POINTS("Minigame / reward points"),
+	GAME_DAILY("Game daily task"),
+	MANUAL("Manual");
 
 	private final String label;
-	private final boolean automatic;
 
-	SourceType(String label, boolean automatic)
+	SourceType(String label)
 	{
 		this.label = label;
-		this.automatic = automatic;
-	}
-
-	public boolean isAutomatic()
-	{
-		return automatic;
 	}
 
 	/**
