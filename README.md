@@ -16,10 +16,18 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Two reset times.** Game dailies reset at the game's daily reset (00:00 UTC); everything else at your local midnight.
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
 - **Colour coded.** Daily tasks light grey, due-date goals blue, red outline when behind, green when ahead,
-  gold for favorites, dark grey once done.
-- **Two views:** By group (collapsible Favorites, Daily, Custom, Completed today) or Unlocked (move anything anywhere).
-- **Favorites** stay at the top; **arrows** reorder tasks for the day; a **Sort** button picks the daily default order.
-- **Finished Archive** keeps completed goals and daily tasks you've stopped, with their history.
+  gold for favorites, half grey once done (slight green if you finished ahead, slight red if overdue).
+- **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
+  (type, group, favorites, long-term) and a **search** box.
+- **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
+- **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed.
+- **Groups and requirements:** put goals in your own groups (a goal can be in several), make a goal wait for others
+  (it's locked until they're done), or add a completion goal that finishes itself when its requirements are done.
+- **Archive** with Finished and Missed sections, keeping each goal's history.
+- **Mark complete** on any goal, with Undo.
+- **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
+- **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next.
+- **Skills tab right-click:** "Add a goal to Steady Goals".
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
   A KC goal is the number of kills to get by the due date, like an XP gain.
@@ -36,5 +44,5 @@ This plugin only reads game information. It never clicks, types or acts in the g
 
 1. Open the panel from the sidebar (calendar icon).
 2. Click **+ Add goal**, pick what it tracks, set a target and a due date (or choose "Every day").
-3. Click a card to expand it, the star to favorite it, and the up/down arrows to reorder.
-4. Right-click a card to edit it, set your current KC or delete it.
+3. Click a card to expand it, the star to favorite it, and drag it to reorder.
+4. Right-click a card to edit it, mark it complete, set your current KC or delete it.

@@ -63,6 +63,8 @@ public final class DailyPlan
 	private final boolean overdue;
 	private final boolean hasData;
 	private final boolean notStarted;
+	private boolean future;
+	private boolean locked;
 
 	private DailyPlan(long baseDaily, long adjustment, long todayProgress, long remaining, long daysLeft,
 		Schedule schedule, boolean doneToday, boolean complete, boolean overdue, boolean hasData)
@@ -93,6 +95,21 @@ public final class DailyPlan
 	public static DailyPlan of(Goal goal, long today)
 	{
 		boolean markedDone = goal.kind == GoalKind.DAILY && goal.manualDoneDay != 0 && goal.manualDoneDay == today;
+		if (goal.kind == GoalKind.DEADLINE && goal.isComplete())
+		{
+			// Includes goals marked complete by hand and completion goals, which may have no value.
+			long base = goal.isUndated() ? 0 : evenSplit(goal);
+			return new DailyPlan(base, 0, goal.todayProgress(), 0, 0, Schedule.ON_TRACK, true, true, false, goal.hasValue());
+		}
+		if (goal.locked || (goal.kind == GoalKind.DEADLINE && goal.isUndated()))
+		{
+			// Locked (waiting on prerequisites) or no due date yet: no daily amount, overall progress only.
+			long remaining = goal.hasValue() ? Math.max(0, goal.target - goal.currentValue) : 0;
+			DailyPlan plan = new DailyPlan(0, 0, 0, remaining, 0, Schedule.ON_TRACK, false, false, false, goal.hasValue());
+			plan.locked = goal.locked;
+			plan.future = !goal.locked;
+			return plan;
+		}
 		if (!goal.hasValue())
 		{
 			long base = goal.kind == GoalKind.DAILY ? goal.target : evenSplit(goal);
@@ -287,5 +304,21 @@ public final class DailyPlan
 	public boolean isNotStarted()
 	{
 		return notStarted;
+	}
+
+	/**
+	 * No due date yet: shown in Future with overall progress only.
+	 */
+	public boolean isFuture()
+	{
+		return future;
+	}
+
+	/**
+	 * Waiting on prerequisites: no progress counts and no daily amount.
+	 */
+	public boolean isLocked()
+	{
+		return locked;
 	}
 }

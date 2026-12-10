@@ -140,6 +140,41 @@ public class Goal
 	 */
 	public long manualDoneDay;
 
+	/**
+	 * A due-date goal marked complete by hand (right-click Mark complete).
+	 */
+	public boolean manualComplete;
+
+	/**
+	 * Archived as missed (overdue goal given up on) rather than finished.
+	 */
+	public boolean missed;
+
+	/**
+	 * Ids of the custom groups this goal is in. A goal can be in several groups.
+	 */
+	public List<String> groups = new ArrayList<>();
+
+	/**
+	 * Ids of the goals that must be done before this one unlocks.
+	 */
+	public List<String> requires = new ArrayList<>();
+
+	/**
+	 * Day the "due tomorrow" reminder was sent, and whether the overdue reminder was sent.
+	 */
+	public long remindedDueDay;
+	public boolean remindedOverdue;
+
+	/**
+	 * Worked out by the tracker from the other goals each time something changes; never saved.
+	 * {@code locked}: something it requires isn't done yet. {@code requirementsDone}: everything it requires is done.
+	 */
+	public transient boolean locked;
+	public transient boolean requirementsDone;
+	public transient int requiresDoneCount;
+	public transient int requiresCount;
+
 	public boolean hasValue()
 	{
 		return currentValue >= 0;
@@ -156,7 +191,51 @@ public class Goal
 
 	public boolean isComplete()
 	{
-		return kind == GoalKind.DEADLINE && hasValue() && currentValue >= target;
+		if (kind != GoalKind.DEADLINE)
+		{
+			return false;
+		}
+		if (manualComplete)
+		{
+			return true;
+		}
+		if (source == SourceType.COMPLETION)
+		{
+			return requirementsDone;
+		}
+		return hasValue() && currentValue >= target;
+	}
+
+	/**
+	 * A due-date goal with no due date yet (shown in Future).
+	 */
+	public boolean isUndated()
+	{
+		return kind == GoalKind.DEADLINE && endEpochDay <= 0;
+	}
+
+	/**
+	 * Group ids, never null (older saves don't have the field).
+	 */
+	public List<String> groupIds()
+	{
+		if (groups == null)
+		{
+			groups = new ArrayList<>();
+		}
+		return groups;
+	}
+
+	/**
+	 * Required goal ids, never null (older saves don't have the field).
+	 */
+	public List<String> requiredIds()
+	{
+		if (requires == null)
+		{
+			requires = new ArrayList<>();
+		}
+		return requires;
 	}
 
 	/**
@@ -194,6 +273,16 @@ public class Goal
 		g.archivedEpochDay = archivedEpochDay;
 		g.icon = icon;
 		g.manualDoneDay = manualDoneDay;
+		g.manualComplete = manualComplete;
+		g.missed = missed;
+		g.groups = new ArrayList<>(groupIds());
+		g.requires = new ArrayList<>(requiredIds());
+		g.remindedDueDay = remindedDueDay;
+		g.remindedOverdue = remindedOverdue;
+		g.locked = locked;
+		g.requirementsDone = requirementsDone;
+		g.requiresDoneCount = requiresDoneCount;
+		g.requiresCount = requiresCount;
 		g.history = new ArrayList<>();
 		if (history != null)
 		{

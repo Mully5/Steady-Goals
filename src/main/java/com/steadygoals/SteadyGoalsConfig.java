@@ -24,8 +24,6 @@
  */
 package com.steadygoals;
 
-import com.steadygoals.model.SortMode;
-import com.steadygoals.model.ViewMode;
 import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -178,21 +176,48 @@ public interface SteadyGoalsConfig extends Config
 		return true;
 	}
 
-	@ConfigItem(keyName = "viewMode", name = "", description = "", hidden = true)
-	default ViewMode viewMode()
+	@ConfigItem(
+		keyName = "notifyDueTomorrow",
+		name = "Due tomorrow in Chat Box",
+		description = "Chat box message the day before a goal is due, if it isn't finished",
+		section = notificationsSection,
+		position = 2
+	)
+	default boolean notifyDueTomorrow()
 	{
-		return ViewMode.BY_GROUP;
+		return true;
 	}
 
-	@ConfigItem(keyName = "viewMode", name = "", description = "", hidden = true)
-	void viewMode(ViewMode mode);
-
-	@ConfigItem(keyName = "sortMode", name = "", description = "", hidden = true)
-	default SortMode sortMode()
+	@ConfigItem(
+		keyName = "notifyOverdue",
+		name = "Overdue in Chat Box",
+		description = "Chat box message when a goal passes its due date unfinished",
+		section = notificationsSection,
+		position = 3
+	)
+	default boolean notifyOverdue()
 	{
-		return SortMode.RECOMMENDED;
+		return true;
 	}
 
-	@ConfigItem(keyName = "sortMode", name = "", description = "", hidden = true)
-	void sortMode(SortMode mode);
+	@ConfigItem(
+		keyName = "longTermDays",
+		name = "Long-term after (days)",
+		description = "Goals due more than this many days from today show under the Long-term filter",
+		section = displaySection,
+		position = 3
+	)
+	default int longTermDays()
+	{
+		return 3;
+	}
+
+	@ConfigItem(keyName = "homeFilter", name = "", description = "", hidden = true)
+	default String homeFilter()
+	{
+		return "ALL";
+	}
+
+	@ConfigItem(keyName = "homeFilter", name = "", description = "", hidden = true)
+	void homeFilter(String filter);
 }

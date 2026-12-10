@@ -28,10 +28,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Saved form of today's manual order from the up/down arrows.
+ * Saved next to the goals: the order of tasks on Home (kept day over day since 1.2) and the custom groups.
+ * The name is from 1.1, when the order reset every day; it's kept so older saves still load.
  */
 public class DayOrder
 {
 	public long day;
 	public List<String> ids = new ArrayList<>();
+	public List<GoalGroup> groups = new ArrayList<>();
+
+	public List<GoalGroup> groupList()
+	{
+		if (groups == null)
+		{
+			groups = new ArrayList<>();
+		}
+		return groups;
+	}
+
+	public DayOrder copy()
+	{
+		DayOrder d = new DayOrder();
+		d.day = day;
+		d.ids = new ArrayList<>(ids == null ? new ArrayList<>() : ids);
+		for (GoalGroup g : groupList())
+		{
+			d.groups.add(g.copy());
+		}
+		return d;
+	}
 }

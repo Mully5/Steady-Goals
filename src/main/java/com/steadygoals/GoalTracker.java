@@ -32,9 +32,12 @@ import com.steadygoals.model.DayOrder;
 import com.steadygoals.model.DayRecord;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.GoalKind;
+import com.steadygoals.model.Links;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.util.GoalText;
 import com.steadygoals.util.KillCountParser;
 import java.time.Clock;
 import java.time.Instant;
@@ -118,6 +121,7 @@ public class GoalTracker
 		goals.clear();
 		goals.addAll(loaded.goals);
 		dayOrder = loaded.dayOrder;
+		Links.update(goals);
 		dirty = loaded.needsSave;
 		uiDirty = true;
 	}
@@ -208,6 +212,21 @@ public class GoalTracker
 				{
 					goals.add(g);
 					added++;
+				}
+			}
+			if (data.dayOrder != null)
+			{
+				Set<String> groupIds = new HashSet<>();
+				for (GoalGroup group : dayOrder.groupList())
+				{
+					groupIds.add(group.id);
+				}
+				for (GoalGroup group : data.dayOrder.groupList())
+				{
+					if (groupIds.add(group.id))
+					{
+						dayOrder.groupList().add(group.copy());
+					}
 				}
 			}
 		}
@@ -323,9 +342,19 @@ public class GoalTracker
 
 		applyTarget(g, draft.target);
 		long today = todayFor(g);
-		g.startEpochDay = draft.startTomorrow && g.kind == GoalKind.DEADLINE ? today + 1 : today;
+		boolean undated = g.kind == GoalKind.DEADLINE && draft.endEpochDay <= 0;
+		g.startEpochDay = draft.startTomorrow && g.kind == GoalKind.DEADLINE && !undated ? today + 1 : today;
 		g.dayEpochDay = today;
-		g.endEpochDay = Math.max(g.startEpochDay, draft.endEpochDay);
+		g.endEpochDay = undated ? 0 : Math.max(g.startEpochDay, draft.endEpochDay);
+		addNewGroups(draft);
+		if (draft.groups != null)
+		{
+			g.groups = new ArrayList<>(draft.groups);
+		}
+		if (draft.requires != null && g.kind == GoalKind.DEADLINE)
+		{
+			g.requires = new ArrayList<>(draft.requires);
+		}
 		g.targetIsGain = draft.targetIsGain && g.kind == GoalKind.DEADLINE;
 
 		Long value = readCurrent(g, draft.knownValue);
@@ -347,12 +376,12 @@ public class GoalTracker
 			}
 		}
 
+		goals.add(g);
+		Links.update(goals);
 		// Do not announce something that was already done before the goal existed.
 		DailyPlan plan = DailyPlan.of(g, today);
 		g.notifiedToday = plan.isDoneToday();
 		g.notifiedComplete = plan.isComplete();
-
-		goals.add(g);
 		changed();
 		save();
 	}
@@ -383,9 +412,23 @@ public class GoalTracker
 				g.pendingGain = Math.max(1, draft.target);
 			}
 		}
+		addNewGroups(draft);
+		if (draft.groups != null)
+		{
+			g.groups = new ArrayList<>(draft.groups);
+		}
+		if (draft.requires != null && g.kind == GoalKind.DEADLINE && !Links.wouldLoop(goals, g.id, draft.requires))
+		{
+			g.requires = new ArrayList<>(draft.requires);
+		}
 		if (g.kind == GoalKind.DEADLINE)
 		{
-			g.endEpochDay = Math.max(g.startEpochDay, draft.endEpochDay);
+			long newEnd = draft.endEpochDay <= 0 ? 0 : Math.max(g.startEpochDay, draft.endEpochDay);
+			if (newEnd != g.endEpochDay)
+			{
+				// A new or removed due date makes what's left the new goal, counted from today.
+				rebuildFromToday(g, newEnd);
+			}
 		}
 		if (g.source != SourceType.GAME_DAILY && draft.resetClock != null && draft.resetClock != g.resetClock)
 		{
@@ -418,10 +461,164 @@ public class GoalTracker
 	{
 		if (goals.removeIf(g -> g.id.equals(id)))
 		{
+			for (Goal g : goals)
+			{
+				g.requiredIds().remove(id);
+			}
+			dayOrder.ids.remove(id);
 			changed();
 			save();
 		}
 	}
+
+	/**
+	 * Mark a due-date goal complete by hand, or undo that.
+	 */
+	public synchronized void setComplete(String id, boolean complete)
+	{
+		Goal g = find(id);
+		if (g == null || g.kind != GoalKind.DEADLINE || g.archived)
+		{
+			return;
+		}
+		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		g.manualComplete = complete;
+		if (complete)
+		{
+			g.notifiedComplete = true;
+			g.notifiedToday = true;
+		}
+		changed();
+		g.notifiedComplete = g.isComplete();
+		save();
+	}
+
+	/**
+	 * Give a goal a new due date (0 = no due date), making what's left the new goal from today.
+	 * Used by Due tomorrow, Suggested extension and Rebuild.
+	 */
+	public synchronized void rebuild(String id, long newEnd)
+	{
+		Goal g = find(id);
+		if (g == null || g.kind != GoalKind.DEADLINE || g.archived)
+		{
+			return;
+		}
+		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		rebuildFromToday(g, newEnd);
+		changed();
+		save();
+	}
+
+	private void rebuildFromToday(Goal g, long newEnd)
+	{
+		long today = todayFor(g);
+		g.startEpochDay = today;
+		g.endEpochDay = newEnd <= 0 ? 0 : Math.max(today, newEnd);
+		if (g.hasValue())
+		{
+			// Targets are totals underneath (XP, KC, points), so only the starting point moves.
+			g.startValue = g.currentValue;
+			g.dayStartValue = g.currentValue;
+		}
+		g.remindedOverdue = false;
+		g.remindedDueDay = 0;
+		g.notifiedToday = false;
+	}
+
+	/**
+	 * Give up on an overdue goal: it moves to the Archive's Missed section.
+	 */
+	public synchronized void markMissed(String id)
+	{
+		Goal g = find(id);
+		if (g != null && !g.archived && g.kind == GoalKind.DEADLINE)
+		{
+			recordHistory(g);
+			g.archived = true;
+			g.missed = true;
+			g.archivedEpochDay = todayFor(g);
+			changed();
+			save();
+		}
+	}
+
+	// ---------------------------------------------------------------- custom groups
+
+	public synchronized List<GoalGroup> getGroups()
+	{
+		List<GoalGroup> copy = new ArrayList<>();
+		for (GoalGroup group : dayOrder.groupList())
+		{
+			copy.add(group.copy());
+		}
+		return copy;
+	}
+
+	public synchronized void addGroup(GoalGroup group)
+	{
+		dayOrder.groupList().add(group.copy());
+		changed();
+		save();
+	}
+
+	public synchronized void renameGroup(String groupId, String name)
+	{
+		for (GoalGroup group : dayOrder.groupList())
+		{
+			if (group.id.equals(groupId))
+			{
+				group.name = name;
+				changed();
+				save();
+			}
+		}
+	}
+
+	/**
+	 * Delete a group and the goals that are only in that group. Goals also in another group just leave it.
+	 */
+	public synchronized void deleteGroup(String groupId)
+	{
+		dayOrder.groupList().removeIf(group -> group.id.equals(groupId));
+		List<String> removed = new ArrayList<>();
+		for (Goal g : goals)
+		{
+			if (g.groupIds().remove(groupId) && g.groupIds().isEmpty())
+			{
+				removed.add(g.id);
+			}
+		}
+		goals.removeIf(g -> removed.contains(g.id));
+		for (Goal g : goals)
+		{
+			g.requiredIds().removeAll(removed);
+		}
+		dayOrder.ids.removeAll(removed);
+		changed();
+		save();
+	}
+
+	private void addNewGroups(GoalDraft draft)
+	{
+		if (draft.newGroups == null)
+		{
+			return;
+		}
+		for (GoalGroup group : draft.newGroups)
+		{
+			boolean exists = false;
+			for (GoalGroup g : dayOrder.groupList())
+			{
+				exists |= g.id.equals(group.id);
+			}
+			if (!exists)
+			{
+				dayOrder.groupList().add(group.copy());
+			}
+		}
+	}
+
 
 	public synchronized void setFavorite(String id, boolean favorite)
 	{
@@ -478,6 +675,9 @@ public class GoalTracker
 			return;
 		}
 		g.archived = false;
+		g.missed = false;
+		g.manualComplete = false;
+		g.notifiedComplete = false;
 		long today = todayFor(g);
 		if (g.dayEpochDay != today)
 		{
@@ -559,24 +759,58 @@ public class GoalTracker
 	/**
 	 * Today's manual order (goal ids, top first). Empty once local midnight has passed.
 	 */
-	public synchronized List<String> getDayOrder()
+	public synchronized List<String> getOrder()
 	{
-		long today = LocalDate.now(clock).toEpochDay();
-		if (dayOrder.day != today)
-		{
-			return new ArrayList<>();
-		}
-		return new ArrayList<>(dayOrder.ids);
+		return new ArrayList<>(dayOrder.ids == null ? new ArrayList<>() : dayOrder.ids);
 	}
 
-	public synchronized void setDayOrder(List<String> ids)
+	public synchronized void setOrder(List<String> ids)
 	{
-		dayOrder = new DayOrder();
 		dayOrder.day = LocalDate.now(clock).toEpochDay();
 		dayOrder.ids = new ArrayList<>(ids);
 		changed();
 		save();
 	}
+
+	/**
+	 * Chat reminders the day before a goal is due and when it becomes overdue. Call when logged in.
+	 */
+	public synchronized void sendReminders()
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		for (Goal g : goals)
+		{
+			if (g.archived || g.kind != GoalKind.DEADLINE || g.isUndated() || g.locked || g.isComplete())
+			{
+				continue;
+			}
+			long today = todayFor(g);
+			long left = Math.max(0, g.target - Math.max(0, g.currentValue));
+			String leftText = g.hasValue() ? ": " + GoalText.amount(g.source, left, true) + GoalText.unit(g.source) + " left" : "";
+			if (today == g.endEpochDay - 1 && g.remindedDueDay != today)
+			{
+				g.remindedDueDay = today;
+				dirty = true;
+				if (config.notifyDueTomorrow())
+				{
+					sendChat(g.name + " is due tomorrow" + leftText + ".");
+				}
+			}
+			else if (today > g.endEpochDay && !g.remindedOverdue)
+			{
+				g.remindedOverdue = true;
+				dirty = true;
+				if (config.notifyOverdue())
+				{
+					sendChat(g.name + " is overdue" + leftText + ". Right-click it for options.");
+				}
+			}
+		}
+	}
+
 
 	// ---------------------------------------------------------------- game data (client thread)
 
@@ -882,6 +1116,10 @@ public class GoalTracker
 
 	private void notifyIfNeeded(Goal g)
 	{
+		if (g.locked)
+		{
+			return;
+		}
 		DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
 		if (plan.isComplete())
 		{
@@ -922,7 +1160,7 @@ public class GoalTracker
 
 	private void applyTarget(Goal g, long target)
 	{
-		if (g.source == SourceType.GAME_DAILY)
+		if (g.source == SourceType.GAME_DAILY || g.source == SourceType.COMPLETION)
 		{
 			g.target = 1;
 		}
@@ -1058,7 +1296,55 @@ public class GoalTracker
 	{
 		dirty = true;
 		uiDirty = true;
+		relink();
 	}
+
+	/**
+	 * Recompute locks and completion goals after any change. Locked goals make no progress: their starting point
+	 * follows the current value, so a "+500k XP" goal counts from the day it unlocks.
+	 */
+	private void relink()
+	{
+		Links.update(goals);
+		for (Goal g : goals)
+		{
+			if (g.archived)
+			{
+				continue;
+			}
+			if (g.locked && g.kind == GoalKind.DEADLINE && g.hasValue())
+			{
+				long today = todayFor(g);
+				if (g.startValue != g.currentValue || g.startEpochDay != today || g.dayStartValue != g.currentValue)
+				{
+					if (g.targetIsGain)
+					{
+						g.target = g.currentValue + Math.max(1, g.target - g.startValue);
+					}
+					g.startValue = g.currentValue;
+					g.dayStartValue = g.currentValue;
+					g.startEpochDay = today;
+				}
+			}
+			if (g.source == SourceType.COMPLETION)
+			{
+				if (g.isComplete() && !g.notifiedComplete)
+				{
+					g.notifiedComplete = true;
+					g.notifiedToday = true;
+					if (config.notifyComplete())
+					{
+						sendChat("Goal complete: " + g.name + "!");
+					}
+				}
+				else if (!g.isComplete())
+				{
+					g.notifiedComplete = false;
+				}
+			}
+		}
+	}
+
 
 	/**
 	 * Saved form of today's manual order.

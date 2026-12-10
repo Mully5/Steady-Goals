@@ -24,27 +24,35 @@
  */
 package com.steadygoals.model;
 
+import java.util.UUID;
+
 /**
- * The default order of tasks at the start of each day (before any up/down arrow moves).
+ * A custom group made by the player, e.g. "Recipe for Disaster - Awowegei".
  */
-public enum SortMode
+public class GoalGroup
 {
-	RECOMMENDED("Recommended (favorites, dailies, behind, due soonest)"),
-	DUE_SOONEST("Due soonest"),
-	NAME("Name (A to Z)"),
-	NEWEST("Newest first"),
-	OLDEST("Oldest first");
+	public String id = UUID.randomUUID().toString();
+	public String name = "";
 
-	private final String label;
-
-	SortMode(String label)
+	public GoalGroup()
 	{
-		this.label = label;
+	}
+
+	public GoalGroup(String name)
+	{
+		this.name = name;
+	}
+
+	public GoalGroup copy()
+	{
+		GoalGroup g = new GoalGroup(name);
+		g.id = id;
+		return g;
 	}
 
 	@Override
 	public String toString()
 	{
-		return label;
+		return name;
 	}
 }

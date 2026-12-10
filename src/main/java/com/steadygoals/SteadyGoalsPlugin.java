@@ -29,12 +29,13 @@ import com.steadygoals.data.GoalStore;
 import com.steadygoals.data.SaveCodec;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.GoalGroup;
+import com.steadygoals.model.TogStatus;
 import com.steadygoals.ui.SteadyGoalsPanel;
 import com.steadygoals.util.KillCountParser;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.inject.Inject;
@@ -42,11 +43,15 @@ import javax.swing.SwingUtilities;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.MenuAction;
+import net.runelite.api.Skill;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -58,6 +63,7 @@ import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.Text;
 
 /**
  * Steady Goals: splits long goals into a daily chore list.
@@ -83,6 +89,19 @@ public class SteadyGoalsPlugin extends Plugin
 
 	@Inject
 	private GoalTracker tracker;
+
+	@Inject
+	private TearsOfGuthix tears;
+
+	/**
+	 * The Skills tab (interface 320), for the "Add a goal to Steady Goals" right-click option.
+	 */
+	private static final int SKILLS_INTERFACE = 320;
+	private static final String ADD_GOAL_OPTION = "Add a goal to Steady Goals";
+
+	// Tears of Guthix tab contents, rebuilt on the client thread.
+	private volatile TogStatus togStatus = new TogStatus();
+	private int togTicks;
 
 	private SteadyGoalsPanel panel;
 	private NavigationButton navButton;
@@ -170,7 +189,22 @@ public class SteadyGoalsPlugin extends Plugin
 		{
 			refreshOnNextTick = false;
 			tracker.refreshFromClient(freshLogin);
+			tracker.sendReminders();
 			freshLogin = false;
+			togTicks = 0;
+		}
+		boolean visited = tears.onGameTick();
+		// The Tears of Guthix tab follows your XP, so rebuild it now and then (every 10 ticks, about 6 seconds).
+		if (visited || togTicks-- <= 0)
+		{
+			togTicks = 10;
+			TogStatus status = tears.status();
+			boolean changed = visited || !sameTog(status, togStatus);
+			togStatus = status;
+			if (changed)
+			{
+				tracker.markUiDirty();
+			}
 		}
 		if (tracker.consumeUiDirty())
 		{
@@ -246,12 +280,58 @@ public class SteadyGoalsPlugin extends Plugin
 	 * Once a minute: roll goals over at their reset time and save any progress.
 	 * Saving here (not on every XP drop) keeps config writes cheap.
 	 */
+	@Subscribe
+	public void onMenuEntryAdded(MenuEntryAdded event)
+	{
+		// Skills tab: "View <col=ff981f>Attack</col> guide" gets an extra "Add a goal to Steady Goals" option.
+		if (WidgetUtil.componentToInterface(event.getActionParam1()) != SKILLS_INTERFACE
+			|| !event.getOption().startsWith("View"))
+		{
+			return;
+		}
+		String[] words = event.getOption().split(" ");
+		if (words.length < 2)
+		{
+			return;
+		}
+		Skill skill;
+		try
+		{
+			skill = Skill.valueOf(Text.removeTags(words[1]).toUpperCase());
+		}
+		catch (IllegalArgumentException e)
+		{
+			return;
+		}
+		client.createMenuEntry(-1)
+			.setOption(ADD_GOAL_OPTION)
+			.setTarget(words[1])
+			.setType(MenuAction.RUNELITE)
+			.onClick(e -> openAddGoal(skill));
+	}
+
+	private void openAddGoal(Skill skill)
+	{
+		SteadyGoalsPanel p = panel;
+		NavigationButton button = navButton;
+		if (p == null || button == null)
+		{
+			return;
+		}
+		SwingUtilities.invokeLater(() ->
+		{
+			clientToolbar.openPanel(button);
+			p.addGoalFor(skill);
+		});
+	}
+
 	@Schedule(period = 1, unit = ChronoUnit.MINUTES)
 	public void minuteTick()
 	{
 		clientThread.invokeLater(() ->
 		{
 			tracker.rolloverAll();
+			tracker.sendReminders();
 			tracker.save();
 			if (tracker.consumeUiDirty())
 			{
@@ -362,9 +442,86 @@ public class SteadyGoalsPlugin extends Plugin
 	/**
 	 * Clear today's arrow moves (used when the sort order is changed).
 	 */
-	public void clearDayOrder()
+	/**
+	 * Run an edit on the client thread (unless the data is read-only), then refresh the panel.
+	 */
+	public void edit(Consumer<GoalTracker> action)
 	{
-		setDayOrder(Collections.emptyList());
+		clientThread.invokeLater(() ->
+		{
+			if (!tracker.isReadOnly())
+			{
+				action.accept(tracker);
+			}
+			refreshPanel();
+		});
+	}
+
+	public void setComplete(String id, boolean complete)
+	{
+		edit(t -> t.setComplete(id, complete));
+	}
+
+	public void rebuildGoal(String id, long newEnd)
+	{
+		edit(t -> t.rebuild(id, newEnd));
+	}
+
+	public void markMissed(String id)
+	{
+		edit(t -> t.markMissed(id));
+	}
+
+	public void addGroup(GoalGroup group)
+	{
+		edit(t -> t.addGroup(group));
+	}
+
+	public void renameGroup(String id, String name)
+	{
+		edit(t -> t.renameGroup(id, name));
+	}
+
+	public void deleteGroup(String id)
+	{
+		edit(t -> t.deleteGroup(id));
+	}
+
+	public void setTogSkill(String skill)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tears.setSkill(skill);
+			togStatus = tears.status();
+			refreshPanel();
+		});
+	}
+
+	public void setTogLastVisit(long epochDay)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tears.setLastVisit(epochDay);
+			togStatus = tears.status();
+			refreshPanel();
+		});
+	}
+
+	private static boolean sameTog(TogStatus a, TogStatus b)
+	{
+		if (a.loggedIn != b.loggedIn || a.lastVisit != b.lastVisit || a.xpSince != b.xpSince || a.qpSince != b.qpSince
+			|| a.gaps.size() != b.gaps.size() || !java.util.Objects.equals(a.skill, b.skill))
+		{
+			return false;
+		}
+		for (int i = 0; i < a.gaps.size(); i++)
+		{
+			if (a.gaps.get(i).xp != b.gaps.get(i).xp || !a.gaps.get(i).skill.equals(b.gaps.get(i).skill))
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -378,16 +535,9 @@ public class SteadyGoalsPlugin extends Plugin
 	/**
 	 * Save today's manual order after an up/down arrow click. Resets at local midnight.
 	 */
-	public void setDayOrder(List<String> ids)
+	public void setOrder(List<String> ids)
 	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.setDayOrder(ids);
-			}
-			refreshPanel();
-		});
+		edit(t -> t.setOrder(ids));
 	}
 
 	private void refreshPanel()
@@ -399,9 +549,11 @@ public class SteadyGoalsPlugin extends Plugin
 		}
 		boolean loaded = tracker.isLoaded();
 		List<Goal> goals = tracker.snapshot();
-		List<String> order = tracker.getDayOrder();
+		List<String> order = tracker.getOrder();
+		List<GoalGroup> groups = tracker.getGroups();
 		DataStatus status = tracker.dataStatus();
-		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order, status));
+		TogStatus tog = togStatus;
+		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order, groups, status, tog));
 	}
 
 	// ---------------------------------------------------------------- data safety (called from Swing)

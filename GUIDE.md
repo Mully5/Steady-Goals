@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.1.6`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -148,14 +148,13 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Try this | You should see |
 |---|---|
 | **+ Add goal**: Skill XP, type `wood` in the Skill box | The list filters to Woodcutting |
-| XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
+| Untick **No due date**, XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
 | Tick **Start tomorrow?** and save | Card says "Starts tomorrow"; XP gained today doesn't count |
 | Add one without Start tomorrow, chop logs | Blue card's bar fills on every XP drop |
 | Click a card's icon, title or grey description | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
-| Click the ☆ star | Card moves to Favorites with a gold outline |
-| Switch the view box to **Unlocked**, use ▲ / ▼ | A custom goal can now move above a daily task; done tasks stay in "Completed today" at the bottom |
-| Click a group heading (By group view) | The group collapses / expands. "Completed today" starts collapsed |
-| **Sort ▾** after moving something with the arrows | A warning that today's arrow moves will be undone |
+| Click the ☆ star | Gold outline; the card stays where it is (use **Filter ▾ > Favorites** to see only favorites) |
+| Drag a card up or down | A line shows where it will land; it stays there tomorrow too |
+| Click a section heading (Future, Locked, Completed today) | The section collapses / expands. "Completed today" starts collapsed |
 | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it |
 | Right-click a boss goal > **Set current KC** | Box is already filled with the KC RuneLite knows |
 | Right-click a daily task > **Archive (stop repeating)...** | After you confirm, it moves to the **Archive** tab with its history; right-click there to Restore |
@@ -163,6 +162,41 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Add **Game daily task**: Zaff's battlestaves | Shows done/not done for today |
 | Log out and back in, or switch account | Each account keeps its own goals |
 | Turn the plugin off and on (Configuration panel) | Sidebar button disappears and comes back; goals kept |
+
+**What's new in 1.2.1** (the 1.2 list you accepted)
+
+Before you start: export your goals (**...** > **Export goals to file...**). 1.2.1 reads 1.1.6 goals as they are,
+but it's a big update. The old **view box** and **Sort** button are gone; your goals keep the order they had.
+
+| Try this | You should see |
+|---|---|
+| **+ Add goal**, Skill XP | **No due date (Future)** is ticked, and **Day resets at** says **Local midnight** |
+| Save it with No due date ticked | It goes in the **Future** section near the bottom of Home, with an "overall" bar (e.g. 0 / 200k XP overall) |
+| Gain some XP, then right-click it > **Edit...**, untick No due date, 4 days | What's left becomes the goal: e.g. 150k left over 4 days = 37.5k a day |
+| Edit a dated goal and tick No due date | It moves back to Future with what's left as the goal |
+| A goal past its due date (or set one to 1 day and wait a day) | Slight red shade, "overdue". Right-click: **Due tomorrow**, **Suggested extension**, **Rebuild...**, **Mark as missed...** |
+| **Suggested extension** on a goal with no progress in the last 7 days | Greyed out; hover says "Average daily rate unknown" |
+| **Rebuild...**, 3 days | What's left spread over 3 days (300k left = 100k a day) |
+| **Mark as missed...** | Asks first, then moves it to **Archive > Missed** (right-click > **Restore (try again)** brings it back) |
+| Right-click any goal > **Mark complete** | It's done (and counts as done for anything that requires it). **Undo complete** reopens it |
+| Card done for today | About half grey (not fully grey). Done and ahead, or finished before its due date: slight green shade |
+| **Filter ▾** | All, Favorites, Long-term, Skills, Bosses, Points, Game dailies, Manual, Daily tasks, or one Group. Remembered after closing RuneLite |
+| Type in **Search** | Only cards whose name matches |
+| **Long-term** filter | Goals due in more than 3 days, or with no date (change the 3 in the plugin settings) |
+| Right-click a card > **Move to top** / **Move to bottom** | Moves within its section |
+| **+ Add goal** > **Groups** > **New group...** "Barrows prep" | The card shows "· Barrows prep"; the **Groups** tab shows it with "0 / 1 done" |
+| Put one goal in two groups | One card on Home, shown in both groups' tabs and counts |
+| **Groups** tab > **...** > **Delete group...** | A warning saying how many goals are only in that group (those are deleted); goals also in another group stay |
+| Edit a goal > **Requires** > tick another goal | It moves to **Locked**, greyed, "Locked: needs …", and makes no progress. Once the other goal is done it unlocks; a "+X" goal counts from that moment |
+| Make goal A require B, then try to make B require A | Refused: "That would make a loop" |
+| **+ Add goal** > Tracks **Completion (when its requirements are done)**, tick 2 goals under Requires | A card "0 / 2 requirements done" that completes itself when both are done |
+| Turn on chat reminders (plugin settings > Notifications: **Due tomorrow in Chat Box**, **Overdue in Chat Box**) | A chat message the day before a goal is due, and when it becomes overdue (once each) |
+| In game, open the **Skills** tab and right-click a skill | **Add a goal to Steady Goals** opens the add form with that skill picked |
+| **ToG** tab, pick the skill you want Tears of Guthix to train | Skills with less XP are listed with the XP each needs (+1). **Create task?** makes a goal due at your next visit |
+| ToG tab before going | A red line if you haven't gained 100k total XP or 1 quest point since your last visit |
+| Visit the Tears of Guthix cave | Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed |
+| Finish a task with the panel open | A short gold sparkle on the card, then it moves to Completed today |
+| Finish a task with the panel closed, then open it | It's still where it was, sparkles, then moves |
 
 **What's new in 1.1.6** (your requests from testing 1.1.5)
 

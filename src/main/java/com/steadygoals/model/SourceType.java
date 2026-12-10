@@ -34,7 +34,11 @@ public enum SourceType
 	BOSS_KC("Boss KC"),
 	POINTS("Minigame / reward points"),
 	GAME_DAILY("Game daily task"),
-	MANUAL("Manual");
+	MANUAL("Manual"),
+	/**
+	 * Done when everything it requires is done, e.g. "Barrows prep done".
+	 */
+	COMPLETION("Completion (when its requirements are done)");
 
 	private final String label;
 

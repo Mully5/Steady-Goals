@@ -47,6 +47,7 @@ public class GoalDraft
 	public boolean targetIsGain;
 
 	public long endEpochDay;
+	// 0 on a due-date goal = no due date (Future).
 
 	/**
 	 * Due-date goals only: begin counting tomorrow instead of today.
@@ -63,4 +64,15 @@ public class GoalDraft
 	 * Icon chosen in the form, or null for the default.
 	 */
 	public String icon;
+
+	/**
+	 * Custom groups the goal is in, and goals it requires (ids). Null = leave unchanged when editing.
+	 */
+	public java.util.List<String> groups;
+	public java.util.List<String> requires;
+
+	/**
+	 * Groups created from the goal form, to add before the goal.
+	 */
+	public java.util.List<GoalGroup> newGroups = new java.util.ArrayList<>();
 }

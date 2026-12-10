@@ -28,7 +28,9 @@ import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.GoalKind;
+import com.steadygoals.model.Links;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.util.GoalText;
@@ -45,6 +47,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JButton;
@@ -66,7 +69,7 @@ import net.runelite.client.game.ItemManager;
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
  * <p>
  * Due-date goals take either a number of days or a due date (picked from a calendar);
- * changing one updates the other.
+ * changing one updates the other. New goals start with "No due date" ticked (they go to Future).
  */
 final class GoalEditor
 {
@@ -96,7 +99,10 @@ final class GoalEditor
 	private final JTextField currentField = new JTextField(10);
 	private final JSpinner daysSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 3650, 1));
 	private final JButton dueButton = new JButton();
+	private final JCheckBox noDueDate = new JCheckBox("No due date (Future)");
 	private final JCheckBox startTomorrow = new JCheckBox("Start tomorrow?");
+	private final JButton groupsButton = new JButton();
+	private final JButton requiresButton = new JButton();
 	private final JComboBox<ResetClock> resetBox = new JComboBox<>(ResetClock.values());
 
 	private final JLabel targetLabel = new JLabel();
@@ -113,6 +119,8 @@ final class GoalEditor
 	private final JComponent[] dueRow;
 	private final JComponent[] tomorrowRow;
 	private final JComponent[] resetRow;
+	private final JComponent[] noDueRow;
+	private final JComponent[] requiresRow;
 
 	private final JLabel iconLabel = new JLabel();
 	private final JButton iconButton = new JButton("Change...");
@@ -124,14 +132,39 @@ final class GoalEditor
 	private String chosenIcon;
 
 	private final Goal existing;
+	private final CardContext ctx;
+	/**
+	 * Chosen group ids and requirement ids, plus groups made in this form (saved with the goal).
+	 */
+	private final List<String> groupIds = new ArrayList<>();
+	private final List<String> requireIds = new ArrayList<>();
+	private final List<GoalGroup> newGroups = new ArrayList<>();
 	private LocalDate dueDate;
 	private boolean syncing;
 
-	private GoalEditor(Goal existing, Integer rememberedKc, GoalIcons icons, ItemManager itemManager)
+	/**
+	 * Values to start a new goal with (from the Skills tab or Tears of Guthix); any field may be left null.
+	 */
+	static final class Preset
+	{
+		SourceType source;
+		Skill skill;
+		Long target;
+		/**
+		 * Due day, or 0 for no due date.
+		 */
+		long endEpochDay;
+		ResetClock resetClock;
+		String name;
+		String groupId;
+	}
+
+	private GoalEditor(Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
 	{
 		this.existing = existing;
-		this.icons = icons;
-		this.itemManager = itemManager;
+		this.ctx = ctx;
+		this.icons = ctx == null ? null : ctx.icons;
+		this.itemManager = ctx == null ? null : ctx.itemManager;
 
 		JPanel dueWrap = new JPanel(new BorderLayout());
 		dueWrap.add(dueButton, BorderLayout.CENTER);
@@ -145,10 +178,19 @@ final class GoalEditor
 		kindRow = addRow("Repeat", kindBox);
 		targetRow = addRow(targetLabel, targetField);
 		currentRow = addRow(currentLabel, currentField);
-		daysRow = addRow("Number of days", daysSpinner);
+		noDueRow = addRow(new JLabel(""), noDueDate);
+		daysRow = addRow(existing == null ? "Number of days" : "Days left", daysSpinner);
 		dueRow = addRow("Due date", dueWrap);
 		tomorrowRow = addRow(new JLabel(""), startTomorrow);
 		resetRow = addRow("Day resets at", resetBox);
+		addRow("Groups", groupsButton);
+		requiresRow = addRow("Requires", requiresButton);
+		groupsButton.setToolTipText("Put this goal in one or more of your groups");
+		requiresButton.setToolTipText("Goals that must be done first. Until then this goal is locked and makes no progress.");
+		groupsButton.addActionListener(e -> chooseGroups());
+		requiresButton.addActionListener(e -> chooseRequires());
+		noDueDate.setToolTipText("Goals without a due date wait in the Future section and show overall progress.");
+		noDueDate.addActionListener(e -> updateVisibility());
 
 		JPanel iconRow = new JPanel(new BorderLayout(8, 0));
 		iconRow.add(iconLabel, BorderLayout.WEST);
@@ -174,7 +216,14 @@ final class GoalEditor
 			bossBox.select("");
 			dailyBox.select(dailyBox.getItemAt(0));
 			pointsBox.select(pointsBox.getItemAt(0));
+			// New goals reset at local midnight; only game dailies (and Tears of Guthix tasks) use the game reset.
+			resetBox.setSelectedItem(ResetClock.LOCAL_MIDNIGHT);
+			noDueDate.setSelected(true);
 			daysChanged();
+			if (preset != null)
+			{
+				applyPreset(preset);
+			}
 		}
 		else
 		{
@@ -188,9 +237,9 @@ final class GoalEditor
 	 *
 	 * @param rememberedKc KC RuneLite already knows for an existing boss goal, used to pre-fill; may be null
 	 */
-	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc, GoalIcons icons, ItemManager itemManager)
+	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
 	{
-		GoalEditor editor = new GoalEditor(existing, rememberedKc, icons, itemManager);
+		GoalEditor editor = new GoalEditor(existing, rememberedKc, ctx, preset);
 		String title = existing == null ? "Add goal" : "Edit goal";
 		while (true)
 		{
@@ -222,7 +271,8 @@ final class GoalEditor
 
 	private LocalDate goalStart()
 	{
-		return existing != null ? LocalDate.ofEpochDay(existing.startEpochDay) : startDay();
+		// Changing an existing goal's due date rebuilds it from today, so days count from today.
+		return startDay();
 	}
 
 	private void daysChanged()
@@ -310,15 +360,18 @@ final class GoalEditor
 			currentField.setText(Integer.toString(rememberedKc));
 		}
 
-		if (g.kind == GoalKind.DEADLINE)
+		groupIds.addAll(g.groupIds());
+		requireIds.addAll(g.requiredIds());
+		if (g.kind == GoalKind.DEADLINE && !g.isUndated())
 		{
 			syncing = true;
-			daysSpinner.setValue((int) Math.max(1, Math.min(3650, g.endEpochDay - g.startEpochDay + 1)));
+			daysSpinner.setValue((int) Math.max(1, Math.min(3650, g.endEpochDay - goalStart().toEpochDay() + 1)));
 			syncing = false;
 			setDue(LocalDate.ofEpochDay(g.endEpochDay));
 		}
 		else
 		{
+			noDueDate.setSelected(g.isUndated());
 			daysChanged();
 		}
 
@@ -338,18 +391,32 @@ final class GoalEditor
 		SourceType source = (SourceType) sourceBox.getSelectedItem();
 		GoalKind kind = (GoalKind) kindBox.getSelectedItem();
 		boolean gameDaily = source == SourceType.GAME_DAILY;
+		boolean completion = source == SourceType.COMPLETION;
+		if (completion && kind != GoalKind.DEADLINE)
+		{
+			kindBox.setSelectedItem(GoalKind.DEADLINE);
+			return;
+		}
 		boolean deadline = kind == GoalKind.DEADLINE && !gameDaily;
+		boolean dated = deadline && !noDueDate.isSelected();
 
 		setRowVisible(skillRow, source == SourceType.SKILL_XP || source == SourceType.SKILL_LEVEL);
 		setRowVisible(bossRow, source == SourceType.BOSS_KC);
 		setRowVisible(dailyRow, gameDaily);
 		setRowVisible(pointsRow, source == SourceType.POINTS);
-		setRowVisible(kindRow, !gameDaily);
-		setRowVisible(targetRow, !gameDaily);
+		setRowVisible(kindRow, !gameDaily && !completion);
+		setRowVisible(targetRow, !gameDaily && !completion);
 		setRowVisible(currentRow, source == SourceType.BOSS_KC || source == SourceType.MANUAL);
+		setRowVisible(noDueRow, deadline);
 		setRowVisible(daysRow, deadline);
 		setRowVisible(dueRow, deadline);
-		setRowVisible(tomorrowRow, deadline);
+		setRowVisible(tomorrowRow, deadline && existing == null);
+		daysSpinner.setEnabled(dated);
+		dueButton.setEnabled(dated);
+		startTomorrow.setEnabled(dated && existing == null);
+		// Daily tasks are never prerequisites, and don't have any either.
+		setRowVisible(requiresRow, deadline);
+		updateChooserText();
 		setRowVisible(resetRow, !gameDaily);
 
 		targetLabel.setText(existing != null && existing.source == SourceType.BOSS_KC && !existing.targetIsGain
@@ -416,12 +483,21 @@ final class GoalEditor
 		{
 			return "Pick or type a boss name, as it appears in the kill count chat message.";
 		}
+		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
+		boolean dated = deadline && !noDueDate.isSelected();
+		if (source == SourceType.COMPLETION)
+		{
+			if (requireIds.isEmpty())
+			{
+				return "A completion goal needs at least one goal under \"Requires\".";
+			}
+			return dated && dueDate.isBefore(goalStart()) ? "The due date can't be before today." : null;
+		}
 		Long target = OsrsFormat.parse(targetField.getText());
 		if (target == null || target <= 0)
 		{
 			return "Enter a target, e.g. 250, 500k or 1.2m.";
 		}
-		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
 		if (source == SourceType.SKILL_LEVEL && deadline && (target < 2 || target > Experience.MAX_REAL_LEVEL))
 		{
 			return "Target level must be between 2 and 99.";
@@ -431,7 +507,7 @@ final class GoalEditor
 		{
 			return "Current amount must be a number, or left blank.";
 		}
-		if (deadline && dueDate.isBefore(goalStart()))
+		if (dated && dueDate.isBefore(goalStart()))
 		{
 			return "The due date can't be before the start date.";
 		}
@@ -444,8 +520,18 @@ final class GoalEditor
 		d.source = (SourceType) sourceBox.getSelectedItem();
 		d.kind = (GoalKind) kindBox.getSelectedItem();
 		d.resetClock = (ResetClock) resetBox.getSelectedItem();
-		d.endEpochDay = dueDate.toEpochDay();
-		d.startTomorrow = existing == null && startTomorrow.isSelected();
+		boolean dated = d.kind == GoalKind.DEADLINE && !noDueDate.isSelected();
+		d.endEpochDay = dated ? dueDate.toEpochDay() : 0;
+		d.startTomorrow = existing == null && dated && startTomorrow.isSelected();
+		d.groups = new ArrayList<>(groupIds);
+		d.requires = d.kind == GoalKind.DEADLINE && d.source != SourceType.GAME_DAILY ? new ArrayList<>(requireIds) : new ArrayList<>();
+		for (GoalGroup g : newGroups)
+		{
+			if (groupIds.contains(g.id))
+			{
+				d.newGroups.add(g);
+			}
+		}
 
 		d.sourceKey = selectedSourceKey(d.source);
 		if (d.source == SourceType.GAME_DAILY)
@@ -456,7 +542,7 @@ final class GoalEditor
 		d.icon = chosenIcon;
 
 		Long target = OsrsFormat.parse(targetField.getText());
-		d.target = target == null ? 1 : target;
+		d.target = target == null || d.source == SourceType.COMPLETION ? 1 : target;
 		// XP and KC due-date goals are amounts to gain from now ("+50 KC by Friday"), not totals.
 		d.targetIsGain = (d.source == SourceType.SKILL_XP || d.source == SourceType.BOSS_KC) && d.kind == GoalKind.DEADLINE;
 
@@ -549,9 +635,183 @@ final class GoalEditor
 			}
 			case GAME_DAILY:
 				return GameDaily.fromName(d.sourceKey).toString();
+			case COMPLETION:
+				return "All requirements done";
 			default:
 				return "Goal";
 		}
+	}
+
+	// ---------------------------------------------------------------- preset, groups and requirements
+
+	private void applyPreset(Preset p)
+	{
+		if (p.source != null)
+		{
+			sourceBox.setSelectedItem(p.source);
+		}
+		if (p.skill != null)
+		{
+			for (int i = 0; i < skillBox.getItemCount(); i++)
+			{
+				Object item = skillBox.getItemAt(i);
+				if (item instanceof SkillItem && ((SkillItem) item).skill == p.skill)
+				{
+					skillBox.select(item);
+				}
+			}
+		}
+		if (p.target != null)
+		{
+			targetField.setText(Long.toString(p.target));
+		}
+		if (p.resetClock != null)
+		{
+			resetBox.setSelectedItem(p.resetClock);
+		}
+		if (p.name != null)
+		{
+			nameField.setText(p.name);
+		}
+		if (p.groupId != null)
+		{
+			groupIds.add(p.groupId);
+		}
+		if (p.endEpochDay > 0)
+		{
+			noDueDate.setSelected(false);
+			dateChosen(LocalDate.ofEpochDay(Math.max(p.endEpochDay, LocalDate.now().toEpochDay())));
+		}
+	}
+
+	private List<GoalGroup> allGroups()
+	{
+		List<GoalGroup> all = new ArrayList<>(ctx == null ? new ArrayList<>() : ctx.groups);
+		all.addAll(newGroups);
+		return all;
+	}
+
+	private void updateChooserText()
+	{
+		List<String> names = new ArrayList<>();
+		for (GoalGroup g : allGroups())
+		{
+			if (groupIds.contains(g.id))
+			{
+				names.add(g.name);
+			}
+		}
+		names.sort(String.CASE_INSENSITIVE_ORDER);
+		groupsButton.setText(shortList(names, "None") + "  ▾");
+		List<String> reqs = new ArrayList<>();
+		if (ctx != null)
+		{
+			for (String id : requireIds)
+			{
+				Goal r = ctx.goalsById.get(id);
+				if (r != null)
+				{
+					reqs.add(r.name);
+				}
+			}
+		}
+		reqs.sort(String.CASE_INSENSITIVE_ORDER);
+		requiresButton.setText(shortList(reqs, "Nothing") + "  ▾");
+	}
+
+	private static String shortList(List<String> names, String none)
+	{
+		if (names.isEmpty())
+		{
+			return none;
+		}
+		String text = String.join(", ", names);
+		return text.length() > 28 ? names.size() + " chosen" : text;
+	}
+
+	private void chooseGroups()
+	{
+		List<ChecklistDialog.Choice> choices = new ArrayList<>();
+		for (GoalGroup g : allGroups())
+		{
+			choices.add(new ChecklistDialog.Choice(g.id, g.name));
+		}
+		List<String> picked = ChecklistDialog.show(form, "Groups", "No groups yet. Click \"New group...\".",
+			choices, new HashSet<>(groupIds), null, () ->
+			{
+				String name = askGroupName(form, allGroups(), null);
+				if (name == null)
+				{
+					return null;
+				}
+				GoalGroup group = new GoalGroup(name);
+				newGroups.add(group);
+				return new ChecklistDialog.Choice(group.id, group.name);
+			});
+		if (picked != null)
+		{
+			groupIds.clear();
+			groupIds.addAll(picked);
+			updateChooserText();
+		}
+	}
+
+	private void chooseRequires()
+	{
+		if (ctx == null)
+		{
+			return;
+		}
+		String selfId = existing == null ? null : existing.id;
+		List<ChecklistDialog.Choice> choices = new ArrayList<>();
+		for (Goal g : ctx.allGoals)
+		{
+			// Daily tasks are never prerequisites. Archived goals already count as done, so they aren't offered.
+			if (g.kind == GoalKind.DAILY || g.id.equals(selfId) || (g.archived && !requireIds.contains(g.id)))
+			{
+				continue;
+			}
+			choices.add(new ChecklistDialog.Choice(g.id, g.name));
+		}
+		List<String> picked = ChecklistDialog.show(form, "Requires", "No other goals with a due date yet.",
+			choices, new HashSet<>(requireIds),
+			ids -> selfId != null && Links.wouldLoop(ctx.allGoals, selfId, ids)
+				? "That would make a loop: a goal can't (even indirectly) require itself." : null,
+			null);
+		if (picked != null)
+		{
+			requireIds.clear();
+			requireIds.addAll(picked);
+			updateChooserText();
+		}
+	}
+
+	/**
+	 * Ask for a group name; returns null if cancelled. Refuses blanks and names already used.
+	 */
+	static String askGroupName(Component parent, List<GoalGroup> groups, String current)
+	{
+		Object input = JOptionPane.showInputDialog(parent, "Group name:", current == null ? "New group" : "Rename group",
+			JOptionPane.PLAIN_MESSAGE, null, null, current == null ? "" : current);
+		if (input == null)
+		{
+			return null;
+		}
+		String name = input.toString().trim();
+		if (name.isEmpty())
+		{
+			return null;
+		}
+		for (GoalGroup g : groups)
+		{
+			if (g.name.equalsIgnoreCase(name) && !name.equalsIgnoreCase(current == null ? "" : current))
+			{
+				JOptionPane.showMessageDialog(parent, "There's already a group called \"" + g.name + "\".",
+					"Group name", JOptionPane.WARNING_MESSAGE);
+				return null;
+			}
+		}
+		return name;
 	}
 
 	// ---------------------------------------------------------------- layout helpers

@@ -25,33 +25,31 @@
 package com.steadygoals.model;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Orders tasks in the side panel.
- * <ul>
- *   <li>By group view: Favorites, Daily, Custom, Completed today. Arrows move a task within its group.</li>
- *   <li>Unlocked view: one list. Arrows move tasks anywhere, except done tasks, which stay at the bottom.</li>
- * </ul>
- * Each day starts from the chosen {@link SortMode}; arrow moves are kept for that day only.
+ * Order of the tasks on Home: the player's own order (kept day over day), with collapsible Future, Locked and
+ * Completed today sections at the bottom. Brand-new tasks go to the bottom.
  */
 public final class TaskOrder
 {
-	public enum Group
+	/**
+	 * Where a task sits on Home, top to bottom.
+	 */
+	public enum Section
 	{
-		FAVORITE("Favorites"),
-		DAILY("Daily"),
-		CUSTOM("Custom"),
+		ACTIVE(""),
+		FUTURE("Future"),
+		LOCKED("Locked"),
 		DONE("Completed today");
 
 		private final String label;
 
-		Group(String label)
+		Section(String label)
 		{
 			this.label = label;
 		}
@@ -67,18 +65,18 @@ public final class TaskOrder
 	{
 		public final Goal goal;
 		public final DailyPlan plan;
-		public final Group group;
+		public final Section section;
 
-		Entry(Goal goal, DailyPlan plan)
+		Entry(Goal goal, DailyPlan plan, Section section)
 		{
 			this.goal = goal;
 			this.plan = plan;
-			this.group = groupOf(goal, plan);
+			this.section = section;
 		}
 
 		public boolean isDone()
 		{
-			return group == Group.DONE;
+			return section == Section.DONE;
 		}
 	}
 
@@ -86,140 +84,125 @@ public final class TaskOrder
 	{
 	}
 
-	public static Group groupOf(Goal goal, DailyPlan plan)
+	/**
+	 * Done for today or complete goes to Completed today, then Locked, then Future (no due date).
+	 */
+	public static Section sectionOf(Goal goal, DailyPlan plan)
 	{
 		if (plan.isDoneToday() || plan.isComplete())
 		{
-			return Group.DONE;
+			return Section.DONE;
 		}
-		if (goal.favorite)
+		return sectionIgnoringDone(goal);
+	}
+
+	private static Section sectionIgnoringDone(Goal goal)
+	{
+		if (goal.locked)
 		{
-			return Group.FAVORITE;
+			return Section.LOCKED;
 		}
-		return goal.kind == GoalKind.DAILY ? Group.DAILY : Group.CUSTOM;
+		if (goal.isUndated())
+		{
+			return Section.FUTURE;
+		}
+		return Section.ACTIVE;
 	}
 
 	/**
-	 * @param goals    active goals in their saved (creation) order
-	 * @param plans    today's plan for each goal, same order
-	 * @param dayOrder today's manual order (goal ids), possibly empty
-	 * @param today    today's epoch day, for "due soonest"
+	 * Sort into sections, each in the saved order; tasks not in the saved order follow in the order they were added.
+	 *
+	 * @param holdBack ids of tasks that are done but haven't been shown moving to Completed today yet
+	 *                 (they stay where they were until the side panel is open)
 	 */
-	public static List<Entry> sort(List<Goal> goals, List<DailyPlan> plans, List<String> dayOrder,
-		ViewMode view, SortMode mode, long today)
+	public static List<Entry> order(List<Goal> goals, List<DailyPlan> plans, List<String> savedOrder, Set<String> holdBack)
 	{
 		Map<String, Integer> created = new HashMap<>();
-		Map<String, Integer> manual = new HashMap<>();
+		Map<String, Integer> saved = new HashMap<>();
 		List<Entry> entries = new ArrayList<>();
 		for (int i = 0; i < goals.size(); i++)
 		{
-			created.put(goals.get(i).id, i);
-			entries.add(new Entry(goals.get(i), plans.get(i)));
+			Goal g = goals.get(i);
+			DailyPlan p = plans.get(i);
+			created.put(g.id, i);
+			Section section = holdBack != null && holdBack.contains(g.id) ? sectionIgnoringDone(g) : sectionOf(g, p);
+			entries.add(new Entry(g, p, section));
 		}
-		for (int i = 0; i < dayOrder.size(); i++)
+		for (int i = 0; i < savedOrder.size(); i++)
 		{
-			manual.putIfAbsent(dayOrder.get(i), i);
+			saved.putIfAbsent(savedOrder.get(i), i);
 		}
-
-		Comparator<Entry> first = view == ViewMode.BY_GROUP
-			? Comparator.comparing(e -> e.group)
-			: Comparator.comparing(Entry::isDone);
-
-		Comparator<Entry> byManual = (a, b) ->
-		{
-			Integer ma = manual.get(a.goal.id);
-			Integer mb = manual.get(b.goal.id);
-			if (ma != null && mb != null)
-			{
-				return Integer.compare(ma, mb);
-			}
-			return ma != null ? -1 : mb != null ? 1 : 0;
-		};
-
-		Comparator<Entry> byCreated = Comparator.comparing(e -> created.get(e.goal.id));
-		entries.sort(first.thenComparing(byManual).thenComparing(byMode(mode, today, byCreated)));
+		int last = savedOrder.size();
+		entries.sort(Comparator.<Entry, Section>comparing(e -> e.section)
+			.thenComparingInt(e -> saved.getOrDefault(e.goal.id, last))
+			.thenComparingInt(e -> created.get(e.goal.id)));
 		return entries;
 	}
 
-	private static Comparator<Entry> byMode(SortMode mode, long today, Comparator<Entry> byCreated)
-	{
-		switch (mode)
-		{
-			case DUE_SOONEST:
-				return Comparator.<Entry>comparingLong(e -> dueDay(e, today)).thenComparing(byCreated);
-			case NAME:
-				return Comparator.<Entry, String>comparing(e -> e.goal.name.toLowerCase(Locale.ROOT)).thenComparing(byCreated);
-			case NEWEST:
-				return byCreated.reversed();
-			case OLDEST:
-				return byCreated;
-			case RECOMMENDED:
-			default:
-				return Comparator.<Entry>comparingInt(TaskOrder::recommendedRank)
-					.thenComparingLong(e -> dueDay(e, today))
-					.thenComparing(byCreated);
-		}
-	}
-
 	/**
-	 * Favorites, then dailies, then goals that are behind, then everything else.
+	 * The new saved order after moving {@code id} just before {@code beforeId} (null = to the end).
 	 */
-	private static int recommendedRank(Entry e)
+	public static List<String> moveBefore(List<Entry> ordered, String id, String beforeId)
 	{
-		if (e.goal.favorite)
-		{
-			return 0;
-		}
-		if (e.goal.kind == GoalKind.DAILY)
-		{
-			return 1;
-		}
-		if (e.plan.isOverdue() || e.plan.getSchedule() == DailyPlan.Schedule.BEHIND)
-		{
-			return 2;
-		}
-		return 3;
-	}
-
-	private static long dueDay(Entry e, long today)
-	{
-		return e.goal.kind == GoalKind.DAILY ? today : e.goal.endEpochDay;
-	}
-
-	/**
-	 * Move one task up (-1) or down (+1).
-	 *
-	 * @return the new order of all ids, or null if the task can't move that way
-	 */
-	public static List<String> move(List<Entry> ordered, String id, int delta, ViewMode view)
-	{
-		int from = -1;
-		for (int i = 0; i < ordered.size(); i++)
-		{
-			if (ordered.get(i).goal.id.equals(id))
-			{
-				from = i;
-				break;
-			}
-		}
-		int to = from + delta;
-		if (from < 0 || to < 0 || to >= ordered.size())
-		{
-			return null;
-		}
-		Entry a = ordered.get(from);
-		Entry b = ordered.get(to);
-		boolean allowed = view == ViewMode.BY_GROUP ? a.group == b.group : a.isDone() == b.isDone();
-		if (!allowed)
-		{
-			return null;
-		}
 		List<String> ids = new ArrayList<>();
 		for (Entry e : ordered)
 		{
-			ids.add(e.goal.id);
+			if (!e.goal.id.equals(id))
+			{
+				ids.add(e.goal.id);
+			}
 		}
-		Collections.swap(ids, from, to);
+		int at = beforeId == null ? -1 : ids.indexOf(beforeId);
+		if (at < 0)
+		{
+			ids.add(id);
+		}
+		else
+		{
+			ids.add(at, id);
+		}
 		return ids;
+	}
+
+	/**
+	 * The new saved order after moving {@code id} to the top or bottom of its section.
+	 */
+	public static List<String> moveToEdge(List<Entry> ordered, String id, boolean top)
+	{
+		Section section = null;
+		for (Entry e : ordered)
+		{
+			if (e.goal.id.equals(id))
+			{
+				section = e.section;
+			}
+		}
+		String target = null;
+		for (int i = 0; i < ordered.size(); i++)
+		{
+			Entry e = ordered.get(i);
+			if (e.section != section)
+			{
+				continue;
+			}
+			if (top)
+			{
+				target = e.goal.id;
+				break;
+			}
+			// Bottom: just before the first task of the next section.
+			int next = i + 1;
+			while (next < ordered.size() && ordered.get(next).section == section)
+			{
+				next++;
+			}
+			target = next < ordered.size() ? ordered.get(next).goal.id : null;
+			break;
+		}
+		if (target != null && target.equals(id))
+		{
+			return null;
+		}
+		return moveBefore(ordered, id, target);
 	}
 }

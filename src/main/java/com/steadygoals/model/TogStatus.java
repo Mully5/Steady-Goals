@@ -24,31 +24,66 @@
  */
 package com.steadygoals.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * How the side panel lays out tasks.
+ * What the Tears of Guthix tab shows: the chosen skill, the skills below it and whether you can play yet.
  */
-public enum ViewMode
+public class TogStatus
 {
 	/**
-	 * Collapsible groups (Favorites, Daily, Custom, Completed today); arrows move within a group.
+	 * Tears of Guthix needs 100k total XP or 1 quest point since the last visit.
 	 */
-	BY_GROUP("By group"),
+	public static final long XP_NEEDED = 100_000;
+	public static final int DAYS_BETWEEN = 7;
 
-	/**
-	 * One list; arrows move tasks anywhere, except done tasks, which stay in "Completed today" at the bottom.
-	 */
-	UNLOCKED("Unlocked");
-
-	private final String label;
-
-	ViewMode(String label)
+	public static final class Gap
 	{
-		this.label = label;
+		public final String skill;
+		public final String label;
+		public final long xp;
+
+		public Gap(String skill, String label, long xp)
+		{
+			this.skill = skill;
+			this.label = label;
+			this.xp = xp;
+		}
 	}
 
-	@Override
-	public String toString()
+	public boolean loggedIn;
+	/**
+	 * Skill (enum name) the player wants Tears of Guthix to train, or null.
+	 */
+	public String skill;
+	public String skillLabel;
+	/**
+	 * Local day of the last visit, or 0 if unknown.
+	 */
+	public long lastVisit;
+	/**
+	 * Total XP and quest points gained since the last visit, or -1 if unknown.
+	 */
+	public long xpSince = -1;
+	public int qpSince = -1;
+	/**
+	 * Skills with less XP than the chosen one, lowest first: Tears of Guthix would train these instead.
+	 */
+	public List<Gap> gaps = new ArrayList<>();
+
+	public long nextVisit()
 	{
-		return label;
+		return lastVisit <= 0 ? 0 : lastVisit + DAYS_BETWEEN;
+	}
+
+	public boolean xpOrQpMet()
+	{
+		return xpSince >= XP_NEEDED || qpSince >= 1;
+	}
+
+	public boolean xpOrQpKnown()
+	{
+		return xpSince >= 0 && qpSince >= 0;
 	}
 }

@@ -251,7 +251,7 @@ public class GoalIcons
 	}
 
 	/**
-	 * Fit the image in a SIZE square (keeping its shape), grey it out if asked, and cache it.
+	 * Fit the image in a SIZE square (keeping its shape), half grey it if asked, and cache it.
 	 */
 	private ImageIcon finish(BufferedImage src, boolean dim, String cacheKey)
 	{
@@ -265,11 +265,16 @@ public class GoalIcons
 		BufferedImage out = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = out.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		int x = (SIZE - w) / 2;
+		int y = (SIZE - h) / 2;
 		if (dim)
 		{
-			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+			// About half greyed: a faded grey copy with the colours showing through at half strength.
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.7f));
+			g.drawImage(ImageUtil.grayscaleImage(src), x, y, w, h, null);
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f));
 		}
-		g.drawImage(dim ? ImageUtil.grayscaleImage(src) : src, (SIZE - w) / 2, (SIZE - h) / 2, w, h, null);
+		g.drawImage(src, x, y, w, h, null);
 		g.dispose();
 		ImageIcon icon = new ImageIcon(out);
 		if (cacheKey != null)

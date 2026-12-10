@@ -200,4 +200,34 @@ public class DailyPlanTest
 		assertTrue(DailyPlan.of(g, 200).isDoneToday());
 		assertFalse(DailyPlan.of(g, 201).isDoneToday());
 	}
+	@Test
+	public void undatedGoalIsFuture()
+	{
+		Goal g = xpGoal(100_000, 101);
+		g.endEpochDay = 0;
+		DailyPlan p = DailyPlan.of(g, 101);
+		assertTrue(p.isFuture());
+		assertFalse(p.isLocked());
+		assertFalse(p.isOverdue());
+		assertEquals(400_000, p.getRemaining());
+	}
+
+	@Test
+	public void lockedGoalMakesNoDailyPlan()
+	{
+		Goal g = xpGoal(0, 101);
+		g.locked = true;
+		DailyPlan p = DailyPlan.of(g, 101);
+		assertTrue(p.isLocked());
+		assertFalse(p.isFuture());
+		assertEquals(0, p.getBaseDaily());
+	}
+
+	@Test
+	public void manualCompleteIsComplete()
+	{
+		Goal g = xpGoal(0, 101);
+		g.manualComplete = true;
+		assertTrue(DailyPlan.of(g, 101).isComplete());
+	}
 }
