@@ -168,4 +168,36 @@ public class DailyPlanTest
 		assertEquals(100_000, p.getBaseDaily());
 		assertEquals(5, p.getDaysLeft());
 	}
+
+	@Test
+	public void doingExtraTodayMeansAheadTomorrow()
+	{
+		// Day one, on track at the start; 150k done today (50k more than the 100k needed).
+		Goal g = xpGoal(0, 100);
+		g.currentValue = 150_000;
+		DailyPlan p = DailyPlan.of(g, 100);
+		assertTrue(p.isDoneToday());
+		assertEquals(DailyPlan.Schedule.ON_TRACK, p.getSchedule());
+		assertTrue(p.isAheadAfterToday());
+
+		// Exactly the daily amount: done, but not ahead.
+		g.currentValue = 100_000;
+		assertFalse(DailyPlan.of(g, 100).isAheadAfterToday());
+	}
+
+	@Test
+	public void dailyMarkedCompleteByHandCountsForThatDayOnly()
+	{
+		Goal g = new Goal();
+		g.kind = GoalKind.DAILY;
+		g.source = SourceType.BOSS_KC;
+		g.target = 1;
+		g.dayEpochDay = 200;
+		g.dayStartValue = 10;
+		g.currentValue = 10;
+		assertFalse(DailyPlan.of(g, 200).isDoneToday());
+		g.manualDoneDay = 200;
+		assertTrue(DailyPlan.of(g, 200).isDoneToday());
+		assertFalse(DailyPlan.of(g, 201).isDoneToday());
+	}
 }

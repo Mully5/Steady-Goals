@@ -132,12 +132,12 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(
 		keyName = "favouriteColour",
-		name = "Favourites",
-		description = "Outline colour for favourite tasks",
+		name = "Favorites",
+		description = "Outline colour for favorite tasks",
 		section = coloursSection,
 		position = 4
 	)
-	default Color favouriteColour()
+	default Color favoriteColour()
 	{
 		return new Color(212, 175, 55);
 	}

@@ -26,7 +26,7 @@ Decisions from Mully, 2026-12-08:
   - Worked example, 500k XP over 5 days: day 1 gets 60k, so 440k left / 4 days = 110k: shows `100k (+10k)`.
     Day 1 gets 220k instead, so 280k / 4 = 70k: shows `100k (-30k)`.
 - **Colours (latest, 2026-12-08):** daily tasks light grey, due-date goals blue, behind = red outline and red "(+xx)",
-  ahead = green outline and **green bold** "(-xx)", favourites = gold outline, done for today / completed = dark grey.
+  ahead = green outline and **green bold** "(-xx)", favorites = gold outline, done for today / completed = dark grey.
   (Supersedes the earlier "white bold (-xx)" and "gold = ahead".)
 - Other point systems (Pest Control, Mahogany Homes, Guardians of the Rift) have no readable value in the client;
   they would need chat-message or interface reading. Not in v1.1.
@@ -60,6 +60,18 @@ Status: first clean-up pass done as **1.1.4** (2026-12-09), on top of 1.1.3:
   as "barrows chests"; The Leviathan and The Whisperer had the same problem ("leviathan", "whisperer"). Boss names
   now match ignoring a leading "The" and a trailing "chest(s)", the remembered-KC lookup tries those spellings, and
   waiting KC goals check the remembered KC again at login. 43 tests.
+- **1.1.6 (Mully's requests from testing 1.1.5):**
+  - Boss KC goals with a due date are now **kills to get** ("Zulrah +50 KC"): target = KC when created + the
+    number typed (same as XP gains). If the KC isn't known yet, the goal waits and counts from the first KC seen.
+    KC goals made before 1.1.6 keep their total target.
+  - Daily right-click: **Mark complete for today** / **Undo complete for today** (stored as `manualDoneDay`, counts
+    for that day only and is saved in the history), plus a separate **Archive (stop repeating)...** with a confirm,
+    replacing "Mark as finished". This is the daily half of shelved item 12.
+  - Cards in "Completed today" that are ahead (ahead at day start, or ahead after today's extra) get a faint green
+    tint (7% instead of the usual 14%). New `DailyPlan.aheadAfterToday`.
+  - "Favourite" is "Favorite" everywhere in the code and panel. The saved field name (`favourite`) and config key
+    (`favouriteColour`) stay the same so existing stars and colours carry over.
+  - 45 tests.
 
 ### Code clean-up and consolidation
 - Goal: a plugin that's quick to review. Reviewers are overloaded, so smaller, tidier code gets approved faster.
@@ -95,10 +107,10 @@ Status: first clean-up pass done as **1.1.4** (2026-12-09), on top of 1.1.3:
 
 - Due-date goals take **number of days or a due date** (calendar picker); each updates the other. **Start tomorrow?** checkbox:
   nothing is due on the creation day and gains made that day don't count.
-- **Views:** By group (collapsible Favourites / Daily / Custom / Completed today; arrows move within a group) and
+- **Views:** By group (collapsible Favorites / Daily / Custom / Completed today; arrows move within a group) and
   Unlocked (one list, arrows move anything except done tasks, which stay in a "Completed today" group at the bottom,
   collapsed by default). Each day starts from the chosen sort.
-- **Sort button:** Recommended (favourites, dailies, behind, due soonest), Due soonest, Name, Newest, Oldest.
+- **Sort button:** Recommended (favorites, dailies, behind, due soonest), Due soonest, Name, Newest, Oldest.
   Warns that changing it undoes today's arrow moves.
 - **Mark as finished** (right-click a daily task): stops it repeating, keeps history. **Finished Archive** tab
   (labelled "Archive") holds those plus completed goals (moved automatically the day after completion). Restore or delete from there.
@@ -115,7 +127,7 @@ Status: first clean-up pass done as **1.1.4** (2026-12-09), on top of 1.1.3:
   day's own target, so this mostly works already; the streak view (v1.4) should judge each day by its stored target.
 - **Nicer cards: first pass built in 1.1.3 (2026-12-09),** modelled on the Leagues Tasks Tracker list Mully shared:
   icon column on the left, bold title, grey wrapping description ("Mining XP, due Sat Dec 12"), rounded corners,
-  soft top-to-bottom shading, a faint tint for behind / ahead / favourite, hover highlight, flat underlined tabs.
+  soft top-to-bottom shading, a faint tint for behind / ahead / favorite, hover highlight, flat underlined tabs.
   The expand arrow was removed: clicking the icon, title or description expands. Done cards stay title-only with a faded icon.
   - **Icons** (pulled forward from the overlay idea): defaults are the skill icon, the boss's hiscore icon,
     an item for game dailies (battlestaff, bucket of sand, ...) and for NMZ / Giants' Foundry points, the Farming /
@@ -162,16 +174,16 @@ Answers from Mully, 2026-12-08. Open follow-up questions are marked **Q**.
 - **QO3.** A reminder the day before the due date, and/or when it becomes overdue (chat message)?
 - **QO4.** Keep a record of missed goals (e.g. a "Missed" section or count), or just remove them?
 
-### Favourites and manual ordering (new, 2026-12-08)
+### Favorites and manual ordering (new, 2026-12-08)
 
-- Star a task as a **favourite**: it moves to the top of the list and gets a **gold outline**.
-- Gold now means favourite, so custom goals that are **ahead** no longer get a gold outline; they keep their normal colour.
+- Star a task as a **favorite**: it moves to the top of the list and gets a **gold outline**.
+- Gold now means favorite, so custom goals that are **ahead** no longer get a gold outline; they keep their normal colour.
   *(Changes v1, which outlines ahead goals in gold.)*
 - **Up/down arrows** on each task move it among the others. The manual order resets every day at midnight.
   *(v1 has Move up/down in the right-click menu, and that order is saved permanently, so v1 changes here too.)*
-- Default order (and after each midnight reset): **favourites, daily tasks, behind tasks, soonest due date, done tasks at the bottom.**
+- Default order (and after each midnight reset): **favorites, daily tasks, behind tasks, soonest due date, done tasks at the bottom.**
 - Arrows move a task only within its group.
-- A favourite that's done for today drops to the bottom like other done tasks.
+- A favorite that's done for today drops to the bottom like other done tasks.
 - The ahead adjustment text "(-30k)" is **green and bold** (changed from white bold on 2026-12-08). Behind "(+10k)" stays red.
 
 ### 1. Streak calendar for continuous dailies (bird houses, herb runs, Kingdom)
@@ -281,7 +293,7 @@ Answers from Mully, 2026-12-08. Open follow-up questions are marked **Q**.
 - **Collapsible sections at the bottom of Home:** **Completed** (as now) and **Locked** (tasks waiting on
   prerequisites, item 8).
 - **Filter button** to narrow Home by what's tracked (skill, boss, minigame points, game daily, manual), by custom
-  group, favourites, and long-term.
+  group, favorites, and long-term.
   - **QF1** Should the filter be remembered after closing RuneLite, or reset each session?
   - **QF2** Filter only, or also a search box like the Leagues tracker?
 - **"Long-term"** for goals due more than 3 days out.
@@ -431,7 +443,7 @@ Each step is a separate, smaller Plugin Hub update, which also reviews faster.
 1. **v1** (written): superseded by 1.1.
 1b. **v1.1.x**: test 1.1.1 in normal play, fix bugs, then the clean-up and data-safety work above, then submit to the Plugin Hub.
 2. **v1.1 Cards and history** (BUILT 2026-12-08, first public release once tested): collapsible cards, today bar with behind/ahead markers, the
-   "done for today" rule and grey done cards at the bottom, favourites and daily up/down ordering, per-day history (1 year), "xx d left" and the daily bar chart. Everything below builds on this.
+   "done for today" rule and grey done cards at the bottom, favorites and daily up/down ordering, per-day history (1 year), "xx d left" and the daily bar chart. Everything below builds on this.
 3. **v1.2 Overlay**: one icon box per task with today's bar, plus the side panel toggles. Small, reuses the 1.1 bar.
 4. **v1.3 Tears of Guthix**: skill gap list, visit detection, eligibility warning, "Create a task?". Small and standalone.
 5. **v1.4 Streaks**: streak strip / 4-week view, streak saver, 3-day manual entry, herb patch and bird house run detection

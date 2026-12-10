@@ -91,7 +91,7 @@ public class TaskOrderTest
 		Goal behind = deadline("behind", TODAY + 4, 0);
 		behind.startEpochDay = TODAY - 5; // should have 50 by now
 		Goal fav = deadline("fav", TODAY + 20, 0);
-		fav.favourite = true;
+		fav.favorite = true;
 		Goal doneDaily = daily("doneDaily", 1);
 		Goal openDaily = daily("openDaily", 0);
 		return Arrays.asList(laterGoal, doneDaily, soonGoal, behind, fav, openDaily);
@@ -152,10 +152,10 @@ public class TaskOrderTest
 	}
 
 	@Test
-	public void doneFavouriteDropsToBottom()
+	public void doneFavoriteDropsToBottom()
 	{
 		Goal fav = daily("fav", 1);
-		fav.favourite = true;
+		fav.favorite = true;
 		Goal open = daily("open", 0);
 		assertEquals(Arrays.asList("open", "fav"),
 			order(Arrays.asList(fav, open), Collections.emptyList(), ViewMode.BY_GROUP, SortMode.RECOMMENDED));

@@ -58,6 +58,7 @@ public final class DailyPlan
 	private final long daysLeft;
 	private final Schedule schedule;
 	private final boolean doneToday;
+	private boolean aheadAfterToday;
 	private final boolean complete;
 	private final boolean overdue;
 	private final boolean hasData;
@@ -91,17 +92,18 @@ public final class DailyPlan
 	 */
 	public static DailyPlan of(Goal goal, long today)
 	{
+		boolean markedDone = goal.kind == GoalKind.DAILY && goal.manualDoneDay != 0 && goal.manualDoneDay == today;
 		if (!goal.hasValue())
 		{
 			long base = goal.kind == GoalKind.DAILY ? goal.target : evenSplit(goal);
-			return new DailyPlan(base, 0, 0, 0, 0, Schedule.ON_TRACK, false, false, false, false);
+			return new DailyPlan(base, 0, 0, 0, 0, Schedule.ON_TRACK, markedDone, false, false, false);
 		}
 
 		long todayProgress = goal.todayProgress();
 
 		if (goal.kind == GoalKind.DAILY)
 		{
-			boolean done = todayProgress >= goal.target;
+			boolean done = todayProgress >= goal.target || markedDone;
 			return new DailyPlan(goal.target, 0, todayProgress, Math.max(0, goal.target - todayProgress), 1,
 				Schedule.ON_TRACK, done, false, false, true);
 		}
@@ -152,7 +154,10 @@ public final class DailyPlan
 		// Behind: done once the catch-up amount is reached. Ahead: done at the original amount.
 		long doneTarget = schedule == Schedule.AHEAD ? base : base + adjustment;
 		boolean done = todayProgress >= doneTarget;
-		return new DailyPlan(base, adjustment, todayProgress, remaining, daysLeft, schedule, done, false, false, true);
+		DailyPlan plan = new DailyPlan(base, adjustment, todayProgress, remaining, daysLeft, schedule, done, false, false, true);
+		// With today's progress counted, would tomorrow start ahead of plan? (Tints finished cards green.)
+		plan.aheadAfterToday = daysLeft > 1 && exactBase - (double) remaining / (daysLeft - 1) >= threshold;
+		return plan;
 	}
 
 	private static double exactSplit(Goal goal)
@@ -246,6 +251,14 @@ public final class DailyPlan
 	public Schedule getSchedule()
 	{
 		return schedule;
+	}
+
+	/**
+	 * True when, counting today's progress, the goal is ahead of plan for tomorrow.
+	 */
+	public boolean isAheadAfterToday()
+	{
+		return aheadAfterToday;
 	}
 
 	public boolean isDoneToday()

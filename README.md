@@ -16,12 +16,14 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Two reset times.** Game dailies reset at the game's daily reset (00:00 UTC); everything else at your local midnight.
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
 - **Colour coded.** Daily tasks light grey, due-date goals blue, red outline when behind, green when ahead,
-  gold for favourites, dark grey once done.
-- **Two views:** By group (collapsible Favourites, Daily, Custom, Completed today) or Unlocked (move anything anywhere).
-- **Favourites** stay at the top; **arrows** reorder tasks for the day; a **Sort** button picks the daily default order.
+  gold for favorites, dark grey once done.
+- **Two views:** By group (collapsible Favorites, Daily, Custom, Completed today) or Unlocked (move anything anywhere).
+- **Favorites** stay at the top; **arrows** reorder tasks for the day; a **Sort** button picks the daily default order.
 - **Finished Archive** keeps completed goals and daily tasks you've stopped, with their history.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
+  A KC goal is the number of kills to get by the due date, like an XP gain.
+- **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress.
 - **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss or item.
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
@@ -34,5 +36,5 @@ This plugin only reads game information. It never clicks, types or acts in the g
 
 1. Open the panel from the sidebar (calendar icon).
 2. Click **+ Add goal**, pick what it tracks, set a target and a due date (or choose "Every day").
-3. Click a card to expand it, the star to favourite it, and the up/down arrows to reorder.
+3. Click a card to expand it, the star to favorite it, and the up/down arrows to reorder.
 4. Right-click a card to edit it, set your current KC or delete it.

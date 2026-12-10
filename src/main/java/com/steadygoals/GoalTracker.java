@@ -371,7 +371,8 @@ public class GoalTracker
 		g.name = draft.name;
 		g.icon = draft.icon;
 		applyTarget(g, draft.target);
-		if (draft.targetIsGain && g.kind == GoalKind.DEADLINE)
+		// Use the goal's own setting: older "total KC" goals keep a total target when edited.
+		if (g.targetIsGain && g.kind == GoalKind.DEADLINE)
 		{
 			if (g.hasValue())
 			{
@@ -422,12 +423,12 @@ public class GoalTracker
 		}
 	}
 
-	public synchronized void setFavourite(String id, boolean favourite)
+	public synchronized void setFavorite(String id, boolean favorite)
 	{
 		Goal g = find(id);
-		if (g != null && g.favourite != favourite)
+		if (g != null && g.favorite != favorite)
 		{
-			g.favourite = favourite;
+			g.favorite = favorite;
 			changed();
 			save();
 		}
@@ -436,6 +437,23 @@ public class GoalTracker
 	/**
 	 * Stop a daily task from repeating (or file a finished goal) without losing its history.
 	 */
+	/**
+	 * Daily tasks: count it as done today even if the plugin couldn't see it (or undo that). Resets tomorrow.
+	 */
+	public synchronized void setDoneToday(String id, boolean done)
+	{
+		Goal g = find(id);
+		if (g == null || g.kind != GoalKind.DAILY)
+		{
+			return;
+		}
+		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		g.manualDoneDay = done ? todayFor(g) : 0;
+		g.notifiedToday = g.notifiedToday || done;
+		changed();
+		save();
+	}
+
 	public synchronized void archive(String id)
 	{
 		Goal g = find(id);
@@ -705,6 +723,7 @@ public class GoalTracker
 				{
 					g.startValue = kc - 1;
 				}
+				resolvePendingGain(g);
 			}
 			applyValue(g, kc);
 		}
@@ -777,7 +796,8 @@ public class GoalTracker
 	 */
 	private void recordHistory(Goal g)
 	{
-		if (!g.hasValue() || g.dayEpochDay <= 0)
+		boolean markedDone = g.manualDoneDay != 0 && g.manualDoneDay == g.dayEpochDay;
+		if ((!g.hasValue() && !markedDone) || g.dayEpochDay <= 0)
 		{
 			return;
 		}
@@ -807,11 +827,7 @@ public class GoalTracker
 			{
 				g.startValue = value;
 			}
-			if (g.pendingGain > 0)
-			{
-				g.target = g.startValue + g.pendingGain;
-				g.pendingGain = 0;
-			}
+			resolvePendingGain(g);
 		}
 		if (g.currentValue == value)
 		{
@@ -837,6 +853,18 @@ public class GoalTracker
 		}
 	}
 
+	/**
+	 * A "gain" goal created before its starting value was known: now that it is, fix the target.
+	 */
+	private static void resolvePendingGain(Goal g)
+	{
+		if (g.pendingGain > 0)
+		{
+			g.target = g.startValue + g.pendingGain;
+			g.pendingGain = 0;
+		}
+	}
+
 	private void setTypedValue(Goal g, long value)
 	{
 		if (!g.hasValue())
@@ -846,6 +874,7 @@ public class GoalTracker
 			{
 				g.startValue = value;
 			}
+			resolvePendingGain(g);
 		}
 		g.currentValue = value;
 		g.dayStartValue = Math.min(g.dayStartValue, value);

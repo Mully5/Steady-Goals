@@ -310,13 +310,25 @@ public class SteadyGoalsPlugin extends Plugin
 		});
 	}
 
-	public void setFavourite(String id, boolean favourite)
+	public void setFavorite(String id, boolean favorite)
 	{
 		clientThread.invokeLater(() ->
 		{
 			if (!tracker.isReadOnly())
 			{
-				tracker.setFavourite(id, favourite);
+				tracker.setFavorite(id, favorite);
+			}
+			refreshPanel();
+		});
+	}
+
+	public void setDoneToday(String id, boolean done)
+	{
+		clientThread.invokeLater(() ->
+		{
+			if (!tracker.isReadOnly())
+			{
+				tracker.setDoneToday(id, done);
 			}
 			refreshPanel();
 		});

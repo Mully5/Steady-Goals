@@ -433,7 +433,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		if (archived.isEmpty())
 		{
 			showMessage("Nothing here yet", "Finished goals move here the day after they're completed. "
-				+ "Daily tasks move here when you right-click them and choose \"Mark as finished\".");
+				+ "Daily tasks move here when you right-click them and choose \"Archive (stop repeating)\".");
 			return;
 		}
 		archived.sort(Comparator.comparingLong((Goal g) -> g.archivedEpochDay).reversed());

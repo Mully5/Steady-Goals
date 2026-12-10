@@ -30,7 +30,7 @@ package com.steadygoals.model;
 public enum ViewMode
 {
 	/**
-	 * Collapsible groups (Favourites, Daily, Custom, Completed today); arrows move within a group.
+	 * Collapsible groups (Favorites, Daily, Custom, Completed today); arrows move within a group.
 	 */
 	BY_GROUP("By group"),
 

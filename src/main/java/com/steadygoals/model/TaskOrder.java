@@ -35,7 +35,7 @@ import java.util.Map;
 /**
  * Orders tasks in the side panel.
  * <ul>
- *   <li>By group view: Favourites, Daily, Custom, Completed today. Arrows move a task within its group.</li>
+ *   <li>By group view: Favorites, Daily, Custom, Completed today. Arrows move a task within its group.</li>
  *   <li>Unlocked view: one list. Arrows move tasks anywhere, except done tasks, which stay at the bottom.</li>
  * </ul>
  * Each day starts from the chosen {@link SortMode}; arrow moves are kept for that day only.
@@ -44,7 +44,7 @@ public final class TaskOrder
 {
 	public enum Group
 	{
-		FAVOURITE("Favourites"),
+		FAVORITE("Favorites"),
 		DAILY("Daily"),
 		CUSTOM("Custom"),
 		DONE("Completed today");
@@ -92,9 +92,9 @@ public final class TaskOrder
 		{
 			return Group.DONE;
 		}
-		if (goal.favourite)
+		if (goal.favorite)
 		{
-			return Group.FAVOURITE;
+			return Group.FAVORITE;
 		}
 		return goal.kind == GoalKind.DAILY ? Group.DAILY : Group.CUSTOM;
 	}
@@ -162,11 +162,11 @@ public final class TaskOrder
 	}
 
 	/**
-	 * Favourites, then dailies, then goals that are behind, then everything else.
+	 * Favorites, then dailies, then goals that are behind, then everything else.
 	 */
 	private static int recommendedRank(Entry e)
 	{
-		if (e.goal.favourite)
+		if (e.goal.favorite)
 		{
 			return 0;
 		}

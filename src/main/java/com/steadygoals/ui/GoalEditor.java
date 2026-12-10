@@ -352,7 +352,8 @@ final class GoalEditor
 		setRowVisible(tomorrowRow, deadline);
 		setRowVisible(resetRow, !gameDaily);
 
-		targetLabel.setText(targetLabelFor(source, deadline));
+		targetLabel.setText(existing != null && existing.source == SourceType.BOSS_KC && !existing.targetIsGain
+			? "KC goal (total)" : targetLabelFor(source, deadline));
 		currentLabel.setText(source == SourceType.BOSS_KC ? "Current KC" : "Current amount");
 
 		Window window = SwingUtilities.getWindowAncestor(form);
@@ -386,7 +387,7 @@ final class GoalEditor
 			case SKILL_LEVEL:
 				return "Target level";
 			case BOSS_KC:
-				return "KC goal";
+				return "Kills to get";
 			case POINTS:
 				return "Points goal";
 			default:
@@ -456,7 +457,8 @@ final class GoalEditor
 
 		Long target = OsrsFormat.parse(targetField.getText());
 		d.target = target == null ? 1 : target;
-		d.targetIsGain = d.source == SourceType.SKILL_XP && d.kind == GoalKind.DEADLINE;
+		// XP and KC due-date goals are amounts to gain from now ("+50 KC by Friday"), not totals.
+		d.targetIsGain = (d.source == SourceType.SKILL_XP || d.source == SourceType.BOSS_KC) && d.kind == GoalKind.DEADLINE;
 
 		String current = currentField.getText().trim();
 		if (currentRow[1].isVisible() && !current.isEmpty())
@@ -539,7 +541,7 @@ final class GoalEditor
 			case SKILL_LEVEL:
 				return GoalText.skillName(d.sourceKey) + " level " + d.target;
 			case BOSS_KC:
-				return d.sourceKey + (d.kind == GoalKind.DAILY ? " daily" : " " + d.target + " KC");
+				return d.sourceKey + (d.kind == GoalKind.DAILY ? " daily" : " +" + d.target + " KC");
 			case POINTS:
 			{
 				String label = PointSystem.fromName(d.sourceKey).toString();

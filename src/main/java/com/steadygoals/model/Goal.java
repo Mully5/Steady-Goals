@@ -24,6 +24,7 @@
  */
 package com.steadygoals.model;
 
+import com.google.gson.annotations.SerializedName;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -104,9 +105,11 @@ public class Goal
 	public boolean notifiedComplete;
 
 	/**
-	 * Favourites sit at the top of the list with a gold outline.
+	 * Favorites sit at the top of the list with a gold outline.
 	 */
-	public boolean favourite;
+	// Saved under its original British spelling so existing saves keep their favorites.
+	@SerializedName("favourite")
+	public boolean favorite;
 
 	/**
 	 * One entry per finished day (most recent last), capped at about a year.
@@ -130,6 +133,12 @@ public class Goal
 	 * Null means the default icon for what the goal tracks. (Added in 1.1.3; older saves have none.)
 	 */
 	public String icon;
+
+	/**
+	 * Daily tasks: the day the player marked it complete by hand (0 = never). Counts as done for that day only.
+	 * (Added in 1.1.6.)
+	 */
+	public long manualDoneDay;
 
 	public boolean hasValue()
 	{
@@ -179,11 +188,12 @@ public class Goal
 		g.staleUntilRelog = staleUntilRelog;
 		g.notifiedToday = notifiedToday;
 		g.notifiedComplete = notifiedComplete;
-		g.favourite = favourite;
+		g.favorite = favorite;
 		g.targetIsGain = targetIsGain;
 		g.archived = archived;
 		g.archivedEpochDay = archivedEpochDay;
 		g.icon = icon;
+		g.manualDoneDay = manualDoneDay;
 		g.history = new ArrayList<>();
 		if (history != null)
 		{

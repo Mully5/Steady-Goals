@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.1.5`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.1.6`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -152,17 +152,30 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Tick **Start tomorrow?** and save | Card says "Starts tomorrow"; XP gained today doesn't count |
 | Add one without Start tomorrow, chop logs | Blue card's bar fills on every XP drop |
 | Click a card's icon, title or grey description | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
-| Click the ☆ star | Card moves to Favourites with a gold outline |
+| Click the ☆ star | Card moves to Favorites with a gold outline |
 | Switch the view box to **Unlocked**, use ▲ / ▼ | A custom goal can now move above a daily task; done tasks stay in "Completed today" at the bottom |
 | Click a group heading (By group view) | The group collapses / expands. "Completed today" starts collapsed |
 | **Sort ▾** after moving something with the arrows | A warning that today's arrow moves will be undone |
 | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it |
 | Right-click a boss goal > **Set current KC** | Box is already filled with the KC RuneLite knows |
-| Right-click a daily task > **Mark as finished** | It moves to the **Archive** tab with its history; right-click there to Restore |
+| Right-click a daily task > **Archive (stop repeating)...** | After you confirm, it moves to the **Archive** tab with its history; right-click there to Restore |
 | Add **Minigame / reward points** (Slayer, NMZ, Tithe Farm) | Reads your balance straight away |
 | Add **Game daily task**: Zaff's battlestaves | Shows done/not done for today |
 | Log out and back in, or switch account | Each account keeps its own goals |
 | Turn the plugin off and on (Configuration panel) | Sidebar button disappears and comes back; goals kept |
+
+**What's new in 1.1.6** (your requests from testing 1.1.5)
+
+| Try this | You should see |
+|---|---|
+| **+ Add goal**, pick **Boss KC** > Zulrah, set a due date | The box is called **Kills to get**. Type `50`: the goal is 50 more kills by that date. If RuneLite knows you're on 300 KC, the card shows 300 / 350 KC |
+| A Boss KC goal for a boss RuneLite doesn't know yet | It waits, and counts from your KC the first time it sees it (kill message, `!kc`, or Boss Kill Log) |
+| A KC goal you made in 1.1.5 or earlier | Unchanged: it keeps its total target, and the edit box says "KC goal (total)" |
+| Right-click a daily task that isn't done > **Mark complete for today** | It moves to "Completed today". Right-click again > **Undo complete for today** puts it back |
+| The next day | The daily is back in your list as not done; the history chart shows the day you marked as done |
+| Right-click a daily task > **Archive (stop repeating)...** | Asks first, then moves it and its history to the **Archive** tab |
+| A deadline goal where you did more than today's amount | In "Completed today" it has a faint green tint; one that's just done is plain grey |
+| Look anywhere in the panel | "Favorite" is spelt the American way. Your stars and favorite colour setting are kept |
 
 **1.1.5** = the 1.1.4 clean-up plus a fix: Boss KC from RuneLite (`!kc`, Boss Kill Log, kill messages) now also
 matches bosses whose names differ slightly, such as **Barrows** (RuneLite calls it "Barrows Chests"),
@@ -172,7 +185,7 @@ matches bosses whose names differ slightly, such as **Barrows** (RuneLite calls 
 
 | Try this | You should see |
 |---|---|
-| Open the panel with your existing goals | Each card has an icon on the left, a bold title and a grey line such as "Mining XP, due Sat Dec 12". Rounded, softly shaded cards; behind / ahead / favourite cards have a faint red / green / gold tint |
+| Open the panel with your existing goals | Each card has an icon on the left, a bold title and a grey line such as "Mining XP, due Sat Dec 12". Rounded, softly shaded cards; behind / ahead / favorite cards have a faint red / green / gold tint |
 | **+ Add goal**, pick Skill XP > Woodcutting | The **Icon** row shows the Woodcutting icon. Switching to Boss KC > Vorkath shows the Vorkath hiscore icon |
 | Click **Change...** next to Icon | A window with **Skills**, **Bosses** and **Items** tabs. On Items, type `rune` and pick any item; the card uses it after you save |
 | Edit the goal again, **Change...** > **Use default** | The card goes back to the default icon |

@@ -29,7 +29,7 @@ package com.steadygoals.model;
  */
 public enum SortMode
 {
-	RECOMMENDED("Recommended (favourites, dailies, behind, due soonest)"),
+	RECOMMENDED("Recommended (favorites, dailies, behind, due soonest)"),
 	DUE_SOONEST("Due soonest"),
 	NAME("Name (A to Z)"),
 	NEWEST("Newest first"),

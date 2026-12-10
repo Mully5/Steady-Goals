@@ -78,9 +78,10 @@ import net.runelite.client.ui.components.ProgressBar;
  *   daily history chart; daily tasks add their reset time and how many of the last 7 days were done.</li>
  *   <li>Done for today / completed: grey with a faded icon, title only until expanded.</li>
  * </ul>
- * Outline: gold for favourites, red when behind, green when ahead, otherwise the category colour
- * (daily tasks light grey, due-date goals blue). Behind, ahead and favourite cards also get a faint tint of
- * that colour, and every card is softly shaded with rounded corners.
+ * Outline: gold for favorites, red when behind, green when ahead, otherwise the category colour
+ * (daily tasks light grey, due-date goals blue). Behind, ahead and favorite cards also get a faint tint of
+ * that colour; a finished-for-today card that's ahead of plan keeps a muted green tint. Every card is softly
+ * shaded with rounded corners.
  */
 class GoalCard extends JPanel
 {
@@ -104,6 +105,7 @@ class GoalCard extends JPanel
 	private final Color category;
 	private final Color outline;
 	private final Color tint;
+	private final float tintAmount;
 	private final JPopupMenu menu;
 	private boolean hover;
 
@@ -125,7 +127,10 @@ class GoalCard extends JPanel
 		this.category = done ? config.doneColour()
 			: goal.kind == GoalKind.DAILY ? config.dailyColour() : config.goalColour();
 		this.outline = outlineColour();
-		this.tint = done || outline.equals(category) ? null : outline;
+		boolean doneButAhead = done && !goal.archived && !plan.isComplete()
+			&& (plan.getSchedule() == DailyPlan.Schedule.AHEAD || plan.isAheadAfterToday());
+		this.tint = doneButAhead ? config.aheadColour() : done || outline.equals(category) ? null : outline;
+		this.tintAmount = doneButAhead ? 0.07f : 0.14f;
 		this.menu = buildMenu();
 
 		setOpaque(false);
@@ -191,9 +196,9 @@ class GoalCard extends JPanel
 		{
 			return config.doneColour();
 		}
-		if (goal.favourite)
+		if (goal.favorite)
 		{
-			return config.favouriteColour();
+			return config.favoriteColour();
 		}
 		if (plan.isOverdue() || plan.getSchedule() == DailyPlan.Schedule.BEHIND)
 		{
@@ -219,7 +224,7 @@ class GoalCard extends JPanel
 		Color base = done ? ColorScheme.DARK_GRAY_COLOR : ColorScheme.DARKER_GRAY_COLOR;
 		if (tint != null)
 		{
-			base = mix(base, tint, 0.14f);
+			base = mix(base, tint, tintAmount);
 		}
 		if (hover)
 		{
@@ -284,9 +289,9 @@ class GoalCard extends JPanel
 			return row;
 		}
 
-		JLabel star = symbol(goal.favourite ? "★" : "☆", goal.favourite ? "Remove from favourites" : "Add to favourites");
-		star.setForeground(goal.favourite ? config.favouriteColour() : ColorScheme.LIGHT_GRAY_COLOR);
-		onClick(star, () -> plugin.setFavourite(goal.id, !goal.favourite));
+		JLabel star = symbol(goal.favorite ? "★" : "☆", goal.favorite ? "Remove from favorites" : "Add to favorites");
+		star.setForeground(goal.favorite ? config.favoriteColour() : ColorScheme.LIGHT_GRAY_COLOR);
+		onClick(star, () -> plugin.setFavorite(goal.id, !goal.favorite));
 		buttons.add(star);
 
 		JLabel up = symbol("▲", "Move up (resets at midnight)");
@@ -639,24 +644,39 @@ class GoalCard extends JPanel
 			m.add(set);
 		}
 
-		JMenuItem fav = new JMenuItem(goal.favourite ? "Remove from favourites" : "Add to favourites");
-		fav.addActionListener(e -> plugin.setFavourite(goal.id, !goal.favourite));
+		JMenuItem fav = new JMenuItem(goal.favorite ? "Remove from favorites" : "Add to favorites");
+		fav.addActionListener(e -> plugin.setFavorite(goal.id, !goal.favorite));
 		m.add(fav);
 
 		if (goal.kind == GoalKind.DAILY)
 		{
-			JMenuItem finish = new JMenuItem("Mark as finished (stop repeating)...");
-			finish.addActionListener(e ->
+			boolean marked = goal.manualDoneDay != 0 && goal.manualDoneDay == goal.dayEpochDay;
+			if (marked)
+			{
+				JMenuItem undo = new JMenuItem("Undo complete for today");
+				undo.addActionListener(e -> plugin.setDoneToday(goal.id, false));
+				m.add(undo);
+			}
+			else if (!plan.isDoneToday())
+			{
+				JMenuItem complete = new JMenuItem("Mark complete for today");
+				complete.setToolTipText("Use this if the plugin didn't notice you did it. It repeats again tomorrow.");
+				complete.addActionListener(e -> plugin.setDoneToday(goal.id, true));
+				m.add(complete);
+			}
+
+			JMenuItem archive = new JMenuItem("Archive (stop repeating)...");
+			archive.addActionListener(e ->
 			{
 				int answer = JOptionPane.showConfirmDialog(this,
-					"Stop \"" + goal.name + "\" from repeating?\nIt moves to the Finished Archive with its history, and can be restored.",
-					"Mark as finished", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+					"Stop \"" + goal.name + "\" from repeating?\nIt moves to the Archive with its history, and can be restored.",
+					"Archive", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
 				if (answer == JOptionPane.YES_OPTION)
 				{
 					plugin.archiveGoal(goal.id);
 				}
 			});
-			m.add(finish);
+			m.add(archive);
 		}
 		else if (plan.isComplete())
 		{

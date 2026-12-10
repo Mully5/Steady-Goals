@@ -85,7 +85,7 @@ public class SaveCodecTest
 		assertEquals("Mining", mining.name);
 		assertEquals(SourceType.SKILL_XP, mining.source);
 		assertEquals(1_200_000, mining.target);
-		assertTrue(mining.favourite);
+		assertTrue(mining.favorite);
 		assertEquals(1, mining.history.size());
 		assertTrue(r.goals.get(2).archived);
 	}
