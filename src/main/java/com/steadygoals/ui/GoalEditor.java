@@ -130,6 +130,7 @@ final class GoalEditor
 
 	private final Goal existing;
 	private final CardContext ctx;
+	private final boolean fromTog;
 	/**
 	 * Chosen group ids and requirement ids, plus groups made in this form (saved with the goal).
 	 */
@@ -154,12 +155,17 @@ final class GoalEditor
 		ResetClock resetClock;
 		String name;
 		String groupId;
+		/**
+		 * Made from the Tears of Guthix tab.
+		 */
+		boolean tog;
 	}
 
 	private GoalEditor(Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
 	{
 		this.existing = existing;
 		this.ctx = ctx;
+		this.fromTog = existing == null && preset != null && preset.tog;
 		this.icons = ctx == null ? null : ctx.icons;
 		this.itemManager = ctx == null ? null : ctx.itemManager;
 
@@ -593,6 +599,7 @@ final class GoalEditor
 			d.resetClock = ResetClock.GAME_RESET;
 		}
 		d.icon = chosenIcon;
+		d.tog = fromTog;
 
 		Long target = OsrsFormat.parse(targetField.getText());
 		d.target = target == null || d.source == SourceType.COMPLETION ? 1 : target;

@@ -28,7 +28,7 @@ dependencies {
 }
 
 group = 'com.steadygoals'
-version = '1.2.1-fix2'
+version = '1.2.1-fix3'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'

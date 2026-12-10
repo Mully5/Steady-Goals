@@ -93,12 +93,7 @@ final class IconPicker
 		}
 		tabs.addTab("Skills", scroll(skills));
 
-		JPanel bosses = grid();
-		for (HiscoreSkill b : GoalIcons.bosses())
-		{
-			bosses.add(choice(GoalIcons.boss(b), b.getName()));
-		}
-		tabs.addTab("Bosses", scroll(bosses));
+		tabs.addTab("Bosses", bossTab());
 		tabs.addTab("Items", itemTab());
 
 		preview = new JLabel("Selected");
@@ -124,6 +119,61 @@ final class IconPicker
 			return DEFAULT;
 		}
 		return null;
+	}
+
+	/**
+	 * Every hiscore boss, with a box to search them by name.
+	 */
+	private JPanel bossTab()
+	{
+		JPanel bosses = grid();
+		java.util.Map<String, JButton> buttons = new java.util.LinkedHashMap<>();
+		for (HiscoreSkill b : GoalIcons.bosses())
+		{
+			JButton button = choice(GoalIcons.boss(b), b.getName());
+			buttons.put(b.getName(), button);
+			bosses.add(button);
+		}
+		JTextField search = new JTextField();
+		search.setToolTipText("Type part of a boss name");
+		Runnable filter = () ->
+		{
+			String text = search.getText().trim().toLowerCase(java.util.Locale.ROOT);
+			bosses.removeAll();
+			for (java.util.Map.Entry<String, JButton> e : buttons.entrySet())
+			{
+				if (text.isEmpty() || e.getKey().toLowerCase(java.util.Locale.ROOT).contains(text))
+				{
+					bosses.add(e.getValue());
+				}
+			}
+			bosses.revalidate();
+			bosses.repaint();
+		};
+		search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+		{
+			@Override
+			public void insertUpdate(javax.swing.event.DocumentEvent e)
+			{
+				filter.run();
+			}
+
+			@Override
+			public void removeUpdate(javax.swing.event.DocumentEvent e)
+			{
+				filter.run();
+			}
+
+			@Override
+			public void changedUpdate(javax.swing.event.DocumentEvent e)
+			{
+				filter.run();
+			}
+		});
+		JPanel panel = new JPanel(new BorderLayout(0, 6));
+		panel.add(search, BorderLayout.NORTH);
+		panel.add(scroll(bosses), BorderLayout.CENTER);
+		return panel;
 	}
 
 	private JPanel itemTab()

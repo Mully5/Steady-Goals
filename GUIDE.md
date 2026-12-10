@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix2`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix3`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -166,6 +166,20 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 **What's new in 1.2.1** (the 1.2 list you accepted)
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
+
+**1.2.1-fix3** (your notes from testing fix2)
+
+| Try this | You should see |
+|---|---|
+| **+ Add goal**, click the **Boss** box (not just its arrow) | The list opens. Same for the Skill, Task and Points boxes |
+| **+ Add goal** > **Change...** (icon) > **Bosses** tab, type `vork` | Only Vorkath is left |
+| **+ Add goal**, leave Number of days empty and click the **Due date** button | The calendar opens; picking a date fills in the days |
+| First goal form after starting RuneLite, Tracks = Boss KC with no boss picked | The plain plugin icon, not Abyssal Sire |
+| ToG > **Create task?** | The name has no "(ToG)"; a small stone bowl sits under the skill icon (hover: "Tears of Guthix goal"). Goals made before fix3 keep their old names |
+| Expand a goal with a due date | The dashed line on the chart has its amount (e.g. "23.4k XP") on the left |
+| Type a ToG last visit with **Set...**, then play Tears of Guthix | When Juna's XP arrives, Last visit changes to today |
+| Walk into Juna's cave and out without playing | Last visit doesn't change |
+| Switch to another account | Its Last visit isn't set to today by mistake |
 
 **1.2.1-fix2** (your notes from testing 1.2.1)
 

@@ -161,6 +161,7 @@ public class SteadyGoalsPlugin extends Plugin
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
 		// Switching accounts: save the old account's goals, load the new one's.
+		tears.reset();
 		tracker.unload();
 		tracker.load();
 		refreshOnNextTick = true;
@@ -179,6 +180,10 @@ public class SteadyGoalsPlugin extends Plugin
 		else if (state == GameState.LOGIN_SCREEN)
 		{
 			tracker.save();
+		}
+		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
+		{
+			tears.reset();
 		}
 	}
 

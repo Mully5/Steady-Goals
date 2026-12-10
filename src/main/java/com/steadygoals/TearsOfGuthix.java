@@ -61,6 +61,16 @@ public class TearsOfGuthix
 	private final Client client;
 	private final ConfigManager configManager;
 	private boolean inCave;
+	/**
+	 * Total XP when you walked into the cave, or -1 when not in it.
+	 */
+	private long xpOnEntry = -1;
+	private boolean recordedThisVisit;
+	/**
+	 * Ticks left after walking out during which Juna's XP still counts (in case it lands just after leaving).
+	 */
+	private int graceTicks;
+	static final int GRACE_TICKS = 10;
 
 	@Inject
 	TearsOfGuthix(Client client, ConfigManager configManager)
@@ -84,17 +94,58 @@ public class TearsOfGuthix
 			return false;
 		}
 		boolean now = player.getWorldLocation().getRegionID() == TOG_REGION;
+		long xp = client.getOverallExperience();
+		boolean entered = !inCave && now;
 		boolean left = inCave && !now;
 		inCave = now;
+		if (entered)
+		{
+			xpOnEntry = xp;
+			recordedThisVisit = false;
+			return false;
+		}
 		if (left)
 		{
-			// Just finished a visit: remember the day and the XP / quest points to measure the next 100k XP or 1 QP.
-			set(VISIT_KEY, Long.toString(LocalDate.now().toEpochDay()));
-			set(XP_KEY, Long.toString(client.getOverallExperience()));
-			set(QP_KEY, Integer.toString(client.getVarpValue(QUEST_POINTS_VARP)));
+			graceTicks = GRACE_TICKS;
+		}
+		else if (!now && graceTicks > 0)
+		{
+			graceTicks--;
+		}
+		// A visit counts when Juna's XP arrives: while you're in the cave, or just after you leave.
+		// Walking in to look around doesn't count. A visit replaces any date typed in by hand.
+		boolean watching = now || graceTicks > 0;
+		if (watching && xpOnEntry >= 0 && xp > xpOnEntry && !recordedThisVisit)
+		{
+			recordVisit(xp);
+			recordedThisVisit = true;
 			return true;
 		}
+		if (!watching)
+		{
+			xpOnEntry = -1;
+		}
 		return false;
+	}
+
+	private void recordVisit(long xp)
+	{
+		// Remember the day and the XP / quest points, to measure the next 100k XP or 1 quest point from here.
+		set(VISIT_KEY, Long.toString(LocalDate.now().toEpochDay()));
+		set(XP_KEY, Long.toString(xp));
+		set(QP_KEY, Integer.toString(client.getVarpValue(QUEST_POINTS_VARP)));
+	}
+
+	/**
+	 * Forget where the player was. Call on logout, world hop and account switch, so the next account
+	 * (or the next login) doesn't look like it just left the cave.
+	 */
+	public void reset()
+	{
+		inCave = false;
+		xpOnEntry = -1;
+		recordedThisVisit = false;
+		graceTicks = 0;
 	}
 
 	public void setSkill(String skill)

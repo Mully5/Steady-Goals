@@ -322,6 +322,7 @@ public class GoalTracker
 		Goal g = new Goal();
 		g.name = draft.name;
 		g.icon = draft.icon;
+		g.tog = draft.tog;
 		g.source = draft.source;
 		g.sourceKey = draft.sourceKey;
 		g.kind = draft.kind;

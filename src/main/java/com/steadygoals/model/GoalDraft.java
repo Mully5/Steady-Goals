@@ -66,6 +66,11 @@ public class GoalDraft
 	public String icon;
 
 	/**
+	 * Made from the Tears of Guthix tab (new goals only).
+	 */
+	public boolean tog;
+
+	/**
 	 * Custom groups the goal is in, and goals it requires (ids). Null = leave unchanged when editing.
 	 */
 	public java.util.List<String> groups;

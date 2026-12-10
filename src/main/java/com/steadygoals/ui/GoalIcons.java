@@ -62,6 +62,7 @@ import net.runelite.client.util.ImageUtil;
 @Singleton
 public class GoalIcons
 {
+	private static final String WANTED = "steadyGoals.icon";
 	/**
 	 * Icons are drawn in a square this many pixels wide.
 	 */
@@ -69,7 +70,7 @@ public class GoalIcons
 
 	private static final String SKILL = "skill:";
 	private static final String BOSS = "boss:";
-	private static final String ITEM = "item:";
+	static final String ITEM = "item:";
 
 	private final SkillIconManager skillIconManager;
 	private final SpriteManager spriteManager;
@@ -213,6 +214,9 @@ public class GoalIcons
 	public void apply(JLabel label, String ref, boolean dim)
 	{
 		String key = ref + "|" + dim;
+		// Remember what this label should show now, so a slow image that arrives later for an
+		// older choice (e.g. the first boss in a list) can't replace it.
+		label.putClientProperty(WANTED, key);
 		ImageIcon cached = cache.get(key);
 		if (cached != null)
 		{
@@ -235,18 +239,26 @@ public class GoalIcons
 			{
 				HiscoreSkill boss = HiscoreSkill.valueOf(ref.substring(BOSS.length()));
 				spriteManager.getSpriteAsync(boss.getSpriteId(), 0, img ->
-					SwingUtilities.invokeLater(() -> label.setIcon(finish(img, dim, key))));
+					SwingUtilities.invokeLater(() -> setIfWanted(label, key, finish(img, dim, key))));
 			}
 			else if (ref.startsWith(ITEM))
 			{
 				int id = Integer.parseInt(ref.substring(ITEM.length()));
 				AsyncBufferedImage img = itemManager.getImage(id);
-				img.onLoaded(() -> SwingUtilities.invokeLater(() -> label.setIcon(finish(img, dim, key))));
+				img.onLoaded(() -> SwingUtilities.invokeLater(() -> setIfWanted(label, key, finish(img, dim, key))));
 			}
 		}
 		catch (IllegalArgumentException e)
 		{
 			// Unknown skill/boss (e.g. renamed in a later RuneLite) or bad id: keep the plugin icon.
+		}
+	}
+
+	private static void setIfWanted(JLabel label, String key, ImageIcon icon)
+	{
+		if (key.equals(label.getClientProperty(WANTED)))
+		{
+			label.setIcon(icon);
 		}
 	}
 

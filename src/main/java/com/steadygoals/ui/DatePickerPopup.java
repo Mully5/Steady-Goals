@@ -61,7 +61,7 @@ class DatePickerPopup extends JPopupMenu
 		this.selected = selected;
 		this.earliest = earliest;
 		this.onPick = onPick;
-		this.showing = YearMonth.from(selected);
+		this.showing = YearMonth.from(selected != null ? selected : earliest);
 		content.setBorder(new EmptyBorder(4, 4, 4, 4));
 		add(content);
 		build();

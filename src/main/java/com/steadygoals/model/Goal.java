@@ -112,6 +112,11 @@ public class Goal
 	public boolean favorite;
 
 	/**
+	 * Made from the Tears of Guthix tab: the card shows a small stone bowl under its icon.
+	 */
+	public boolean tog;
+
+	/**
 	 * One entry per finished day (most recent last), capped at about a year.
 	 */
 	public List<DayRecord> history = new ArrayList<>();
@@ -268,6 +273,7 @@ public class Goal
 		g.notifiedToday = notifiedToday;
 		g.notifiedComplete = notifiedComplete;
 		g.favorite = favorite;
+		g.tog = tog;
 		g.targetIsGain = targetIsGain;
 		g.archived = archived;
 		g.archivedEpochDay = archivedEpochDay;

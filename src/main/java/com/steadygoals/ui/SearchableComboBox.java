@@ -58,6 +58,18 @@ class SearchableComboBox<T> extends JComboBox<Object>
 		setEditable(true);
 		setMaximumRowCount(12);
 		editor = (JTextField) getEditor().getEditorComponent();
+		// Clicking in the text box opens the list too, not just the arrow.
+		editor.addMouseListener(new java.awt.event.MouseAdapter()
+		{
+			@Override
+			public void mousePressed(java.awt.event.MouseEvent e)
+			{
+				if (isEnabled() && !isPopupVisible())
+				{
+					showPopup();
+				}
+			}
+		});
 		editor.getDocument().addDocumentListener(new DocumentListener()
 		{
 			@Override

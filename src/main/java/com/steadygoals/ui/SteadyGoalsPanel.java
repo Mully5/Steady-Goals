@@ -1205,7 +1205,8 @@ public class SteadyGoalsPanel extends PluginPanel
 			preset.endEpochDay = Math.max(tog.nextVisit() - 1, today);
 			// Tears of Guthix runs on the game's weekly reset, so these tasks use the game reset.
 			preset.resetClock = ResetClock.GAME_RESET;
-			preset.name = gap.label + " +" + OsrsFormat.amount(gap.xp, true) + " XP (ToG)";
+			preset.name = gap.label + " +" + OsrsFormat.amount(gap.xp, true) + " XP";
+			preset.tog = true;
 			openEditor(preset);
 		});
 		row.add(create, BorderLayout.EAST);

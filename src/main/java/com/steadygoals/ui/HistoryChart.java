@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.JComponent;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
 
 /**
  * Small bar chart of daily gains for a goal with a due date, with a steady dashed line at the
@@ -50,9 +51,15 @@ class HistoryChart extends JComponent
 	private final long today;
 	private final long baseLine;
 	private final Color barColour;
+	private final String lineLabel;
 
-	HistoryChart(List<DayRecord> history, long startDay, long today, long todayGain, long baseLine, Color barColour)
+	/**
+	 * @param lineLabel the original daily amount as text (e.g. "23.4k XP"), shown at the left end of the dashed line
+	 */
+	HistoryChart(List<DayRecord> history, long startDay, long today, long todayGain, long baseLine, Color barColour,
+		String lineLabel)
 	{
+		this.lineLabel = lineLabel;
 		if (history != null)
 		{
 			for (DayRecord r : history)
@@ -66,17 +73,25 @@ class HistoryChart extends JComponent
 		this.baseLine = baseLine;
 		this.barColour = barColour;
 		setPreferredSize(new Dimension(100, HEIGHT));
-		setToolTipText("Daily progress (last " + MAX_DAYS + " days). Dashed line: original daily amount.");
+		setFont(FontManager.getRunescapeSmallFont());
+		setToolTipText("Daily progress (last " + MAX_DAYS + " days). Dashed line: original daily amount"
+			+ (lineLabel == null ? "" : " (" + lineLabel + ")") + ".");
 	}
 
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
 		Graphics2D g = (Graphics2D) graphics.create();
-		int w = getWidth();
+		int fullWidth = getWidth();
 		int h = getHeight();
 		g.setColor(ColorScheme.DARK_GRAY_COLOR);
-		g.fillRect(0, 0, w, h);
+		g.fillRect(0, 0, fullWidth, h);
+		// The line's amount sits in a column on the left; the bars use the rest.
+		g.setFont(getFont());
+		boolean showLabel = lineLabel != null && baseLine > 0;
+		int labelWidth = showLabel ? g.getFontMetrics().stringWidth(lineLabel) + 6 : 0;
+		int w = Math.max(MAX_DAYS, fullWidth - labelWidth);
+		g.translate(labelWidth, 0);
 
 		int days = (int) (today - firstDay + 1);
 		if (days <= 0)
@@ -108,6 +123,13 @@ class HistoryChart extends JComponent
 			g.setColor(Color.WHITE);
 			g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{3, 3}, 0));
 			g.drawLine(0, y, w, y);
+			if (showLabel)
+			{
+				int ascent = g.getFontMetrics().getAscent();
+				int textY = Math.max(ascent, Math.min(h - 1, y + ascent / 2 - 1));
+				g.setColor(ColorScheme.LIGHT_GRAY_COLOR);
+				g.drawString(lineLabel, -labelWidth + 2, textY);
+			}
 		}
 		g.dispose();
 	}

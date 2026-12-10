@@ -88,6 +88,11 @@ class GoalCard extends JPanel
 	private static final int TEXT_WIDTH = 125;
 	private static final int DRAG_START = 6;
 	static final long CELEBRATE_MS = 1400;
+	private static final int TOG_BADGE = 16;
+	/**
+	 * Stone bowl, the item used to catch tears in Tears of Guthix.
+	 */
+	private static final int TOG_BOWL_ITEM = 4704;
 
 	/**
 	 * Optional behaviour supplied by the list the card is in.
@@ -364,7 +369,37 @@ class GoalCard extends JPanel
 		JPanel wrap = new JPanel(new BorderLayout());
 		wrap.setOpaque(false);
 		wrap.add(icon, BorderLayout.NORTH);
+		if (goal.tog && icons != null)
+		{
+			wrap.add(togBadge(), BorderLayout.CENTER);
+		}
 		return wrap;
+	}
+
+	/**
+	 * A small stone bowl (the Tears of Guthix bowl) under the main icon of goals made from the ToG tab.
+	 */
+	private JComponent togBadge()
+	{
+		JLabel badge = new JLabel();
+		badge.setHorizontalAlignment(JLabel.CENTER);
+		badge.setVerticalAlignment(JLabel.TOP);
+		badge.setBorder(new EmptyBorder(3, 0, 0, 0));
+		badge.setToolTipText("Tears of Guthix goal");
+		JLabel holder = new JLabel();
+		Runnable copy = () ->
+		{
+			if (holder.getIcon() instanceof javax.swing.ImageIcon)
+			{
+				java.awt.Image img = ((javax.swing.ImageIcon) holder.getIcon()).getImage();
+				badge.setIcon(new javax.swing.ImageIcon(img.getScaledInstance(TOG_BADGE, TOG_BADGE, java.awt.Image.SCALE_SMOOTH)));
+			}
+		};
+		// The image may arrive later; copy it across (smaller) when it does.
+		holder.addPropertyChangeListener("icon", e -> copy.run());
+		icons.apply(holder, GoalIcons.ITEM + TOG_BOWL_ITEM, dim);
+		copy.run();
+		return badge;
 	}
 
 	private JPanel titleRow(Runnable onToggleExpand)
@@ -670,7 +705,7 @@ class GoalCard extends JPanel
 			if (goal.hasValue() && !plan.isComplete() && !plan.isFuture() && !plan.isLocked())
 			{
 				addRow(body, withMenu(new HistoryChart(goal.history, goal.startEpochDay, goal.dayEpochDay,
-					plan.getTodayProgress(), plan.getBaseDaily(), category)));
+					plan.getTodayProgress(), plan.getBaseDaily(), category, amount(plan.getBaseDaily()) + unit())));
 			}
 		}
 		else
