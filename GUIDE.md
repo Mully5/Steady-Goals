@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix3`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.2`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -166,6 +166,23 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 **What's new in 1.2.1** (the 1.2 list you accepted)
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
+
+**1.2.2** (code clean-up)
+
+Nothing should look or work differently: the code was tidied and split into smaller files. New files appeared
+(for example `TogView.java` and `CardMenu.java`), so do step 2 above and delete the old **src** folder first.
+A quick check of the parts that moved:
+
+| Try this | You should see |
+|---|---|
+| Switch between Home, Groups, Archive and ToG | Each tab looks the same as in fix3 |
+| Drag a card, and right-click > **Move to top** / **Move to bottom** (also with a Filter or Search on) | Cards move as before; hidden tasks keep their places |
+| Click Future / Locked / Completed today headings | They collapse and expand |
+| Right-click cards: Edit, Set current KC, Mark complete / Undo, Archive, Delete, and the overdue options | Same menus and messages as before |
+| Groups tab: pick a group, **...** > New / Rename / Delete group | Same as before |
+| ToG tab: change the skill, **Set...** a date, **Create task?** | Same as before |
+| Finish a daily task with the panel open, and another with it closed | Sparkle, then it moves to Completed today (the closed one sparkles when you open the panel) |
+| Search box and Filter ▾ | Same results as before |
 
 **1.2.1-fix3** (your notes from testing fix2)
 

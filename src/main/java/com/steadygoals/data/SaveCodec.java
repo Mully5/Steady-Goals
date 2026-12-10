@@ -275,7 +275,7 @@ public final class SaveCodec
 				}
 				catch (JsonParseException | IllegalStateException e)
 				{
-					// The order is only today's arrow positions; fine to lose.
+					// Unreadable order and groups are skipped, so the goals themselves still import.
 				}
 			}
 		}

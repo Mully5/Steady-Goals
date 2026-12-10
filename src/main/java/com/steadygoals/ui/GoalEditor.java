@@ -67,7 +67,7 @@ import net.runelite.client.game.ItemManager;
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
  * <p>
  * Due-date goals take either a number of days or a due date (picked from a calendar);
- * changing one updates the other. New goals start with "No due date" ticked (they go to Future).
+ * changing one updates the other. Leaving both empty makes a goal with no due date (it goes to Future).
  */
 final class GoalEditor
 {
@@ -210,26 +210,7 @@ final class GoalEditor
 
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
-		daysField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-		{
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent e)
-			{
-				daysChanged();
-			}
-
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent e)
-			{
-				daysChanged();
-			}
-
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent e)
-			{
-				daysChanged();
-			}
-		});
+		Ui.onTextChange(daysField, this::daysChanged);
 		startTomorrow.addActionListener(e -> daysChanged());
 		dueButton.addActionListener(e -> DatePickerPopup.show(dueButton, dueDate, startDay(), this::dateChosen));
 		currentField.setToolTipText("Leave blank to use the KC RuneLite remembers, or to wait for your next kill");
@@ -285,6 +266,9 @@ final class GoalEditor
 
 	// ---------------------------------------------------------------- days <-> due date
 
+	/**
+	 * The first day of the goal. Changing an existing goal's due date rebuilds it from today, so days count from today.
+	 */
 	private LocalDate startDay()
 	{
 		if (existing != null)
@@ -292,12 +276,6 @@ final class GoalEditor
 			return LocalDate.ofEpochDay(Math.max(existing.startEpochDay, LocalDate.now().toEpochDay()));
 		}
 		return startTomorrow.isSelected() ? LocalDate.now().plusDays(1) : LocalDate.now();
-	}
-
-	private LocalDate goalStart()
-	{
-		// Changing an existing goal's due date rebuilds it from today, so days count from today.
-		return startDay();
 	}
 
 	private void daysChanged()
@@ -314,7 +292,7 @@ final class GoalEditor
 		}
 		else if (days != null)
 		{
-			setDue(goalStart().plusDays(days - 1));
+			setDue(startDay().plusDays(days - 1));
 		}
 	}
 
@@ -354,7 +332,7 @@ final class GoalEditor
 		syncing = true;
 		try
 		{
-			long days = ChronoUnit.DAYS.between(goalStart(), date) + 1;
+			long days = ChronoUnit.DAYS.between(startDay(), date) + 1;
 			daysField.setText(Long.toString(Math.max(1, Math.min(3650, days))));
 		}
 		finally
@@ -428,7 +406,7 @@ final class GoalEditor
 		requireIds.addAll(g.requiredIds());
 		if (g.kind == GoalKind.DEADLINE && !g.isUndated())
 		{
-			dateChosen(LocalDate.ofEpochDay(Math.max(g.endEpochDay, goalStart().toEpochDay())));
+			dateChosen(LocalDate.ofEpochDay(Math.max(g.endEpochDay, startDay().toEpochDay())));
 		}
 		else
 		{
@@ -550,7 +528,7 @@ final class GoalEditor
 			{
 				return "A completion goal needs at least one goal under \"Requires\".";
 			}
-			return dated && dueDate.isBefore(goalStart()) ? "The due date can't be before today." : null;
+			return dated && dueDate.isBefore(startDay()) ? "The due date can't be before today." : null;
 		}
 		Long target = OsrsFormat.parse(targetField.getText());
 		if (target == null || target <= 0)
@@ -566,7 +544,7 @@ final class GoalEditor
 		{
 			return "Current amount must be a number, or left blank.";
 		}
-		if (dated && dueDate.isBefore(goalStart()))
+		if (dated && dueDate.isBefore(startDay()))
 		{
 			return "The due date can't be before the start date.";
 		}
@@ -820,7 +798,7 @@ final class GoalEditor
 		List<String> picked = ChecklistDialog.show(form, "Groups", "No groups yet. Click \"New group...\".",
 			choices, new HashSet<>(groupIds), null, () ->
 			{
-				String name = askGroupName(form, allGroups(), null);
+				String name = GroupPicker.askName(form, allGroups(), null);
 				if (name == null)
 				{
 					return null;
@@ -865,34 +843,6 @@ final class GoalEditor
 			requireIds.addAll(picked);
 			updateChooserText();
 		}
-	}
-
-	/**
-	 * Ask for a group name; returns null if cancelled. Refuses blanks and names already used.
-	 */
-	static String askGroupName(Component parent, List<GoalGroup> groups, String current)
-	{
-		Object input = JOptionPane.showInputDialog(parent, "Group name:", current == null ? "New group" : "Rename group",
-			JOptionPane.PLAIN_MESSAGE, null, null, current == null ? "" : current);
-		if (input == null)
-		{
-			return null;
-		}
-		String name = input.toString().trim();
-		if (name.isEmpty())
-		{
-			return null;
-		}
-		for (GoalGroup g : groups)
-		{
-			if (g.name.equalsIgnoreCase(name) && !name.equalsIgnoreCase(current == null ? "" : current))
-			{
-				JOptionPane.showMessageDialog(parent, "There's already a group called \"" + g.name + "\".",
-					"Group name", JOptionPane.WARNING_MESSAGE);
-				return null;
-			}
-		}
-		return name;
 	}
 
 	// ---------------------------------------------------------------- layout helpers

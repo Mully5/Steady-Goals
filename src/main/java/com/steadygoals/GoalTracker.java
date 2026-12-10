@@ -92,12 +92,13 @@ public class GoalTracker
 	private final List<Goal> goals = new ArrayList<>();
 
 	/**
-	 * Today's manual order from the up/down arrows (goal ids). Resets at local midnight.
+	 * The hand-arranged order of tasks and the custom groups.
 	 */
 	private DayOrder dayOrder = new DayOrder();
 	private String profileKey;
 	private boolean dirty;
 	private boolean uiDirty;
+
 	@Inject
 	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
 		SteadyGoalsConfig config, GoalStore store)
@@ -231,8 +232,7 @@ public class GoalTracker
 			}
 		}
 		store.unprotect();
-		changed();
-		save();
+		saveChange();
 		return added;
 	}
 
@@ -248,8 +248,7 @@ public class GoalTracker
 		goals.clear();
 		dayOrder = new DayOrder();
 		store.unprotect();
-		changed();
-		save();
+		saveChange();
 	}
 
 	public synchronized List<GoalStore.BackupInfo> listBackups()
@@ -347,11 +346,7 @@ public class GoalTracker
 		g.startEpochDay = draft.startTomorrow && g.kind == GoalKind.DEADLINE && !undated ? today + 1 : today;
 		g.dayEpochDay = today;
 		g.endEpochDay = undated ? 0 : Math.max(g.startEpochDay, draft.endEpochDay);
-		addNewGroups(draft);
-		if (draft.groups != null)
-		{
-			g.groups = new ArrayList<>(draft.groups);
-		}
+		applyGroups(g, draft);
 		if (draft.requires != null && g.kind == GoalKind.DEADLINE)
 		{
 			g.requires = new ArrayList<>(draft.requires);
@@ -365,16 +360,9 @@ public class GoalTracker
 			g.startValue = g.source == SourceType.GAME_DAILY ? 0 : value;
 			g.dayStartValue = g.startValue;
 		}
-		if (draft.targetIsGain && g.kind == GoalKind.DEADLINE)
+		if (g.targetIsGain)
 		{
-			if (value != null)
-			{
-				g.target = g.startValue + Math.max(1, draft.target);
-			}
-			else
-			{
-				g.pendingGain = Math.max(1, draft.target);
-			}
+			applyGain(g, draft.target);
 		}
 
 		goals.add(g);
@@ -383,8 +371,7 @@ public class GoalTracker
 		DailyPlan plan = DailyPlan.of(g, today);
 		g.notifiedToday = plan.isDoneToday();
 		g.notifiedComplete = plan.isComplete();
-		changed();
-		save();
+		saveChange();
 	}
 
 	/**
@@ -404,20 +391,9 @@ public class GoalTracker
 		// Use the goal's own setting: older "total KC" goals keep a total target when edited.
 		if (g.targetIsGain && g.kind == GoalKind.DEADLINE)
 		{
-			if (g.hasValue())
-			{
-				g.target = g.startValue + Math.max(1, draft.target);
-			}
-			else
-			{
-				g.pendingGain = Math.max(1, draft.target);
-			}
+			applyGain(g, draft.target);
 		}
-		addNewGroups(draft);
-		if (draft.groups != null)
-		{
-			g.groups = new ArrayList<>(draft.groups);
-		}
+		applyGroups(g, draft);
 		if (draft.requires != null && g.kind == GoalKind.DEADLINE && !Links.wouldLoop(goals, g.id, draft.requires))
 		{
 			g.requires = new ArrayList<>(draft.requires);
@@ -441,8 +417,7 @@ public class GoalTracker
 			setTypedValue(g, draft.knownValue);
 		}
 		g.notifiedComplete = g.notifiedComplete && g.isComplete();
-		changed();
-		save();
+		saveChange();
 	}
 
 	public synchronized void setManualValue(String id, long value)
@@ -453,8 +428,7 @@ public class GoalTracker
 			rollover(g, true);
 			setTypedValue(g, value);
 			notifyIfNeeded(g);
-			changed();
-			save();
+			saveChange();
 		}
 	}
 
@@ -467,8 +441,7 @@ public class GoalTracker
 				g.requiredIds().remove(id);
 			}
 			dayOrder.ids.remove(id);
-			changed();
-			save();
+			saveChange();
 		}
 	}
 
@@ -482,7 +455,7 @@ public class GoalTracker
 		{
 			return;
 		}
-		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		rollover(g, loggedIn());
 		g.manualComplete = complete;
 		if (complete)
 		{
@@ -505,10 +478,9 @@ public class GoalTracker
 		{
 			return;
 		}
-		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		rollover(g, loggedIn());
 		rebuildFromToday(g, newEnd);
-		changed();
-		save();
+		saveChange();
 	}
 
 	private void rebuildFromToday(Goal g, long newEnd)
@@ -535,12 +507,7 @@ public class GoalTracker
 		Goal g = find(id);
 		if (g != null && !g.archived && g.kind == GoalKind.DEADLINE)
 		{
-			recordHistory(g);
-			g.archived = true;
-			g.missed = true;
-			g.archivedEpochDay = todayFor(g);
-			changed();
-			save();
+			moveToArchive(g, true);
 		}
 	}
 
@@ -559,8 +526,7 @@ public class GoalTracker
 	public synchronized void addGroup(GoalGroup group)
 	{
 		dayOrder.groupList().add(group.copy());
-		changed();
-		save();
+		saveChange();
 	}
 
 	public synchronized void renameGroup(String groupId, String name)
@@ -570,8 +536,7 @@ public class GoalTracker
 			if (group.id.equals(groupId))
 			{
 				group.name = name;
-				changed();
-				save();
+				saveChange();
 			}
 		}
 	}
@@ -596,30 +561,34 @@ public class GoalTracker
 			g.requiredIds().removeAll(removed);
 		}
 		dayOrder.ids.removeAll(removed);
-		changed();
-		save();
+		saveChange();
 	}
 
-	private void addNewGroups(GoalDraft draft)
+	/**
+	 * Put the goal in the groups picked in the form, creating any new ones.
+	 */
+	private void applyGroups(Goal goal, GoalDraft draft)
 	{
-		if (draft.newGroups == null)
+		if (draft.newGroups != null)
 		{
-			return;
+			for (GoalGroup group : draft.newGroups)
+			{
+				boolean exists = false;
+				for (GoalGroup g : dayOrder.groupList())
+				{
+					exists |= g.id.equals(group.id);
+				}
+				if (!exists)
+				{
+					dayOrder.groupList().add(group.copy());
+				}
+			}
 		}
-		for (GoalGroup group : draft.newGroups)
+		if (draft.groups != null)
 		{
-			boolean exists = false;
-			for (GoalGroup g : dayOrder.groupList())
-			{
-				exists |= g.id.equals(group.id);
-			}
-			if (!exists)
-			{
-				dayOrder.groupList().add(group.copy());
-			}
+			goal.groups = new ArrayList<>(draft.groups);
 		}
 	}
-
 
 	public synchronized void setFavorite(String id, boolean favorite)
 	{
@@ -627,14 +596,10 @@ public class GoalTracker
 		if (g != null && g.favorite != favorite)
 		{
 			g.favorite = favorite;
-			changed();
-			save();
+			saveChange();
 		}
 	}
 
-	/**
-	 * Stop a daily task from repeating (or file a finished goal) without losing its history.
-	 */
 	/**
 	 * Daily tasks: count it as done today even if the plugin couldn't see it (or undo that). Resets tomorrow.
 	 */
@@ -645,24 +610,31 @@ public class GoalTracker
 		{
 			return;
 		}
-		rollover(g, client.getGameState() == GameState.LOGGED_IN);
+		rollover(g, loggedIn());
 		g.manualDoneDay = done ? todayFor(g) : 0;
 		g.notifiedToday = g.notifiedToday || done;
-		changed();
-		save();
+		saveChange();
 	}
 
+	/**
+	 * Stop a daily task from repeating (or file a finished goal) without losing its history.
+	 */
 	public synchronized void archive(String id)
 	{
 		Goal g = find(id);
 		if (g != null && !g.archived)
 		{
-			recordHistory(g);
-			g.archived = true;
-			g.archivedEpochDay = todayFor(g);
-			changed();
-			save();
+			moveToArchive(g, false);
 		}
+	}
+
+	private void moveToArchive(Goal g, boolean missed)
+	{
+		recordHistory(g);
+		g.archived = true;
+		g.missed = missed;
+		g.archivedEpochDay = todayFor(g);
+		saveChange();
 	}
 
 	/**
@@ -695,8 +667,7 @@ public class GoalTracker
 			// Avoid a duplicate entry for today if it was archived and restored on the same day.
 			g.history.removeIf(r -> r.day == today);
 		}
-		changed();
-		save();
+		saveChange();
 	}
 
 	/**
@@ -758,7 +729,7 @@ public class GoalTracker
 	}
 
 	/**
-	 * Today's manual order (goal ids, top first). Empty once local midnight has passed.
+	 * The hand-arranged order of tasks (goal ids, top first).
 	 */
 	public synchronized List<String> getOrder()
 	{
@@ -769,8 +740,7 @@ public class GoalTracker
 	{
 		dayOrder.day = LocalDate.now(clock).toEpochDay();
 		dayOrder.ids = new ArrayList<>(ids);
-		changed();
-		save();
+		saveChange();
 	}
 
 	/**
@@ -778,7 +748,7 @@ public class GoalTracker
 	 */
 	public synchronized void sendReminders()
 	{
-		if (client.getGameState() != GameState.LOGGED_IN)
+		if (!loggedIn())
 		{
 			return;
 		}
@@ -812,7 +782,6 @@ public class GoalTracker
 		}
 	}
 
-
 	// ---------------------------------------------------------------- game data (client thread)
 
 	/**
@@ -822,7 +791,7 @@ public class GoalTracker
 	 */
 	public synchronized void refreshFromClient(boolean freshLogin)
 	{
-		if (client.getGameState() != GameState.LOGGED_IN)
+		if (!loggedIn())
 		{
 			return;
 		}
@@ -846,7 +815,7 @@ public class GoalTracker
 				}
 				continue;
 			}
-			Long value = readFromGame(g);
+			Long value = GameValues.read(client, g);
 			if (value != null)
 			{
 				applyValue(g, value);
@@ -874,7 +843,7 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
-			if (varbitFor(g) == varbitId)
+			if (!g.archived && GameValues.varbitFor(g) == varbitId)
 			{
 				return true;
 			}
@@ -886,11 +855,7 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
-			if (g.archived)
-			{
-				continue;
-			}
-			if (varpFor(g) == varpId)
+			if (!g.archived && GameValues.varpFor(g) == varpId)
 			{
 				return true;
 			}
@@ -902,7 +867,7 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
-			if (varpFor(g) == varpId)
+			if (!g.archived && GameValues.varpFor(g) == varpId)
 			{
 				applyValue(g, value);
 			}
@@ -917,7 +882,7 @@ public class GoalTracker
 			{
 				continue;
 			}
-			if (varbitFor(g) != varbitId)
+			if (GameValues.varbitFor(g) != varbitId)
 			{
 				continue;
 			}
@@ -969,7 +934,7 @@ public class GoalTracker
 	 */
 	public synchronized void rolloverAll()
 	{
-		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+		boolean loggedIn = loggedIn();
 		for (Goal g : goals)
 		{
 			if (!g.archived)
@@ -1091,6 +1056,19 @@ public class GoalTracker
 	/**
 	 * A "gain" goal created before its starting value was known: now that it is, fix the target.
 	 */
+	private static void applyGain(Goal g, long gain)
+	{
+		if (g.hasValue())
+		{
+			g.target = g.startValue + Math.max(1, gain);
+		}
+		else
+		{
+			// The starting value isn't known yet: set the target once it is.
+			g.pendingGain = Math.max(1, gain);
+		}
+	}
+
 	private static void resolvePendingGain(Goal g)
 	{
 		if (g.pendingGain > 0)
@@ -1124,15 +1102,7 @@ public class GoalTracker
 		DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
 		if (plan.isComplete())
 		{
-			if (!g.notifiedComplete)
-			{
-				g.notifiedComplete = true;
-				g.notifiedToday = true;
-				if (config.notifyComplete())
-				{
-					sendChat("Goal complete: " + g.name + "!");
-				}
-			}
+			announceComplete(g);
 			return;
 		}
 		if (plan.isDoneToday() && !g.notifiedToday)
@@ -1142,6 +1112,20 @@ public class GoalTracker
 			{
 				sendChat(g.name + " is done for today.");
 			}
+		}
+	}
+
+	private void announceComplete(Goal g)
+	{
+		if (g.notifiedComplete)
+		{
+			return;
+		}
+		g.notifiedComplete = true;
+		g.notifiedToday = true;
+		if (config.notifyComplete())
+		{
+			sendChat("Goal complete: " + g.name + "!");
 		}
 	}
 
@@ -1199,86 +1183,7 @@ public class GoalTracker
 		{
 			return 0L;
 		}
-		return client.getGameState() == GameState.LOGGED_IN ? readFromGame(g) : null;
-	}
-
-	private Long readFromGame(Goal g)
-	{
-		switch (g.source)
-		{
-			case SKILL_XP:
-			case SKILL_LEVEL:
-			{
-				Skill skill = skillOf(g);
-				if (skill == null)
-				{
-					return null;
-				}
-				// Hitpoints never has 0 XP on a real account, so 0 means stats have not arrived yet.
-				if (client.getSkillExperience(Skill.HITPOINTS) == 0)
-				{
-					return null;
-				}
-				return (long) client.getSkillExperience(skill);
-			}
-			case POINTS:
-			{
-				PointSystem points = PointSystem.fromName(g.sourceKey);
-				if (points == null)
-				{
-					return null;
-				}
-				return (long) (points.isVarp() ? client.getVarpValue(points.getId()) : client.getVarbitValue(points.getId()));
-			}
-			case GAME_DAILY:
-			{
-				GameDaily daily = GameDaily.fromName(g.sourceKey);
-				if (daily == null)
-				{
-					return null;
-				}
-				return daily.isDone(client.getVarbitValue(daily.getVarbitId())) ? 1L : 0L;
-			}
-			default:
-				return null;
-		}
-	}
-
-	private static int varpFor(Goal g)
-	{
-		if (g.source == SourceType.POINTS)
-		{
-			PointSystem points = PointSystem.fromName(g.sourceKey);
-			return points != null && points.isVarp() ? points.getId() : -1;
-		}
-		return -1;
-	}
-
-	private static int varbitFor(Goal g)
-	{
-		if (g.source == SourceType.POINTS)
-		{
-			PointSystem points = PointSystem.fromName(g.sourceKey);
-			return points != null && !points.isVarp() ? points.getId() : -1;
-		}
-		if (g.source == SourceType.GAME_DAILY)
-		{
-			GameDaily daily = GameDaily.fromName(g.sourceKey);
-			return daily == null ? -1 : daily.getVarbitId();
-		}
-		return -1;
-	}
-
-	private static Skill skillOf(Goal g)
-	{
-		try
-		{
-			return Skill.valueOf(g.sourceKey);
-		}
-		catch (IllegalArgumentException e)
-		{
-			return null;
-		}
+		return loggedIn() ? GameValues.read(client, g) : null;
 	}
 
 	private Goal find(String id)
@@ -1291,6 +1196,20 @@ public class GoalTracker
 			}
 		}
 		return null;
+	}
+
+	private boolean loggedIn()
+	{
+		return client.getGameState() == GameState.LOGGED_IN;
+	}
+
+	/**
+	 * A change made from the panel: save it straight away.
+	 */
+	private void saveChange()
+	{
+		changed();
+		save();
 	}
 
 	private void changed()
@@ -1329,25 +1248,15 @@ public class GoalTracker
 			}
 			if (g.source == SourceType.COMPLETION)
 			{
-				if (g.isComplete() && !g.notifiedComplete)
+				if (g.isComplete())
 				{
-					g.notifiedComplete = true;
-					g.notifiedToday = true;
-					if (config.notifyComplete())
-					{
-						sendChat("Goal complete: " + g.name + "!");
-					}
+					announceComplete(g);
 				}
-				else if (!g.isComplete())
+				else
 				{
 					g.notifiedComplete = false;
 				}
 			}
 		}
 	}
-
-
-	/**
-	 * Saved form of today's manual order.
-	 */
 }

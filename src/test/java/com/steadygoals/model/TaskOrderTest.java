@@ -126,8 +126,13 @@ public class TaskOrderTest
 		assertEquals(Arrays.asList("c", "a", "b", "f"), TaskOrder.moveBefore(e, "c", "a"));
 		assertEquals(Arrays.asList("b", "c", "f", "a"), TaskOrder.moveBefore(e, "a", null));
 		// Bottom of its section: before the first Future task.
-		assertEquals(Arrays.asList("b", "c", "a", "f"), TaskOrder.moveToEdge(e, "a", false));
-		assertEquals(Arrays.asList("c", "a", "b", "f"), TaskOrder.moveToEdge(e, "c", true));
-		assertNull(TaskOrder.moveToEdge(e, "a", true));
+		assertEquals(Arrays.asList("b", "c", "a", "f"), TaskOrder.moveToEdge(e, e, "a", false));
+		assertEquals(Arrays.asList("c", "a", "b", "f"), TaskOrder.moveToEdge(e, e, "c", true));
+		assertNull(TaskOrder.moveToEdge(e, e, "a", true));
+		// With "c" hidden by a filter, the bottom is just after the last task on screen, so "c" keeps its place.
+		List<TaskOrder.Entry> shown = Arrays.asList(e.get(0), e.get(1), e.get(3));
+		assertEquals(Arrays.asList("b", "a", "c", "f"), TaskOrder.moveToEdge(e, shown, "a", false));
+		assertEquals("c", TaskOrder.idAfter(e, "b"));
+		assertNull(TaskOrder.idAfter(e, "f"));
 	}
 }

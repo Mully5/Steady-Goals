@@ -26,6 +26,7 @@ package com.steadygoals.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * What the Tears of Guthix tab shows: the chosen skill, the skills below it and whether you can play yet.
@@ -85,5 +86,25 @@ public class TogStatus
 	public boolean xpOrQpKnown()
 	{
 		return xpSince >= 0 && qpSince >= 0;
+	}
+
+	/**
+	 * Whether the tab would look the same for both, so it only redraws when something changed.
+	 */
+	public boolean sameAs(TogStatus o)
+	{
+		if (loggedIn != o.loggedIn || lastVisit != o.lastVisit || xpSince != o.xpSince || qpSince != o.qpSince
+			|| gaps.size() != o.gaps.size() || !Objects.equals(skill, o.skill))
+		{
+			return false;
+		}
+		for (int i = 0; i < gaps.size(); i++)
+		{
+			if (gaps.get(i).xp != o.gaps.get(i).xp || !gaps.get(i).skill.equals(o.gaps.get(i).skill))
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 }

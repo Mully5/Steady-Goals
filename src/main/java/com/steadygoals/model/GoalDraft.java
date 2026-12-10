@@ -24,6 +24,9 @@
  */
 package com.steadygoals.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * What the add/edit form produces. The tracker turns it into a {@link Goal}
  * on the client thread, where it can read the starting value from the game.
@@ -73,11 +76,11 @@ public class GoalDraft
 	/**
 	 * Custom groups the goal is in, and goals it requires (ids). Null = leave unchanged when editing.
 	 */
-	public java.util.List<String> groups;
-	public java.util.List<String> requires;
+	public List<String> groups;
+	public List<String> requires;
 
 	/**
 	 * Groups created from the goal form, to add before the goal.
 	 */
-	public java.util.List<GoalGroup> newGroups = new java.util.ArrayList<>();
+	public List<GoalGroup> newGroups = new ArrayList<>();
 }

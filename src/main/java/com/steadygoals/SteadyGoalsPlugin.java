@@ -24,6 +24,7 @@
  */
 package com.steadygoals;
 
+import com.google.inject.Provides;
 import com.steadygoals.data.DataStatus;
 import com.steadygoals.data.GoalStore;
 import com.steadygoals.data.SaveCodec;
@@ -33,7 +34,6 @@ import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.TogStatus;
 import com.steadygoals.ui.SteadyGoalsPanel;
 import com.steadygoals.util.KillCountParser;
-import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -204,7 +204,7 @@ public class SteadyGoalsPlugin extends Plugin
 		{
 			togTicks = 10;
 			TogStatus status = tears.status();
-			boolean changed = visited || !sameTog(status, togStatus);
+			boolean changed = visited || !status.sameAs(togStatus);
 			togStatus = status;
 			if (changed)
 			{
@@ -347,106 +347,6 @@ public class SteadyGoalsPlugin extends Plugin
 
 	// ---------------------------------------------------------------- panel actions (called from Swing)
 
-	public void addGoal(GoalDraft draft)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.add(draft);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void updateGoal(String id, GoalDraft draft)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.update(id, draft);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void setManualValue(String id, long value)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.setManualValue(id, value);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void removeGoal(String id)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.remove(id);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void setFavorite(String id, boolean favorite)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.setFavorite(id, favorite);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void setDoneToday(String id, boolean done)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.setDoneToday(id, done);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void archiveGoal(String id)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.archive(id);
-			}
-			refreshPanel();
-		});
-	}
-
-	public void restoreGoal(String id)
-	{
-		clientThread.invokeLater(() ->
-		{
-			if (!tracker.isReadOnly())
-			{
-				tracker.restore(id);
-				tracker.refreshFromClient(false);
-			}
-			refreshPanel();
-		});
-	}
-
-	/**
-	 * Clear today's arrow moves (used when the sort order is changed).
-	 */
 	/**
 	 * Run an edit on the client thread (unless the data is read-only), then refresh the panel.
 	 */
@@ -459,6 +359,50 @@ public class SteadyGoalsPlugin extends Plugin
 				action.accept(tracker);
 			}
 			refreshPanel();
+		});
+	}
+
+	public void addGoal(GoalDraft draft)
+	{
+		edit(t -> t.add(draft));
+	}
+
+	public void updateGoal(String id, GoalDraft draft)
+	{
+		edit(t -> t.update(id, draft));
+	}
+
+	public void setManualValue(String id, long value)
+	{
+		edit(t -> t.setManualValue(id, value));
+	}
+
+	public void removeGoal(String id)
+	{
+		edit(t -> t.remove(id));
+	}
+
+	public void setFavorite(String id, boolean favorite)
+	{
+		edit(t -> t.setFavorite(id, favorite));
+	}
+
+	public void setDoneToday(String id, boolean done)
+	{
+		edit(t -> t.setDoneToday(id, done));
+	}
+
+	public void archiveGoal(String id)
+	{
+		edit(t -> t.archive(id));
+	}
+
+	public void restoreGoal(String id)
+	{
+		edit(t ->
+		{
+			t.restore(id);
+			t.refreshFromClient(false);
 		});
 	}
 
@@ -512,23 +456,6 @@ public class SteadyGoalsPlugin extends Plugin
 		});
 	}
 
-	private static boolean sameTog(TogStatus a, TogStatus b)
-	{
-		if (a.loggedIn != b.loggedIn || a.lastVisit != b.lastVisit || a.xpSince != b.xpSince || a.qpSince != b.qpSince
-			|| a.gaps.size() != b.gaps.size() || !java.util.Objects.equals(a.skill, b.skill))
-		{
-			return false;
-		}
-		for (int i = 0; i < a.gaps.size(); i++)
-		{
-			if (a.gaps.get(i).xp != b.gaps.get(i).xp || !a.gaps.get(i).skill.equals(b.gaps.get(i).skill))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
-
 	/**
 	 * The KC RuneLite already remembers for a boss, for pre-filling "Set current KC". May be null.
 	 */
@@ -538,7 +465,7 @@ public class SteadyGoalsPlugin extends Plugin
 	}
 
 	/**
-	 * Save today's manual order after an up/down arrow click. Resets at local midnight.
+	 * Save the hand-arranged order of tasks (drag and drop, Move to top / bottom).
 	 */
 	public void setOrder(List<String> ids)
 	{

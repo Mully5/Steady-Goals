@@ -32,8 +32,6 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 
 /**
  * A drop-down sorted A to Z that filters as you type: click it, start typing, and only
@@ -70,26 +68,7 @@ class SearchableComboBox<T> extends JComboBox<Object>
 				}
 			}
 		});
-		editor.getDocument().addDocumentListener(new DocumentListener()
-		{
-			@Override
-			public void insertUpdate(DocumentEvent e)
-			{
-				scheduleFilter();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent e)
-			{
-				scheduleFilter();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent e)
-			{
-				scheduleFilter();
-			}
-		});
+		Ui.onTextChange(editor, this::scheduleFilter);
 	}
 
 	private void scheduleFilter()

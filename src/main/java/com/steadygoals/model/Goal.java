@@ -194,6 +194,22 @@ public class Goal
 		return Math.max(0, currentValue - dayStartValue);
 	}
 
+	/**
+	 * How much this goal is about from its starting point (e.g. 250k XP to gain), at least 1.
+	 */
+	public long overallSpan()
+	{
+		return Math.max(1, target - startValue);
+	}
+
+	/**
+	 * How much of {@link #overallSpan()} has been done so far, from 0 to the span.
+	 */
+	public long overallGained()
+	{
+		return Math.max(0, Math.min(overallSpan(), currentValue - startValue));
+	}
+
 	public boolean isComplete()
 	{
 		if (kind != GoalKind.DEADLINE)

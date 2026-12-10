@@ -25,7 +25,6 @@
 package com.steadygoals.util;
 
 import static org.junit.Assert.assertEquals;
-
 import com.steadygoals.model.SourceType;
 import org.junit.Test;
 

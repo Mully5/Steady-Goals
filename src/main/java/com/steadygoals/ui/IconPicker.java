@@ -29,7 +29,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -127,7 +130,7 @@ final class IconPicker
 	private JPanel bossTab()
 	{
 		JPanel bosses = grid();
-		java.util.Map<String, JButton> buttons = new java.util.LinkedHashMap<>();
+		Map<String, JButton> buttons = new LinkedHashMap<>();
 		for (HiscoreSkill b : GoalIcons.bosses())
 		{
 			JButton button = choice(GoalIcons.boss(b), b.getName());
@@ -138,11 +141,11 @@ final class IconPicker
 		search.setToolTipText("Type part of a boss name");
 		Runnable filter = () ->
 		{
-			String text = search.getText().trim().toLowerCase(java.util.Locale.ROOT);
+			String text = search.getText().trim().toLowerCase(Locale.ROOT);
 			bosses.removeAll();
-			for (java.util.Map.Entry<String, JButton> e : buttons.entrySet())
+			for (Map.Entry<String, JButton> e : buttons.entrySet())
 			{
-				if (text.isEmpty() || e.getKey().toLowerCase(java.util.Locale.ROOT).contains(text))
+				if (text.isEmpty() || e.getKey().toLowerCase(Locale.ROOT).contains(text))
 				{
 					bosses.add(e.getValue());
 				}
@@ -150,26 +153,7 @@ final class IconPicker
 			bosses.revalidate();
 			bosses.repaint();
 		};
-		search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-		{
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent e)
-			{
-				filter.run();
-			}
-
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent e)
-			{
-				filter.run();
-			}
-
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent e)
-			{
-				filter.run();
-			}
-		});
+		Ui.onTextChange(search, filter);
 		JPanel panel = new JPanel(new BorderLayout(0, 6));
 		panel.add(search, BorderLayout.NORTH);
 		panel.add(scroll(bosses), BorderLayout.CENTER);
@@ -186,26 +170,7 @@ final class IconPicker
 
 		Timer debounce = new Timer(250, e -> fillItems(results, search.getText().trim()));
 		debounce.setRepeats(false);
-		search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-		{
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent e)
-			{
-				debounce.restart();
-			}
-
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent e)
-			{
-				debounce.restart();
-			}
-
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent e)
-			{
-				debounce.restart();
-			}
-		});
+		Ui.onTextChange(search, debounce::restart);
 
 		JPanel panel = new JPanel(new BorderLayout(0, 6));
 		panel.add(search, BorderLayout.NORTH);

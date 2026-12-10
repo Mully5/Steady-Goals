@@ -165,44 +165,59 @@ public final class TaskOrder
 	}
 
 	/**
-	 * The new saved order after moving {@code id} to the top or bottom of its section.
+	 * The new saved order after moving {@code id} to the top or bottom of its section, counting only the tasks
+	 * on screen ({@code shown}, e.g. after a filter) so hidden tasks keep their places. Null if nothing would change.
 	 */
-	public static List<String> moveToEdge(List<Entry> ordered, String id, boolean top)
+	public static List<String> moveToEdge(List<Entry> all, List<Entry> shown, String id, boolean top)
 	{
 		Section section = null;
-		for (Entry e : ordered)
+		for (Entry e : all)
 		{
 			if (e.goal.id.equals(id))
 			{
 				section = e.section;
 			}
 		}
-		String target = null;
-		for (int i = 0; i < ordered.size(); i++)
+		List<String> others = new ArrayList<>();
+		for (Entry e : shown)
 		{
-			Entry e = ordered.get(i);
-			if (e.section != section)
+			if (e.section == section && !e.goal.id.equals(id))
 			{
-				continue;
+				others.add(e.goal.id);
 			}
-			if (top)
-			{
-				target = e.goal.id;
-				break;
-			}
-			// Bottom: just before the first task of the next section.
-			int next = i + 1;
-			while (next < ordered.size() && ordered.get(next).section == section)
-			{
-				next++;
-			}
-			target = next < ordered.size() ? ordered.get(next).goal.id : null;
-			break;
 		}
-		if (target != null && target.equals(id))
+		if (others.isEmpty())
 		{
 			return null;
 		}
-		return moveBefore(ordered, id, target);
+		String before = top ? others.get(0) : idAfter(all, others.get(others.size() - 1));
+		return unlessUnchanged(all, moveBefore(all, id, before));
+	}
+
+	/**
+	 * The id that follows {@code id} in the order, or null if it's last.
+	 */
+	public static String idAfter(List<Entry> ordered, String id)
+	{
+		for (int i = 0; i < ordered.size() - 1; i++)
+		{
+			if (ordered.get(i).goal.id.equals(id))
+			{
+				return ordered.get(i + 1).goal.id;
+			}
+		}
+		return null;
+	}
+
+	private static List<String> unlessUnchanged(List<Entry> ordered, List<String> ids)
+	{
+		for (int i = 0; i < ordered.size(); i++)
+		{
+			if (!ordered.get(i).goal.id.equals(ids.get(i)))
+			{
+				return ids;
+			}
+		}
+		return null;
 	}
 }

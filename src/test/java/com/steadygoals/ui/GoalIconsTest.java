@@ -27,7 +27,6 @@ package com.steadygoals.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-
 import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
 import net.runelite.client.hiscore.HiscoreSkill;

@@ -43,8 +43,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 
 /**
  * A searchable list of tick boxes, A to Z, used to choose a goal's groups or requirements.
@@ -124,26 +122,7 @@ final class ChecklistDialog
 			list.revalidate();
 			list.repaint();
 		};
-		search.getDocument().addDocumentListener(new DocumentListener()
-		{
-			@Override
-			public void insertUpdate(DocumentEvent e)
-			{
-				refill[0].run();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent e)
-			{
-				refill[0].run();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent e)
-			{
-				refill[0].run();
-			}
-		});
+		Ui.onTextChange(search, () -> refill[0].run());
 		refill[0].run();
 
 		JPanel panel = new JPanel(new BorderLayout(0, 6));
