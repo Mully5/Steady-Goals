@@ -53,6 +53,15 @@ You don't need to install Java separately; IntelliJ downloads it for you in Part
 
 Every later change works the same way: change files in that folder, then **Commit** and **Push** in GitHub Desktop.
 
+**Updating to a new version I send you**
+
+1. Close the test copy of RuneLite if it's open.
+2. In your `steady-goals` folder, delete the **src** folder (new versions can remove or rename files, and this clears the old ones).
+3. Extract the new zip and copy everything from its inner `steady-goals` folder into yours, choosing **Replace** for every file.
+4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
+5. In GitHub Desktop, commit (e.g. `Update to 1.1.1`) and **Push origin**.
+6. In IntelliJ, if a small elephant icon with a refresh arrow appears, click it to reload, then run again.
+
 ---
 
 ## Part 3. Run it on your PC to test
@@ -73,9 +82,12 @@ Every later change works the same way: change files in that folder, then **Commi
 6. Open **steady-goals > Tasks > other** and double-click **run**.
 7. A developer copy of RuneLite opens with Steady Goals already loaded. It runs separately from your
    normal RuneLite.
-8. **Logging in with a Jagex account:** in that RuneLite window, click the Jagex account button in the
-   sidebar, choose **Add Jagex Account**, sign in, pick your character and click **Play Now**.
-   Next time you only pick the character.
+8. **Logging in with a Jagex account:** ignore the game's own "New User / Existing User" buttons; those try to send
+   you to the Jagex Launcher. Instead use RuneLite's **sidebar** on the right edge of the window (if you only see a
+   thin strip, click the small arrow at the top right to open it). Among its icons is a **Jagex account** button
+   (next to the developer tools icon, which only appears in this test copy). Click it, choose **Add Jagex Account**,
+   sign in in the window that pops up, pick your character, then click **Play Now** on the login screen.
+   Next time you only pick the character and click Play Now.
 9. Open the plugin from the sidebar (the calendar icon) and try the checks below.
 
 **If something goes wrong:** the **Run** window at the bottom of IntelliJ shows what happened. Copy the red
@@ -85,15 +97,20 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
 | Try this | You should see |
 |---|---|
-| **+ Add goal**: Skill XP, Woodcutting, XP to gain `50k`, due in 3 days | Blue card, `0 / 16.6k XP` on its bar |
-| Chop some logs | The bar fills on every XP drop |
-| Click the card's ▸ arrow | Overall bar, "x d left" and the daily chart |
-| Click the ☆ star | Card jumps to the top with a gold outline |
-| Click ▲ / ▼ | Card moves within its group (order resets at midnight) |
-| Add **Minigame / reward points**: Slayer points, reach a number | Reads your current balance straight away |
-| Add **Boss KC**, Corrupted Gauntlet, Repeat: Every day, 1 per day | Light grey card; turns dark grey and drops to the bottom after a kill |
+| **+ Add goal**: Skill XP, type `wood` in the Skill box | The list filters to Woodcutting |
+| XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
+| Tick **Start tomorrow?** and save | Card says "Starts tomorrow"; XP gained today doesn't count |
+| Add one without Start tomorrow, chop logs | Blue card's bar fills on every XP drop |
+| Click the card's ▸ arrow | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
+| Click the ☆ star | Card moves to Favourites with a gold outline |
+| Switch the view box to **Unlocked**, use ▲ / ▼ | A custom goal can now move above a daily task; done tasks stay in "Completed today" at the bottom |
+| Click a group heading (By group view) | The group collapses / expands. "Completed today" starts collapsed |
+| **Sort ▾** after moving something with the arrows | A warning that today's arrow moves will be undone |
+| Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it |
+| Right-click a boss goal > **Set current KC** | Box is already filled with the KC RuneLite knows |
+| Right-click a daily task > **Mark as finished** | It moves to the **Archive** tab with its history; right-click there to Restore |
+| Add **Minigame / reward points** (Slayer, NMZ, Tithe Farm) | Reads your balance straight away |
 | Add **Game daily task**: Zaff's battlestaves | Shows done/not done for today |
-| Right-click a card > **Set current KC** | Number updates immediately |
 | Log out and back in, or switch account | Each account keeps its own goals |
 | Turn the plugin off and on (Configuration panel) | Sidebar button disappears and comes back; goals kept |
 

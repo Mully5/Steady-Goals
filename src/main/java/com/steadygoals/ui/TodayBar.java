@@ -53,6 +53,7 @@ class TodayBar extends JComponent
 	private final long marker;
 	private final Color fill;
 	private final String text;
+	private String shortText;
 	private final String adjustText;
 	private final Color adjustColour;
 	private final boolean adjustBold;
@@ -68,8 +69,18 @@ class TodayBar extends JComponent
 		this.adjustText = adjustText;
 		this.adjustColour = adjustColour;
 		this.adjustBold = adjustBold;
+		this.shortText = text;
 		setPreferredSize(new Dimension(100, HEIGHT));
 		setMinimumSize(new Dimension(10, HEIGHT));
+	}
+
+	/**
+	 * A shorter label to use when the normal one doesn't fit the bar.
+	 */
+	TodayBar withShortText(String shortText)
+	{
+		this.shortText = shortText;
+		return this;
 	}
 
 	@Override
@@ -104,6 +115,11 @@ class TodayBar extends JComponent
 		String main = text == null ? "" : text;
 		String extra = adjustText == null || adjustText.isEmpty() ? "" : " " + adjustText;
 		int total = fm.stringWidth(main) + afm.stringWidth(extra);
+		if (total > w - 4 && shortText != null)
+		{
+			main = shortText;
+			total = fm.stringWidth(main) + afm.stringWidth(extra);
+		}
 		int x = Math.max(2, (w - total) / 2);
 		int y = (h - fm.getHeight()) / 2 + fm.getAscent();
 

@@ -157,4 +157,15 @@ public class DailyPlanTest
 		g.currentValue = 41;
 		assertTrue(DailyPlan.of(g, 5).isDoneToday());
 	}
+
+	@Test
+	public void startTomorrowHasNothingDueToday()
+	{
+		Goal g = xpGoal(0, 99);
+		DailyPlan p = DailyPlan.of(g, 99); // goal starts on day 100
+		assertTrue(p.isNotStarted());
+		assertFalse(p.isDoneToday());
+		assertEquals(100_000, p.getBaseDaily());
+		assertEquals(5, p.getDaysLeft());
+	}
 }

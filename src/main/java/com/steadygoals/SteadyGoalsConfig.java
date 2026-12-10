@@ -24,6 +24,8 @@
  */
 package com.steadygoals;
 
+import com.steadygoals.model.SortMode;
+import com.steadygoals.model.ViewMode;
 import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -69,21 +71,9 @@ public interface SteadyGoalsConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "showCompleted",
-		name = "Show completed goals",
-		description = "Keep finished goals in the panel under a Completed heading",
-		section = displaySection,
-		position = 1
-	)
-	default boolean showCompleted()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "useChatCommandsKc",
 		name = "Use remembered KC",
-		description = "When adding a boss goal, start from the KC RuneLite's Chat Commands plugin already remembers",
+		description = "Use the KC RuneLite's Chat Commands plugin remembers (from kill messages, the boss kill log and !kc)",
 		section = displaySection,
 		position = 2
 	)
@@ -166,8 +156,8 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(
 		keyName = "notifyDoneToday",
-		name = "Done for today",
-		description = "Chat message when today's amount for a goal is reached",
+		name = "Done for today in Chat Box",
+		description = "Chat box message when today's amount for a task is reached",
 		section = notificationsSection,
 		position = 0
 	)
@@ -178,8 +168,8 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(
 		keyName = "notifyComplete",
-		name = "Goal complete",
-		description = "Chat message when a goal with a due date is finished",
+		name = "Goal complete in Chat Box",
+		description = "Chat box message when a goal with a due date is finished",
 		section = notificationsSection,
 		position = 1
 	)
@@ -187,4 +177,22 @@ public interface SteadyGoalsConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(keyName = "viewMode", name = "", description = "", hidden = true)
+	default ViewMode viewMode()
+	{
+		return ViewMode.BY_GROUP;
+	}
+
+	@ConfigItem(keyName = "viewMode", name = "", description = "", hidden = true)
+	void viewMode(ViewMode mode);
+
+	@ConfigItem(keyName = "sortMode", name = "", description = "", hidden = true)
+	default SortMode sortMode()
+	{
+		return SortMode.RECOMMENDED;
+	}
+
+	@ConfigItem(keyName = "sortMode", name = "", description = "", hidden = true)
+	void sortMode(SortMode mode);
 }

@@ -113,6 +113,18 @@ public class Goal
 	 */
 	public List<DayRecord> history = new ArrayList<>();
 
+	/**
+	 * True for "gain X" goals (e.g. gain 500k XP): the target moves with the start value
+	 * when a "start tomorrow" goal begins.
+	 */
+	public boolean targetIsGain;
+
+	/**
+	 * Finished goals and stopped daily tasks live in the Finished Archive. History is kept.
+	 */
+	public boolean archived;
+	public long archivedEpochDay;
+
 	public boolean hasValue()
 	{
 		return currentValue >= 0;
@@ -130,6 +142,14 @@ public class Goal
 	public boolean isComplete()
 	{
 		return kind == GoalKind.DEADLINE && hasValue() && currentValue >= target;
+	}
+
+	/**
+	 * A due-date goal created with "start tomorrow" that hasn't begun yet.
+	 */
+	public boolean notStartedOn(long today)
+	{
+		return kind == GoalKind.DEADLINE && today < startEpochDay;
 	}
 
 	public Goal copy()
@@ -154,6 +174,9 @@ public class Goal
 		g.notifiedToday = notifiedToday;
 		g.notifiedComplete = notifiedComplete;
 		g.favourite = favourite;
+		g.targetIsGain = targetIsGain;
+		g.archived = archived;
+		g.archivedEpochDay = archivedEpochDay;
 		g.history = new ArrayList<>();
 		if (history != null)
 		{

@@ -24,27 +24,43 @@
  */
 package com.steadygoals.ui;
 
+import com.steadygoals.GoalTracker;
 import com.steadygoals.SteadyGoalsConfig;
 import com.steadygoals.SteadyGoalsPlugin;
-import com.steadygoals.GoalTracker;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
+import com.steadygoals.model.SortMode;
 import com.steadygoals.model.TaskOrder;
+import com.steadygoals.model.ViewMode;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JToggleButton;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -52,20 +68,32 @@ import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.PluginErrorPanel;
 
 /**
- * Side panel: one list of task cards, ordered by {@link TaskOrder}.
- * Only touched on the Swing thread; it is rebuilt from snapshots the plugin hands it.
+ * Side panel with two tabs: Goals (active tasks) and Finished Archive.
+ * Goals can be shown "By group" (collapsible groups) or "Unlocked" (one freely ordered list,
+ * with done tasks collapsed at the bottom). Only touched on the Swing thread.
  */
 public class SteadyGoalsPanel extends PluginPanel
 {
 	private final SteadyGoalsConfig config;
 	private final JPanel list = new JPanel();
 	private final JButton addButton = new JButton("+ Add goal");
+	private final JToggleButton goalsTab = new JToggleButton("Goals");
+	private final JToggleButton archiveTab = new JToggleButton("Archive");
+	private final JComboBox<ViewMode> viewBox = new JComboBox<>(ViewMode.values());
+	private final JButton sortButton = new JButton("Sort ▾");
+	private final JPanel controls = new JPanel(new BorderLayout(4, 0));
 	private SteadyGoalsPlugin plugin;
 
 	/**
-	 * Which cards are expanded. Kept only while the client runs.
+	 * Session-only UI state: expanded cards and collapsed groups. "Completed today" starts collapsed.
 	 */
 	private final Set<String> expanded = new HashSet<>();
+	private final Set<TaskOrder.Group> collapsed = EnumSet.of(TaskOrder.Group.DONE);
+
+	private boolean lastLoaded;
+	private List<Goal> lastGoals = new ArrayList<>();
+	private List<String> lastOrder = new ArrayList<>();
+	private boolean updatingControls;
 
 	@Inject
 	SteadyGoalsPanel(SteadyGoalsConfig config)
@@ -76,24 +104,61 @@ public class SteadyGoalsPanel extends PluginPanel
 		setBorder(new EmptyBorder(10, 10, 10, 10));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 
+		JPanel top = new JPanel();
+		top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+		top.setOpaque(false);
+
 		JPanel header = new JPanel(new BorderLayout());
 		header.setOpaque(false);
 		JLabel title = new JLabel("Steady Goals");
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
 		header.add(title, BorderLayout.WEST);
-
 		addButton.setFocusPainted(false);
 		addButton.addActionListener(e ->
 		{
-			GoalDraft draft = GoalEditor.show(this, null);
+			GoalDraft draft = GoalEditor.show(this, null, null);
 			if (draft != null && plugin != null)
 			{
 				plugin.addGoal(draft);
 			}
 		});
 		header.add(addButton, BorderLayout.EAST);
-		add(header, BorderLayout.NORTH);
+		addTopRow(top, header);
+
+		JPanel tabs = new JPanel(new GridLayout(1, 2, 4, 0));
+		tabs.setOpaque(false);
+		ButtonGroup tabGroup = new ButtonGroup();
+		tabGroup.add(goalsTab);
+		tabGroup.add(archiveTab);
+		goalsTab.setSelected(true);
+		goalsTab.setFocusPainted(false);
+		archiveTab.setFocusPainted(false);
+		archiveTab.setToolTipText("Finished Archive: completed goals and daily tasks you stopped");
+		goalsTab.addActionListener(e -> redraw());
+		archiveTab.addActionListener(e -> redraw());
+		tabs.add(goalsTab);
+		tabs.add(archiveTab);
+		addTopRow(top, tabs);
+
+		controls.setOpaque(false);
+		viewBox.setToolTipText("By group: collapsible groups. Unlocked: move tasks anywhere.");
+		viewBox.addActionListener(e ->
+		{
+			if (!updatingControls)
+			{
+				config.viewMode((ViewMode) viewBox.getSelectedItem());
+				redraw();
+			}
+		});
+		sortButton.setFocusPainted(false);
+		sortButton.setToolTipText("Choose how tasks are ordered at the start of each day");
+		sortButton.addActionListener(e -> showSortMenu());
+		controls.add(viewBox, BorderLayout.CENTER);
+		controls.add(sortButton, BorderLayout.EAST);
+		addTopRow(top, controls);
+
+		add(top, BorderLayout.NORTH);
 
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 		list.setOpaque(false);
@@ -107,71 +172,216 @@ public class SteadyGoalsPanel extends PluginPanel
 
 	public void rebuild(boolean loaded, List<Goal> goals, List<String> dayOrder)
 	{
-		list.removeAll();
-		addButton.setEnabled(loaded);
+		lastLoaded = loaded;
+		lastGoals = goals;
+		lastOrder = dayOrder;
+		redraw();
+	}
 
-		if (!loaded)
+	private void redraw()
+	{
+		updatingControls = true;
+		viewBox.setSelectedItem(config.viewMode());
+		updatingControls = false;
+
+		list.removeAll();
+		addButton.setEnabled(lastLoaded);
+		boolean archiveView = archiveTab.isSelected();
+		controls.setVisible(!archiveView);
+
+		List<Goal> active = new ArrayList<>();
+		List<Goal> archived = new ArrayList<>();
+		for (Goal g : lastGoals)
+		{
+			(g.archived ? archived : active).add(g);
+		}
+
+		if (!lastLoaded)
 		{
 			showMessage("Log in to see your goals", "Goals are saved separately for each account.");
 		}
-		else if (goals.isEmpty())
+		else if (archiveView)
+		{
+			drawArchive(archived);
+		}
+		else if (active.isEmpty())
 		{
 			showMessage("No goals yet", "Click \"+ Add goal\" to plan a goal with a due date, or a task to do every day.");
 		}
 		else
 		{
-			List<DailyPlan> plans = new ArrayList<>();
-			for (Goal g : goals)
-			{
-				plans.add(DailyPlan.of(g, GoalTracker.todayFor(g)));
-			}
-			List<TaskOrder.Entry> ordered = TaskOrder.sort(goals, plans, dayOrder);
-			expanded.retainAll(ids(ordered));
-
-			for (TaskOrder.Entry e : ordered)
-			{
-				if (e.plan.isComplete() && !config.showCompleted())
-				{
-					continue;
-				}
-				String id = e.goal.id;
-				GoalCard card = new GoalCard(e.goal, e.plan, config, plugin, expanded.contains(id),
-					() -> toggleExpanded(id, goals, dayOrder),
-					delta -> move(ordered, id, delta));
-				addCard(card);
-			}
+			drawGoals(active);
 		}
 
 		list.revalidate();
 		list.repaint();
 	}
 
-	private void toggleExpanded(String id, List<Goal> goals, List<String> dayOrder)
+	// ---------------------------------------------------------------- goals tab
+
+	private void drawGoals(List<Goal> goals)
+	{
+		ViewMode view = config.viewMode();
+		List<DailyPlan> plans = new ArrayList<>();
+		for (Goal g : goals)
+		{
+			plans.add(DailyPlan.of(g, GoalTracker.todayFor(g)));
+		}
+		List<TaskOrder.Entry> ordered = TaskOrder.sort(goals, plans, lastOrder, view, config.sortMode(),
+			LocalDate.now().toEpochDay());
+
+		Set<String> ids = new HashSet<>();
+		for (TaskOrder.Entry e : ordered)
+		{
+			ids.add(e.goal.id);
+		}
+		expanded.retainAll(ids);
+
+		TaskOrder.Group currentHeader = null;
+		boolean headerOpen = true;
+		for (TaskOrder.Entry e : ordered)
+		{
+			// By group: a header for every group. Unlocked: only "Completed today" gets a header.
+			TaskOrder.Group headerFor = view == ViewMode.BY_GROUP ? e.group : e.isDone() ? TaskOrder.Group.DONE : null;
+			if (headerFor != null && headerFor != currentHeader)
+			{
+				currentHeader = headerFor;
+				headerOpen = !collapsed.contains(headerFor);
+				addGroupHeader(headerFor, count(ordered, headerFor, view), headerOpen);
+			}
+			if (headerFor != null && !headerOpen)
+			{
+				continue;
+			}
+			String id = e.goal.id;
+			addCard(new GoalCard(e.goal, e.plan, config, plugin, expanded.contains(id),
+				() -> toggleExpanded(id),
+				delta -> move(ordered, id, delta, view)));
+		}
+	}
+
+	private static int count(List<TaskOrder.Entry> ordered, TaskOrder.Group group, ViewMode view)
+	{
+		int n = 0;
+		for (TaskOrder.Entry e : ordered)
+		{
+			if (view == ViewMode.BY_GROUP ? e.group == group : e.isDone() == (group == TaskOrder.Group.DONE))
+			{
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private void addGroupHeader(TaskOrder.Group group, int count, boolean open)
+	{
+		JLabel heading = new JLabel((open ? "▾ " : "▸ ") + group + " (" + count + ")");
+		heading.setFont(FontManager.getRunescapeSmallFont());
+		heading.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		heading.setBorder(new EmptyBorder(4, 0, 4, 0));
+		heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+		heading.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		heading.setToolTipText(open ? "Collapse" : "Expand");
+		heading.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				if (!collapsed.remove(group))
+				{
+					collapsed.add(group);
+				}
+				redraw();
+			}
+		});
+		list.add(heading);
+	}
+
+	private void toggleExpanded(String id)
 	{
 		if (!expanded.remove(id))
 		{
 			expanded.add(id);
 		}
-		rebuild(true, goals, dayOrder);
+		redraw();
 	}
 
-	private void move(List<TaskOrder.Entry> ordered, String id, int delta)
+	private void move(List<TaskOrder.Entry> ordered, String id, int delta, ViewMode view)
 	{
-		List<String> ids = TaskOrder.move(ordered, id, delta);
+		List<String> ids = TaskOrder.move(ordered, id, delta, view);
 		if (ids != null && plugin != null)
 		{
 			plugin.setDayOrder(ids);
 		}
 	}
 
-	private static Set<String> ids(List<TaskOrder.Entry> entries)
+	private void showSortMenu()
 	{
-		Set<String> ids = new HashSet<>();
-		for (TaskOrder.Entry e : entries)
+		JPopupMenu menu = new JPopupMenu();
+		ButtonGroup group = new ButtonGroup();
+		for (SortMode mode : SortMode.values())
 		{
-			ids.add(e.goal.id);
+			JRadioButtonMenuItem item = new JRadioButtonMenuItem(mode.toString(), mode == config.sortMode());
+			item.addActionListener(e -> changeSort(mode));
+			group.add(item);
+			menu.add(item);
 		}
-		return ids;
+		menu.show(sortButton, 0, sortButton.getHeight());
+	}
+
+	private void changeSort(SortMode mode)
+	{
+		if (mode == config.sortMode())
+		{
+			return;
+		}
+		if (!lastOrder.isEmpty())
+		{
+			int answer = JOptionPane.showConfirmDialog(this,
+				"Changing the sort order will undo the moves you made with the arrows today.\nContinue?",
+				"Change sort order", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+			if (answer != JOptionPane.OK_OPTION)
+			{
+				return;
+			}
+		}
+		config.sortMode(mode);
+		if (plugin != null)
+		{
+			plugin.clearDayOrder();
+		}
+		redraw();
+	}
+
+	// ---------------------------------------------------------------- archive tab
+
+	private void drawArchive(List<Goal> archived)
+	{
+		if (archived.isEmpty())
+		{
+			showMessage("Nothing here yet", "Finished goals move here the day after they're completed. "
+				+ "Daily tasks move here when you right-click them and choose \"Mark as finished\".");
+			return;
+		}
+		archived.sort(Comparator.comparingLong((Goal g) -> g.archivedEpochDay).reversed());
+		for (Goal g : archived)
+		{
+			String id = g.id;
+			DailyPlan plan = DailyPlan.of(g, g.dayEpochDay);
+			addCard(new GoalCard(g, plan, config, plugin, expanded.contains(id), () -> toggleExpanded(id), delta -> { }));
+		}
+	}
+
+	// ---------------------------------------------------------------- helpers
+
+	private static void addTopRow(JPanel top, JComponent row)
+	{
+		if (top.getComponentCount() > 0)
+		{
+			top.add(Box.createRigidArea(new Dimension(0, 6)));
+		}
+		row.setAlignmentX(Component.LEFT_ALIGNMENT);
+		top.add(row);
 	}
 
 	private void addCard(Component card)

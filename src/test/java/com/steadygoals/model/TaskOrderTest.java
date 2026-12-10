@@ -40,6 +40,7 @@ public class TaskOrderTest
 	{
 		Goal g = new Goal();
 		g.id = id;
+		g.name = id;
 		g.kind = GoalKind.DEADLINE;
 		g.target = 100;
 		g.startEpochDay = TODAY;
@@ -54,6 +55,7 @@ public class TaskOrderTest
 	{
 		Goal g = new Goal();
 		g.id = id;
+		g.name = id;
 		g.kind = GoalKind.DAILY;
 		g.target = 1;
 		g.dayEpochDay = TODAY;
@@ -62,23 +64,27 @@ public class TaskOrderTest
 		return g;
 	}
 
-	private static List<String> order(List<Goal> goals, List<String> manual)
+	private static List<String> order(List<Goal> goals, List<String> manual, ViewMode view, SortMode mode)
 	{
-		List<DailyPlan> plans = new ArrayList<>();
-		for (Goal g : goals)
-		{
-			plans.add(DailyPlan.of(g, TODAY));
-		}
 		List<String> ids = new ArrayList<>();
-		for (TaskOrder.Entry e : TaskOrder.sort(goals, plans, manual))
+		for (TaskOrder.Entry e : entries(goals, manual, view, mode))
 		{
 			ids.add(e.goal.id);
 		}
 		return ids;
 	}
 
-	@Test
-	public void defaultGroupOrder()
+	private static List<TaskOrder.Entry> entries(List<Goal> goals, List<String> manual, ViewMode view, SortMode mode)
+	{
+		List<DailyPlan> plans = new ArrayList<>();
+		for (Goal g : goals)
+		{
+			plans.add(DailyPlan.of(g, TODAY));
+		}
+		return TaskOrder.sort(goals, plans, manual, view, mode, TODAY);
+	}
+
+	private static List<Goal> sample()
 	{
 		Goal laterGoal = deadline("later", TODAY + 9, 0);
 		Goal soonGoal = deadline("soon", TODAY + 2, 0);
@@ -88,32 +94,61 @@ public class TaskOrderTest
 		fav.favourite = true;
 		Goal doneDaily = daily("doneDaily", 1);
 		Goal openDaily = daily("openDaily", 0);
-
-		List<Goal> goals = Arrays.asList(laterGoal, doneDaily, soonGoal, behind, fav, openDaily);
-		assertEquals(Arrays.asList("fav", "openDaily", "behind", "soon", "later", "doneDaily"),
-			order(goals, Collections.emptyList()));
+		return Arrays.asList(laterGoal, doneDaily, soonGoal, behind, fav, openDaily);
 	}
 
 	@Test
-	public void arrowsOnlyMoveWithinGroup()
+	public void groupedRecommendedOrder()
+	{
+		assertEquals(Arrays.asList("fav", "openDaily", "behind", "soon", "later", "doneDaily"),
+			order(sample(), Collections.emptyList(), ViewMode.BY_GROUP, SortMode.RECOMMENDED));
+	}
+
+	@Test
+	public void unlockedRecommendedOrderMatchesRules()
+	{
+		assertEquals(Arrays.asList("fav", "openDaily", "behind", "soon", "later", "doneDaily"),
+			order(sample(), Collections.emptyList(), ViewMode.UNLOCKED, SortMode.RECOMMENDED));
+	}
+
+	@Test
+	public void sortByName()
+	{
+		assertEquals(Arrays.asList("fav", "openDaily", "behind", "later", "soon", "doneDaily"),
+			order(sample(), Collections.emptyList(), ViewMode.BY_GROUP, SortMode.NAME));
+		assertEquals(Arrays.asList("behind", "fav", "later", "openDaily", "soon", "doneDaily"),
+			order(sample(), Collections.emptyList(), ViewMode.UNLOCKED, SortMode.NAME));
+	}
+
+	@Test
+	public void groupedArrowsStayInGroup()
 	{
 		Goal a = daily("a", 0);
 		Goal b = daily("b", 0);
 		Goal c = deadline("c", TODAY + 3, 0);
 		List<Goal> goals = Arrays.asList(a, b, c);
-		List<DailyPlan> plans = new ArrayList<>();
-		for (Goal g : goals)
-		{
-			plans.add(DailyPlan.of(g, TODAY));
-		}
-		List<TaskOrder.Entry> sorted = TaskOrder.sort(goals, plans, Collections.emptyList());
+		List<TaskOrder.Entry> sorted = entries(goals, Collections.emptyList(), ViewMode.BY_GROUP, SortMode.OLDEST);
 
-		List<String> moved = TaskOrder.move(sorted, "b", -1);
+		List<String> moved = TaskOrder.move(sorted, "b", -1, ViewMode.BY_GROUP);
 		assertEquals(Arrays.asList("b", "a", "c"), moved);
-		assertEquals(Arrays.asList("b", "a", "c"), order(goals, moved));
+		assertEquals(Arrays.asList("b", "a", "c"), order(goals, moved, ViewMode.BY_GROUP, SortMode.OLDEST));
+		assertNull(TaskOrder.move(sorted, "b", 1, ViewMode.BY_GROUP));
+	}
 
-		// "b" is the last daily task, "c" is in another group.
-		assertNull(TaskOrder.move(sorted, "b", 1));
+	@Test
+	public void unlockedArrowsMoveAcrossGroupsButNotIntoDone()
+	{
+		Goal a = daily("a", 0);
+		Goal c = deadline("c", TODAY + 3, 0);
+		Goal d = daily("d", 1);
+		List<Goal> goals = Arrays.asList(a, c, d);
+		List<TaskOrder.Entry> sorted = entries(goals, Collections.emptyList(), ViewMode.UNLOCKED, SortMode.OLDEST);
+
+		List<String> moved = TaskOrder.move(sorted, "c", -1, ViewMode.UNLOCKED);
+		assertEquals(Arrays.asList("c", "a", "d"), moved);
+		assertEquals(Arrays.asList("c", "a", "d"), order(goals, moved, ViewMode.UNLOCKED, SortMode.OLDEST));
+		// The done task stays at the bottom.
+		assertNull(TaskOrder.move(entries(goals, moved, ViewMode.UNLOCKED, SortMode.OLDEST), "a", 1, ViewMode.UNLOCKED));
 	}
 
 	@Test
@@ -122,6 +157,7 @@ public class TaskOrderTest
 		Goal fav = daily("fav", 1);
 		fav.favourite = true;
 		Goal open = daily("open", 0);
-		assertEquals(Arrays.asList("open", "fav"), order(Arrays.asList(fav, open), Collections.emptyList()));
+		assertEquals(Arrays.asList("open", "fav"),
+			order(Arrays.asList(fav, open), Collections.emptyList(), ViewMode.BY_GROUP, SortMode.RECOMMENDED));
 	}
 }

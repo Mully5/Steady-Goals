@@ -61,10 +61,18 @@ public final class DailyPlan
 	private final boolean complete;
 	private final boolean overdue;
 	private final boolean hasData;
+	private final boolean notStarted;
 
 	private DailyPlan(long baseDaily, long adjustment, long todayProgress, long remaining, long daysLeft,
 		Schedule schedule, boolean doneToday, boolean complete, boolean overdue, boolean hasData)
 	{
+		this(baseDaily, adjustment, todayProgress, remaining, daysLeft, schedule, doneToday, complete, overdue, hasData, false);
+	}
+
+	private DailyPlan(long baseDaily, long adjustment, long todayProgress, long remaining, long daysLeft,
+		Schedule schedule, boolean doneToday, boolean complete, boolean overdue, boolean hasData, boolean notStarted)
+	{
+		this.notStarted = notStarted;
 		this.baseDaily = baseDaily;
 		this.adjustment = adjustment;
 		this.todayProgress = todayProgress;
@@ -100,6 +108,13 @@ public final class DailyPlan
 
 		long remaining = Math.max(0, goal.target - goal.currentValue);
 		long base = evenSplit(goal);
+
+		if (goal.notStartedOn(today))
+		{
+			// "Start tomorrow" goal: nothing is due yet.
+			return new DailyPlan(base, 0, 0, remaining, goal.endEpochDay - goal.startEpochDay + 1,
+				Schedule.ON_TRACK, false, false, false, true, true);
+		}
 
 		if (goal.isComplete())
 		{
@@ -251,5 +266,13 @@ public final class DailyPlan
 	public boolean hasData()
 	{
 		return hasData;
+	}
+
+	/**
+	 * True for a "start tomorrow" goal on the day it was created.
+	 */
+	public boolean isNotStarted()
+	{
+		return notStarted;
 	}
 }

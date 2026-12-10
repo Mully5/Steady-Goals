@@ -81,7 +81,7 @@ public class GoalTracker
 	/**
 	 * Config group and key format used by RuneLite's Chat Commands plugin to remember KC.
 	 */
-	private static final String CHAT_COMMANDS_KC_GROUP = "killcount";
+	static final String CHAT_COMMANDS_KC_GROUP = "killcount";
 
 	private static final Type GOAL_LIST = new TypeToken<List<Goal>>()
 	{
@@ -264,9 +264,10 @@ public class GoalTracker
 
 		applyTarget(g, draft.target);
 		long today = todayFor(g);
-		g.startEpochDay = today;
+		g.startEpochDay = draft.startTomorrow && g.kind == GoalKind.DEADLINE ? today + 1 : today;
 		g.dayEpochDay = today;
-		g.endEpochDay = Math.max(today, draft.endEpochDay);
+		g.endEpochDay = Math.max(g.startEpochDay, draft.endEpochDay);
+		g.targetIsGain = draft.targetIsGain && g.kind == GoalKind.DEADLINE;
 
 		Long value = readCurrent(g, draft.knownValue);
 		if (value != null)
@@ -373,6 +374,97 @@ public class GoalTracker
 	}
 
 	/**
+	 * Stop a daily task from repeating (or file a finished goal) without losing its history.
+	 */
+	public synchronized void archive(String id)
+	{
+		Goal g = find(id);
+		if (g != null && !g.archived)
+		{
+			recordHistory(g);
+			g.archived = true;
+			g.archivedEpochDay = todayFor(g);
+			changed();
+			save();
+		}
+	}
+
+	/**
+	 * Bring a goal back from the Finished Archive. Daily tasks start repeating again from today.
+	 */
+	public synchronized void restore(String id)
+	{
+		Goal g = find(id);
+		if (g == null || !g.archived)
+		{
+			return;
+		}
+		g.archived = false;
+		long today = todayFor(g);
+		if (g.dayEpochDay != today)
+		{
+			g.dayEpochDay = today;
+			g.notifiedToday = false;
+			g.dayStartValue = g.source == SourceType.GAME_DAILY ? 0 : Math.max(0, g.currentValue);
+			if (g.source == SourceType.GAME_DAILY && g.hasValue())
+			{
+				g.currentValue = 0;
+			}
+		}
+		if (g.history != null)
+		{
+			// Avoid a duplicate entry for today if it was archived and restored on the same day.
+			g.history.removeIf(r -> r.day == today);
+		}
+		changed();
+		save();
+	}
+
+	/**
+	 * RuneLite's Chat Commands plugin remembers KC from kill messages, the in-game boss kill log and
+	 * the "!kc" command. When it learns a new value, use it for matching boss goals.
+	 */
+	public synchronized void onRememberedKc(String bossKey, int kc)
+	{
+		if (!config.useChatCommandsKc())
+		{
+			return;
+		}
+		String name = KillCountParser.normalise(bossKey);
+		for (Goal g : goals)
+		{
+			if (g.archived || g.source != SourceType.BOSS_KC || !KillCountParser.normalise(g.sourceKey).equals(name))
+			{
+				continue;
+			}
+			if (!g.hasValue())
+			{
+				rollover(g, true);
+				setTypedValue(g, kc);
+				changed();
+			}
+			else if (kc > g.currentValue)
+			{
+				applyValue(g, kc);
+			}
+		}
+	}
+
+	/**
+	 * The KC RuneLite's Chat Commands plugin remembers for a boss, or null. Safe from any thread.
+	 */
+	public Integer rememberedKc(String boss)
+	{
+		String key = boss.toLowerCase(Locale.ROOT).replace(":", "");
+		return configManager.getRSProfileConfiguration(CHAT_COMMANDS_KC_GROUP, key, Integer.class);
+	}
+
+	public synchronized String profileKey()
+	{
+		return profileKey;
+	}
+
+	/**
 	 * Today's manual order (goal ids, top first). Empty once local midnight has passed.
 	 */
 	public synchronized List<String> getDayOrder()
@@ -409,6 +501,10 @@ public class GoalTracker
 		}
 		for (Goal g : goals)
 		{
+			if (g.archived)
+			{
+				continue;
+			}
 			if (freshLogin)
 			{
 				g.staleUntilRelog = false;
@@ -425,6 +521,10 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
+			if (g.archived)
+			{
+				continue;
+			}
 			if ((g.source == SourceType.SKILL_XP || g.source == SourceType.SKILL_LEVEL)
 				&& skill.name().equals(g.sourceKey))
 			{
@@ -449,6 +549,10 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
+			if (g.archived)
+			{
+				continue;
+			}
 			if (varpFor(g) == varpId)
 			{
 				return true;
@@ -472,6 +576,10 @@ public class GoalTracker
 	{
 		for (Goal g : goals)
 		{
+			if (g.archived)
+			{
+				continue;
+			}
 			if (varbitFor(g) != varbitId)
 			{
 				continue;
@@ -495,6 +603,10 @@ public class GoalTracker
 		String name = KillCountParser.normalise(boss);
 		for (Goal g : goals)
 		{
+			if (g.archived)
+			{
+				continue;
+			}
 			if (g.source != SourceType.BOSS_KC || !KillCountParser.normalise(g.sourceKey).equals(name))
 			{
 				continue;
@@ -522,7 +634,10 @@ public class GoalTracker
 		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
 		for (Goal g : goals)
 		{
-			rollover(g, loggedIn);
+			if (!g.archived)
+			{
+				rollover(g, loggedIn);
+			}
 		}
 	}
 
@@ -536,8 +651,26 @@ public class GoalTracker
 			return;
 		}
 		recordHistory(g);
+		if (g.isComplete())
+		{
+			// Finished on an earlier day: move it to the Finished Archive.
+			g.archived = true;
+			g.archivedEpochDay = g.dayEpochDay;
+			changed();
+			return;
+		}
+		boolean starting = g.kind == GoalKind.DEADLINE && g.dayEpochDay < g.startEpochDay && today >= g.startEpochDay;
 		g.dayEpochDay = today;
 		g.notifiedToday = false;
+		if (starting && g.hasValue())
+		{
+			// A "start tomorrow" goal begins now: count from today's value.
+			if (g.targetIsGain)
+			{
+				g.target = g.currentValue + (g.target - g.startValue);
+			}
+			g.startValue = g.currentValue;
+		}
 		if (g.source == SourceType.GAME_DAILY)
 		{
 			g.dayStartValue = 0;
@@ -707,8 +840,7 @@ public class GoalTracker
 			{
 				return null;
 			}
-			String key = g.sourceKey.toLowerCase(Locale.ROOT).replace(":", "");
-			Integer kc = configManager.getRSProfileConfiguration(CHAT_COMMANDS_KC_GROUP, key, Integer.class);
+			Integer kc = rememberedKc(g.sourceKey);
 			return kc == null ? null : (long) kc;
 		}
 		if (g.source == SourceType.MANUAL)

@@ -60,7 +60,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.border.EmptyBorder;
-import net.runelite.api.Experience;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.components.ProgressBar;
@@ -103,7 +102,7 @@ class GoalCard extends JPanel
 		this.config = config;
 		this.plugin = plugin;
 		this.compact = config.compactNumbers();
-		this.done = plan.isDoneToday() || plan.isComplete();
+		this.done = goal.archived || plan.isDoneToday() || plan.isComplete();
 		this.category = done ? config.doneColour()
 			: goal.kind == GoalKind.DAILY ? config.dailyColour() : config.goalColour();
 		this.menu = buildMenu();
@@ -121,9 +120,13 @@ class GoalCard extends JPanel
 		JPanel body = new JPanel();
 		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 		body.setOpaque(false);
-		if (!done || expanded)
+		if (goal.archived)
 		{
-			addRow(body, todayBar());
+			addRow(body, smallLabel(archivedText()));
+		}
+		if (!goal.archived && (!done || expanded))
+		{
+			addRow(body, todayBar(expanded));
 		}
 		if (expanded)
 		{
@@ -178,6 +181,11 @@ class GoalCard extends JPanel
 
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		buttons.setOpaque(false);
+		if (goal.archived)
+		{
+			row.add(buttons, BorderLayout.EAST);
+			return row;
+		}
 
 		JLabel star = symbol(goal.favourite ? "★" : "☆", goal.favourite ? "Remove from favourites" : "Add to favourites");
 		star.setForeground(goal.favourite ? config.favouriteColour() : ColorScheme.LIGHT_GRAY_COLOR);
@@ -239,7 +247,7 @@ class GoalCard extends JPanel
 
 	// ---------------------------------------------------------------- today bar
 
-	private JComponent todayBar()
+	private JComponent todayBar(boolean expanded)
 	{
 		Color fill = done ? config.doneColour().brighter() : category;
 
@@ -262,8 +270,15 @@ class GoalCard extends JPanel
 			return withMenu(new TodayBar(0, 1, -1, config.behindColour(),
 				"Overdue: " + amount(plan.getRemaining()) + unit() + " left", null, null, false));
 		}
+		if (plan.isNotStarted())
+		{
+			return withMenu(new TodayBar(0, 1, -1, fill,
+				"Starts tomorrow: " + amount(plan.getBaseDaily()) + unit() + " a day", null, null, false));
+		}
 
-		String text = amount(plan.getTodayProgress()) + " / " + amount(plan.getBaseDaily()) + unit();
+		// Expanded cards say "due today" so the top bar can't be mistaken for the overall goal.
+		String text = amount(plan.getTodayProgress()) + " / " + amount(plan.getBaseDaily()) + unit()
+			+ (expanded ? " due today" : "");
 		String adjust = null;
 		Color adjustColour = null;
 		boolean bold = false;
@@ -279,8 +294,9 @@ class GoalCard extends JPanel
 			adjustColour = config.aheadColour();
 			bold = true;
 		}
+		String shortText = amount(plan.getTodayProgress()) + " / " + amount(plan.getBaseDaily()) + (expanded ? " today" : "");
 		return withMenu(new TodayBar(plan.getTodayProgress(), plan.getBarFull(), plan.getBarMarker(),
-			fill, text, adjust, adjustColour, bold));
+			fill, text, adjust, adjustColour, bold).withShortText(shortText));
 	}
 
 	private JComponent withMenu(JComponent c)
@@ -331,6 +347,7 @@ class GoalCard extends JPanel
 
 	private ProgressBar overallBar()
 	{
+		// Progress toward this goal only (e.g. 125k / 250k gained), not the skill's total XP or the boss's total KC.
 		long span = Math.max(1, goal.target - goal.startValue);
 		long gained = Math.max(0, Math.min(span, goal.currentValue - goal.startValue));
 		int percent = (int) (gained * 100 / span);
@@ -340,17 +357,25 @@ class GoalCard extends JPanel
 		bar.setValue(percent);
 		bar.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		bar.setForeground(plan.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : category);
+		String label = amount(gained) + " / " + amount(span) + unit() + " (" + percent + "%)";
 		if (goal.source == SourceType.SKILL_LEVEL)
 		{
-			int level = Experience.getLevelForXp((int) Math.min(Integer.MAX_VALUE, goal.currentValue));
-			bar.setCenterLabel("Lvl " + level + " / " + goal.targetLevel + " (" + percent + "%)");
+			label = amount(gained) + " / " + amount(span) + " XP to lvl " + goal.targetLevel;
 		}
-		else
-		{
-			bar.setCenterLabel(amount(goal.currentValue) + " / " + amount(goal.target) + " (" + percent + "%)");
-		}
+		bar.setCenterLabel(label);
+		bar.setToolTipText("Progress toward this goal: " + percent + "%");
 		bar.setComponentPopupMenu(menu);
 		return bar;
+	}
+
+	private String archivedText()
+	{
+		String when = DUE_FORMAT.format(LocalDate.ofEpochDay(goal.archivedEpochDay));
+		if (goal.kind == GoalKind.DAILY)
+		{
+			return "Stopped repeating " + when;
+		}
+		return goal.isComplete() ? "Finished " + when : "Archived " + when;
 	}
 
 	private String daysLeftText()
@@ -363,6 +388,10 @@ class GoalCard extends JPanel
 		if (plan.isOverdue())
 		{
 			return "Was due " + DUE_FORMAT.format(due);
+		}
+		if (plan.isNotStarted())
+		{
+			return "Starts tomorrow, " + plan.getDaysLeft() + " d (due " + DUE_FORMAT.format(due) + ")";
 		}
 		long days = plan.hasData() ? plan.getDaysLeft() : goal.endEpochDay - goal.dayEpochDay + 1;
 		return days + " d left (due " + DUE_FORMAT.format(due) + ")";
@@ -434,10 +463,21 @@ class GoalCard extends JPanel
 	{
 		JPopupMenu m = new JPopupMenu();
 
+		if (goal.archived)
+		{
+			JMenuItem restore = new JMenuItem(goal.kind == GoalKind.DAILY ? "Restore (repeat daily again)" : "Restore");
+			restore.addActionListener(e -> plugin.restoreGoal(goal.id));
+			m.add(restore);
+			m.addSeparator();
+			m.add(deleteItem());
+			return m;
+		}
+
 		JMenuItem edit = new JMenuItem("Edit...");
 		edit.addActionListener(e ->
 		{
-			GoalDraft draft = GoalEditor.show(this, goal);
+			Integer known = goal.source == SourceType.BOSS_KC ? plugin.rememberedKc(goal.sourceKey) : null;
+			GoalDraft draft = GoalEditor.show(this, goal, known);
 			if (draft != null)
 			{
 				plugin.updateGoal(goal.id, draft);
@@ -456,26 +496,54 @@ class GoalCard extends JPanel
 		fav.addActionListener(e -> plugin.setFavourite(goal.id, !goal.favourite));
 		m.add(fav);
 
-		m.addSeparator();
+		if (goal.kind == GoalKind.DAILY)
+		{
+			JMenuItem finish = new JMenuItem("Mark as finished (stop repeating)...");
+			finish.addActionListener(e ->
+			{
+				int answer = JOptionPane.showConfirmDialog(this,
+					"Stop \"" + goal.name + "\" from repeating?\nIt moves to the Finished Archive with its history, and can be restored.",
+					"Mark as finished", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+				if (answer == JOptionPane.YES_OPTION)
+				{
+					plugin.archiveGoal(goal.id);
+				}
+			});
+			m.add(finish);
+		}
+		else if (plan.isComplete())
+		{
+			JMenuItem archive = new JMenuItem("Move to Finished Archive now");
+			archive.addActionListener(e -> plugin.archiveGoal(goal.id));
+			m.add(archive);
+		}
 
+		m.addSeparator();
+		m.add(deleteItem());
+		return m;
+	}
+
+	private JMenuItem deleteItem()
+	{
 		JMenuItem delete = new JMenuItem("Delete...");
 		delete.addActionListener(e ->
 		{
-			int answer = JOptionPane.showConfirmDialog(this, "Delete \"" + goal.name + "\"?", "Delete goal",
+			int answer = JOptionPane.showConfirmDialog(this, "Delete \"" + goal.name + "\" and its history?", "Delete goal",
 				JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 			if (answer == JOptionPane.YES_OPTION)
 			{
 				plugin.removeGoal(goal.id);
 			}
 		});
-		m.add(delete);
-		return m;
+		return delete;
 	}
 
 	private void promptValue()
 	{
 		String label = goal.source == SourceType.BOSS_KC ? "Current KC:" : "Current amount:";
-		String initial = goal.hasValue() ? Long.toString(goal.currentValue) : "";
+		Integer known = goal.source == SourceType.BOSS_KC ? plugin.rememberedKc(goal.sourceKey) : null;
+		long best = Math.max(goal.hasValue() ? goal.currentValue : -1, known != null ? known : -1);
+		String initial = best >= 0 ? Long.toString(best) : "";
 		Object input = JOptionPane.showInputDialog(this, label, goal.name, JOptionPane.PLAIN_MESSAGE, null, null, initial);
 		if (input == null)
 		{

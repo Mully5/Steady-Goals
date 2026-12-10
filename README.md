@@ -17,7 +17,11 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
 - **Colour coded.** Daily tasks light grey, due-date goals blue, red outline when behind, green when ahead,
   gold for favourites, dark grey once done.
-- **Favourites** stay at the top; **arrows** reorder tasks for the day; done tasks drop to the bottom.
+- **Two views:** By group (collapsible Favourites, Daily, Custom, Completed today) or Unlocked (move anything anywhere).
+- **Favourites** stay at the top; **arrows** reorder tasks for the day; a **Sort** button picks the daily default order.
+- **Finished Archive** keeps completed goals and daily tasks you've stopped, with their history.
+- **Due date or number of days**, a calendar picker, and "Start tomorrow".
+- Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress.
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
 - Goals are saved separately for each account.

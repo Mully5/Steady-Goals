@@ -29,24 +29,38 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Orders tasks in the side panel.
- * <p>
- * Groups, top to bottom: favourites, daily tasks, goals that are behind, other goals by soonest
- * due date, and finally everything done for today or completed. The up/down arrows only move a
- * task within its group; that manual order is kept for the current day only.
+ * <ul>
+ *   <li>By group view: Favourites, Daily, Custom, Completed today. Arrows move a task within its group.</li>
+ *   <li>Unlocked view: one list. Arrows move tasks anywhere, except done tasks, which stay at the bottom.</li>
+ * </ul>
+ * Each day starts from the chosen {@link SortMode}; arrow moves are kept for that day only.
  */
 public final class TaskOrder
 {
 	public enum Group
 	{
-		FAVOURITE,
-		DAILY,
-		BEHIND,
-		UPCOMING,
-		DONE
+		FAVOURITE("Favourites"),
+		DAILY("Daily"),
+		CUSTOM("Custom"),
+		DONE("Completed today");
+
+		private final String label;
+
+		Group(String label)
+		{
+			this.label = label;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
 	}
 
 	public static final class Entry
@@ -60,6 +74,11 @@ public final class TaskOrder
 			this.goal = goal;
 			this.plan = plan;
 			this.group = groupOf(goal, plan);
+		}
+
+		public boolean isDone()
+		{
+			return group == Group.DONE;
 		}
 	}
 
@@ -77,23 +96,17 @@ public final class TaskOrder
 		{
 			return Group.FAVOURITE;
 		}
-		if (goal.kind == GoalKind.DAILY)
-		{
-			return Group.DAILY;
-		}
-		if (plan.isOverdue() || plan.getSchedule() == DailyPlan.Schedule.BEHIND)
-		{
-			return Group.BEHIND;
-		}
-		return Group.UPCOMING;
+		return goal.kind == GoalKind.DAILY ? Group.DAILY : Group.CUSTOM;
 	}
 
 	/**
-	 * @param goals    goals in their saved (creation) order
+	 * @param goals    active goals in their saved (creation) order
 	 * @param plans    today's plan for each goal, same order
 	 * @param dayOrder today's manual order (goal ids), possibly empty
+	 * @param today    today's epoch day, for "due soonest"
 	 */
-	public static List<Entry> sort(List<Goal> goals, List<DailyPlan> plans, List<String> dayOrder)
+	public static List<Entry> sort(List<Goal> goals, List<DailyPlan> plans, List<String> dayOrder,
+		ViewMode view, SortMode mode, long today)
 	{
 		Map<String, Integer> created = new HashMap<>();
 		Map<String, Integer> manual = new HashMap<>();
@@ -108,7 +121,10 @@ public final class TaskOrder
 			manual.putIfAbsent(dayOrder.get(i), i);
 		}
 
-		Comparator<Entry> byGroup = Comparator.comparing(e -> e.group);
+		Comparator<Entry> first = view == ViewMode.BY_GROUP
+			? Comparator.comparing(e -> e.group)
+			: Comparator.comparing(Entry::isDone);
+
 		Comparator<Entry> byManual = (a, b) ->
 		{
 			Integer ma = manual.get(a.goal.id);
@@ -117,38 +133,65 @@ public final class TaskOrder
 			{
 				return Integer.compare(ma, mb);
 			}
-			if (ma != null)
-			{
-				return -1;
-			}
-			if (mb != null)
-			{
-				return 1;
-			}
-			return 0;
+			return ma != null ? -1 : mb != null ? 1 : 0;
 		};
-		Comparator<Entry> byDefault = (a, b) ->
-		{
-			if (a.group == Group.BEHIND || a.group == Group.UPCOMING)
-			{
-				int due = Long.compare(a.goal.endEpochDay, b.goal.endEpochDay);
-				if (due != 0)
-				{
-					return due;
-				}
-			}
-			return Integer.compare(created.get(a.goal.id), created.get(b.goal.id));
-		};
-		entries.sort(byGroup.thenComparing(byManual).thenComparing(byDefault));
+
+		Comparator<Entry> byCreated = Comparator.comparing(e -> created.get(e.goal.id));
+		entries.sort(first.thenComparing(byManual).thenComparing(byMode(mode, today, byCreated)));
 		return entries;
 	}
 
+	private static Comparator<Entry> byMode(SortMode mode, long today, Comparator<Entry> byCreated)
+	{
+		switch (mode)
+		{
+			case DUE_SOONEST:
+				return Comparator.<Entry>comparingLong(e -> dueDay(e, today)).thenComparing(byCreated);
+			case NAME:
+				return Comparator.<Entry, String>comparing(e -> e.goal.name.toLowerCase(Locale.ROOT)).thenComparing(byCreated);
+			case NEWEST:
+				return byCreated.reversed();
+			case OLDEST:
+				return byCreated;
+			case RECOMMENDED:
+			default:
+				return Comparator.<Entry>comparingInt(TaskOrder::recommendedRank)
+					.thenComparingLong(e -> dueDay(e, today))
+					.thenComparing(byCreated);
+		}
+	}
+
 	/**
-	 * Move one task up (-1) or down (+1) within its group.
+	 * Favourites, then dailies, then goals that are behind, then everything else.
+	 */
+	private static int recommendedRank(Entry e)
+	{
+		if (e.goal.favourite)
+		{
+			return 0;
+		}
+		if (e.goal.kind == GoalKind.DAILY)
+		{
+			return 1;
+		}
+		if (e.plan.isOverdue() || e.plan.getSchedule() == DailyPlan.Schedule.BEHIND)
+		{
+			return 2;
+		}
+		return 3;
+	}
+
+	private static long dueDay(Entry e, long today)
+	{
+		return e.goal.kind == GoalKind.DAILY ? today : e.goal.endEpochDay;
+	}
+
+	/**
+	 * Move one task up (-1) or down (+1).
 	 *
 	 * @return the new order of all ids, or null if the task can't move that way
 	 */
-	public static List<String> move(List<Entry> ordered, String id, int delta)
+	public static List<String> move(List<Entry> ordered, String id, int delta, ViewMode view)
 	{
 		int from = -1;
 		for (int i = 0; i < ordered.size(); i++)
@@ -160,7 +203,14 @@ public final class TaskOrder
 			}
 		}
 		int to = from + delta;
-		if (from < 0 || to < 0 || to >= ordered.size() || ordered.get(to).group != ordered.get(from).group)
+		if (from < 0 || to < 0 || to >= ordered.size())
+		{
+			return null;
+		}
+		Entry a = ordered.get(from);
+		Entry b = ordered.get(to);
+		boolean allowed = view == ViewMode.BY_GROUP ? a.group == b.group : a.isDone() == b.isDone();
+		if (!allowed)
 		{
 			return null;
 		}

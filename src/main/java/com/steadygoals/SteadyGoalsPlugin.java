@@ -31,6 +31,7 @@ import com.steadygoals.util.KillCountParser;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.List;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -214,10 +215,26 @@ public class SteadyGoalsPlugin extends Plugin
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if (SteadyGoalsConfig.GROUP.equals(event.getGroup()))
+		if (SteadyGoalsConfig.GROUP.equals(event.getGroup()) && event.getProfile() == null)
 		{
 			tracker.markUiDirty();
 			refreshPanel();
+		}
+		else if (GoalTracker.CHAT_COMMANDS_KC_GROUP.equals(event.getGroup())
+			&& event.getProfile() != null && event.getProfile().equals(tracker.profileKey())
+			&& event.getNewValue() != null)
+		{
+			// Chat Commands learned a KC (kill message, boss kill log or !kc): pass it on.
+			try
+			{
+				int kc = Integer.parseInt(event.getNewValue());
+				String boss = event.getKey();
+				clientThread.invokeLater(() -> tracker.onRememberedKc(boss, kc));
+			}
+			catch (NumberFormatException ignored)
+			{
+				// not a number: not a KC entry
+			}
 		}
 	}
 
@@ -284,6 +301,41 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.setFavourite(id, favourite);
 			refreshPanel();
 		});
+	}
+
+	public void archiveGoal(String id)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.archive(id);
+			refreshPanel();
+		});
+	}
+
+	public void restoreGoal(String id)
+	{
+		clientThread.invokeLater(() ->
+		{
+			tracker.restore(id);
+			tracker.refreshFromClient(false);
+			refreshPanel();
+		});
+	}
+
+	/**
+	 * Clear today's arrow moves (used when the sort order is changed).
+	 */
+	public void clearDayOrder()
+	{
+		setDayOrder(Collections.emptyList());
+	}
+
+	/**
+	 * The KC RuneLite already remembers for a boss, for pre-filling "Set current KC". May be null.
+	 */
+	public Integer rememberedKc(String boss)
+	{
+		return tracker.rememberedKc(boss);
 	}
 
 	/**

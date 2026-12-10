@@ -32,16 +32,22 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.util.OsrsFormat;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -49,38 +55,46 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
-import javax.swing.SpinnerDateModel;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 
 /**
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
+ * <p>
+ * Due-date goals take either a number of days or a due date (picked from a calendar);
+ * changing one updates the other.
  */
 final class GoalEditor
 {
+	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.US);
+
 	private static final String[] BOSSES = {
-		"Corrupted Gauntlet", "Gauntlet", "Zulrah", "Vorkath", "Chambers of Xeric", "Theatre of Blood",
-		"Tombs of Amascut", "General Graardor", "Kree'Arra", "Commander Zilyana", "K'ril Tsutsaroth", "Nex",
-		"Cerberus", "Alchemical Hydra", "Grotesque Guardians", "Abyssal Sire", "Kraken", "Thermonuclear Smoke Devil",
-		"Giant Mole", "Kalphite Queen", "King Black Dragon", "Corporeal Beast", "Dagannoth Rex", "Dagannoth Prime",
-		"Dagannoth Supreme", "Sarachnis", "Barrows", "Wintertodt", "Tempoross", "Zalcano", "Phantom Muspah",
-		"Duke Sucellus", "The Leviathan", "The Whisperer", "Vardorvis", "Araxxor", "TzTok-Jad", "TzKal-Zuk",
+		"Abyssal Sire", "Alchemical Hydra", "Araxxor", "Barrows", "Callisto", "Cerberus", "Chambers of Xeric",
+		"Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet", "Dagannoth Prime", "Dagannoth Rex",
+		"Dagannoth Supreme", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
+		"K'ril Tsutsaroth", "Kalphite Queen", "King Black Dragon", "Kraken", "Kree'Arra", "Nex", "Nightmare",
+		"Phantom Muspah", "Sarachnis", "Scurrius", "Tempoross", "The Leviathan", "The Whisperer",
+		"Theatre of Blood", "Thermonuclear Smoke Devil", "Tombs of Amascut", "TzKal-Zuk", "TzTok-Jad",
+		"Vardorvis", "Venenatis", "Vet'ion", "Vorkath", "Wintertodt", "Zalcano", "Zulrah",
 	};
 
 	private final JPanel form = new JPanel(new GridBagLayout());
-	private final List<JComponent[]> rows = new ArrayList<>();
+	private int rowCount;
 
 	private final JTextField nameField = new JTextField(14);
-	private final JComboBox<SourceType> sourceBox = new JComboBox<>(SourceType.values());
-	private final JComboBox<Skill> skillBox = new JComboBox<>(Skill.values());
-	private final JComboBox<String> bossBox = new JComboBox<>(BOSSES);
-	private final JComboBox<GameDaily> dailyBox = new JComboBox<>(GameDaily.values());
-	private final JComboBox<PointSystem> pointsBox = new JComboBox<>(PointSystem.values());
+	private final JComboBox<SourceType> sourceBox = new JComboBox<>(sortedSources());
+	private final SearchableComboBox<SkillItem> skillBox = new SearchableComboBox<>(skillItems(), false);
+	private final SearchableComboBox<String> bossBox = new SearchableComboBox<>(Arrays.asList(BOSSES), true);
+	private final SearchableComboBox<GameDaily> dailyBox = new SearchableComboBox<>(Arrays.asList(GameDaily.values()), false);
+	private final SearchableComboBox<PointSystem> pointsBox = new SearchableComboBox<>(Arrays.asList(PointSystem.values()), false);
 	private final JComboBox<GoalKind> kindBox = new JComboBox<>(GoalKind.values());
 	private final JTextField targetField = new JTextField(10);
 	private final JTextField currentField = new JTextField(10);
-	private final JSpinner endSpinner = new JSpinner(new SpinnerDateModel());
+	private final JSpinner daysSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 3650, 1));
+	private final JButton dueButton = new JButton();
+	private final JCheckBox startTomorrow = new JCheckBox("Start tomorrow?");
 	private final JComboBox<ResetClock> resetBox = new JComboBox<>(ResetClock.values());
 
 	private final JLabel targetLabel = new JLabel();
@@ -93,16 +107,21 @@ final class GoalEditor
 	private final JComponent[] kindRow;
 	private final JComponent[] targetRow;
 	private final JComponent[] currentRow;
-	private final JComponent[] endRow;
+	private final JComponent[] daysRow;
+	private final JComponent[] dueRow;
+	private final JComponent[] tomorrowRow;
 	private final JComponent[] resetRow;
 
 	private final Goal existing;
+	private LocalDate dueDate;
+	private boolean syncing;
 
-	private GoalEditor(Goal existing)
+	private GoalEditor(Goal existing, Integer rememberedKc)
 	{
 		this.existing = existing;
-		bossBox.setEditable(true);
-		endSpinner.setEditor(new JSpinner.DateEditor(endSpinner, "yyyy-MM-dd"));
+
+		JPanel dueWrap = new JPanel(new BorderLayout());
+		dueWrap.add(dueButton, BorderLayout.CENTER);
 
 		addRow("Name", nameField);
 		addRow("Tracks", sourceBox);
@@ -113,29 +132,41 @@ final class GoalEditor
 		kindRow = addRow("Repeat", kindBox);
 		targetRow = addRow(targetLabel, targetField);
 		currentRow = addRow(currentLabel, currentField);
-		endRow = addRow("Due date", endSpinner);
+		daysRow = addRow("Number of days", daysSpinner);
+		dueRow = addRow("Due date", dueWrap);
+		tomorrowRow = addRow(new JLabel(""), startTomorrow);
 		resetRow = addRow("Day resets at", resetBox);
 
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
+		daysSpinner.addChangeListener(e -> daysChanged());
+		startTomorrow.addActionListener(e -> daysChanged());
+		dueButton.addActionListener(e -> DatePickerPopup.show(dueButton, dueDate, startDay(), this::dateChosen));
+		currentField.setToolTipText("Leave blank to use the KC RuneLite remembers, or to wait for your next kill");
 
 		if (existing == null)
 		{
-			setEndDate(LocalDate.now().plusDays(4));
+			skillBox.select(skillBox.getItemAt(0));
+			bossBox.select("");
+			dailyBox.select(dailyBox.getItemAt(0));
+			pointsBox.select(pointsBox.getItemAt(0));
+			daysChanged();
 		}
 		else
 		{
-			fillFrom(existing);
+			fillFrom(existing, rememberedKc);
 		}
 		updateVisibility();
 	}
 
 	/**
 	 * Show the form. Returns null if cancelled.
+	 *
+	 * @param rememberedKc KC RuneLite already knows for an existing boss goal, used to pre-fill; may be null
 	 */
-	static GoalDraft show(Component parent, Goal existing)
+	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc)
 	{
-		GoalEditor editor = new GoalEditor(existing);
+		GoalEditor editor = new GoalEditor(existing, rememberedKc);
 		String title = existing == null ? "Add goal" : "Edit goal";
 		while (true)
 		{
@@ -154,7 +185,56 @@ final class GoalEditor
 		}
 	}
 
-	private void fillFrom(Goal g)
+	// ---------------------------------------------------------------- days <-> due date
+
+	private LocalDate startDay()
+	{
+		if (existing != null)
+		{
+			return LocalDate.ofEpochDay(Math.max(existing.startEpochDay, LocalDate.now().toEpochDay()));
+		}
+		return startTomorrow.isSelected() ? LocalDate.now().plusDays(1) : LocalDate.now();
+	}
+
+	private LocalDate goalStart()
+	{
+		return existing != null ? LocalDate.ofEpochDay(existing.startEpochDay) : startDay();
+	}
+
+	private void daysChanged()
+	{
+		if (syncing)
+		{
+			return;
+		}
+		int days = (Integer) daysSpinner.getValue();
+		setDue(goalStart().plusDays(days - 1));
+	}
+
+	private void dateChosen(LocalDate date)
+	{
+		setDue(date);
+		syncing = true;
+		try
+		{
+			long days = ChronoUnit.DAYS.between(goalStart(), date) + 1;
+			daysSpinner.setValue((int) Math.max(1, Math.min(3650, days)));
+		}
+		finally
+		{
+			syncing = false;
+		}
+	}
+
+	private void setDue(LocalDate date)
+	{
+		dueDate = date;
+		dueButton.setText(DATE_FORMAT.format(date) + "  ▾");
+	}
+
+	// ---------------------------------------------------------------- filling and visibility
+
+	private void fillFrom(Goal g, Integer rememberedKc)
 	{
 		nameField.setText(g.name);
 		sourceBox.setSelectedItem(g.source);
@@ -164,23 +244,23 @@ final class GoalEditor
 		{
 			case SKILL_XP:
 			case SKILL_LEVEL:
-				try
+				for (int i = 0; i < skillBox.getItemCount(); i++)
 				{
-					skillBox.setSelectedItem(Skill.valueOf(g.sourceKey));
-				}
-				catch (IllegalArgumentException ignored)
-				{
-					// unknown skill name in saved data: leave the default
+					Object item = skillBox.getItemAt(i);
+					if (item instanceof SkillItem && ((SkillItem) item).skill.name().equals(g.sourceKey))
+					{
+						skillBox.select(item);
+					}
 				}
 				break;
 			case BOSS_KC:
-				bossBox.setSelectedItem(g.sourceKey);
+				bossBox.select(g.sourceKey);
 				break;
 			case GAME_DAILY:
-				dailyBox.setSelectedItem(GameDaily.fromName(g.sourceKey));
+				dailyBox.select(GameDaily.fromName(g.sourceKey));
 				break;
 			case POINTS:
-				pointsBox.setSelectedItem(PointSystem.fromName(g.sourceKey));
+				pointsBox.select(PointSystem.fromName(g.sourceKey));
 				break;
 			default:
 				break;
@@ -191,7 +271,7 @@ final class GoalEditor
 		{
 			target = g.targetLevel;
 		}
-		else if (g.source == SourceType.SKILL_XP && g.kind == GoalKind.DEADLINE)
+		else if (g.targetIsGain)
 		{
 			target = g.target - g.startValue;
 		}
@@ -200,7 +280,22 @@ final class GoalEditor
 		{
 			currentField.setText(Long.toString(g.currentValue));
 		}
-		setEndDate(LocalDate.ofEpochDay(g.endEpochDay > 0 ? g.endEpochDay : LocalDate.now().toEpochDay()));
+		else if (rememberedKc != null)
+		{
+			currentField.setText(Integer.toString(rememberedKc));
+		}
+
+		if (g.kind == GoalKind.DEADLINE)
+		{
+			syncing = true;
+			daysSpinner.setValue((int) Math.max(1, Math.min(3650, g.endEpochDay - g.startEpochDay + 1)));
+			syncing = false;
+			setDue(LocalDate.ofEpochDay(g.endEpochDay));
+		}
+		else
+		{
+			daysChanged();
+		}
 
 		// The tracked thing is fixed once created.
 		sourceBox.setEnabled(false);
@@ -209,6 +304,7 @@ final class GoalEditor
 		dailyBox.setEnabled(false);
 		pointsBox.setEnabled(false);
 		kindBox.setEnabled(false);
+		startTomorrow.setEnabled(false);
 	}
 
 	private void updateVisibility()
@@ -225,14 +321,13 @@ final class GoalEditor
 		setRowVisible(kindRow, !gameDaily);
 		setRowVisible(targetRow, !gameDaily);
 		setRowVisible(currentRow, source == SourceType.BOSS_KC || source == SourceType.MANUAL);
-		setRowVisible(endRow, deadline);
+		setRowVisible(daysRow, deadline);
+		setRowVisible(dueRow, deadline);
+		setRowVisible(tomorrowRow, deadline);
 		setRowVisible(resetRow, !gameDaily);
 
 		targetLabel.setText(targetLabelFor(source, deadline));
 		currentLabel.setText(source == SourceType.BOSS_KC ? "Current KC" : "Current amount");
-		currentField.setToolTipText(source == SourceType.BOSS_KC
-			? "Leave blank to use the KC RuneLite remembers, or to wait for your next kill"
-			: "Progress so far");
 
 		Window window = SwingUtilities.getWindowAncestor(form);
 		if (window != null)
@@ -265,20 +360,34 @@ final class GoalEditor
 			case SKILL_LEVEL:
 				return "Target level";
 			case BOSS_KC:
-				return "Reach KC";
+				return "KC goal";
 			case POINTS:
-				return "Reach points";
+				return "Points goal";
 			default:
 				return "Target";
 		}
 	}
 
+	// ---------------------------------------------------------------- validation and result
+
 	private String validate()
 	{
 		SourceType source = (SourceType) sourceBox.getSelectedItem();
+		if ((source == SourceType.SKILL_XP || source == SourceType.SKILL_LEVEL) && skillBox.selectedValue() == null)
+		{
+			return "Pick a skill from the list.";
+		}
 		if (source == SourceType.GAME_DAILY)
 		{
-			return null;
+			return dailyBox.selectedValue() == null ? "Pick a daily task from the list." : null;
+		}
+		if (source == SourceType.POINTS && pointsBox.selectedValue() == null)
+		{
+			return "Pick a points type from the list.";
+		}
+		if (source == SourceType.BOSS_KC && bossBox.text().isEmpty())
+		{
+			return "Pick or type a boss name, as it appears in the kill count chat message.";
 		}
 		Long target = OsrsFormat.parse(targetField.getText());
 		if (target == null || target <= 0)
@@ -290,18 +399,14 @@ final class GoalEditor
 		{
 			return "Target level must be between 2 and 99.";
 		}
-		if (source == SourceType.BOSS_KC && bossName().isEmpty())
-		{
-			return "Pick or type a boss name, as it appears in the kill count chat message.";
-		}
 		String current = currentField.getText().trim();
 		if (currentRow[1].isVisible() && !current.isEmpty() && OsrsFormat.parse(current) == null)
 		{
 			return "Current amount must be a number, or left blank.";
 		}
-		if (deadline && endDate().isBefore(LocalDate.now()))
+		if (deadline && dueDate.isBefore(goalStart()))
 		{
-			return "The due date can't be in the past.";
+			return "The due date can't be before the start date.";
 		}
 		return null;
 	}
@@ -312,22 +417,23 @@ final class GoalEditor
 		d.source = (SourceType) sourceBox.getSelectedItem();
 		d.kind = (GoalKind) kindBox.getSelectedItem();
 		d.resetClock = (ResetClock) resetBox.getSelectedItem();
-		d.endEpochDay = endDate().toEpochDay();
+		d.endEpochDay = dueDate.toEpochDay();
+		d.startTomorrow = existing == null && startTomorrow.isSelected();
 
 		switch (d.source)
 		{
 			case SKILL_XP:
 			case SKILL_LEVEL:
-				d.sourceKey = ((Skill) skillBox.getSelectedItem()).name();
+				d.sourceKey = skillBox.selectedValue().skill.name();
 				break;
 			case BOSS_KC:
-				d.sourceKey = bossName();
+				d.sourceKey = bossBox.text();
 				break;
 			case POINTS:
-				d.sourceKey = ((PointSystem) pointsBox.getSelectedItem()).name();
+				d.sourceKey = pointsBox.selectedValue().name();
 				break;
 			case GAME_DAILY:
-				d.sourceKey = ((GameDaily) dailyBox.getSelectedItem()).name();
+				d.sourceKey = dailyBox.selectedValue().name();
 				d.kind = GoalKind.DAILY;
 				d.resetClock = ResetClock.GAME_RESET;
 				break;
@@ -362,32 +468,17 @@ final class GoalEditor
 				return d.sourceKey + (d.kind == GoalKind.DAILY ? " daily" : " " + d.target + " KC");
 			case POINTS:
 			{
-				String label = pointsBox.getSelectedItem().toString();
+				String label = PointSystem.fromName(d.sourceKey).toString();
 				return d.kind == GoalKind.DAILY ? label : label.replace(" points", "") + " " + d.target + " pts";
 			}
 			case GAME_DAILY:
-				return dailyBox.getSelectedItem().toString();
+				return GameDaily.fromName(d.sourceKey).toString();
 			default:
 				return "Goal";
 		}
 	}
 
-	private String bossName()
-	{
-		Object selected = bossBox.getEditor().getItem();
-		return selected == null ? "" : selected.toString().trim();
-	}
-
-	private LocalDate endDate()
-	{
-		Date date = (Date) endSpinner.getValue();
-		return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-	}
-
-	private void setEndDate(LocalDate date)
-	{
-		endSpinner.setValue(Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant()));
-	}
+	// ---------------------------------------------------------------- layout helpers
 
 	private JComponent[] addRow(String label, JComponent field)
 	{
@@ -396,9 +487,8 @@ final class GoalEditor
 
 	private JComponent[] addRow(JLabel label, JComponent field)
 	{
-		int y = rows.size();
 		GridBagConstraints c = new GridBagConstraints();
-		c.gridy = y;
+		c.gridy = rowCount++;
 		c.insets = new Insets(3, 3, 3, 6);
 		c.anchor = GridBagConstraints.WEST;
 		c.gridx = 0;
@@ -407,9 +497,7 @@ final class GoalEditor
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.weightx = 1;
 		form.add(field, c);
-		JComponent[] row = {label, field};
-		rows.add(row);
-		return row;
+		return new JComponent[]{label, field};
 	}
 
 	private static void setRowVisible(JComponent[] row, boolean visible)
@@ -417,6 +505,42 @@ final class GoalEditor
 		for (JComponent c : row)
 		{
 			c.setVisible(visible);
+		}
+	}
+
+	private static SourceType[] sortedSources()
+	{
+		SourceType[] values = SourceType.values();
+		Arrays.sort(values, Comparator.comparing(v -> v.toString().toLowerCase(Locale.ROOT)));
+		return values;
+	}
+
+	private static List<SkillItem> skillItems()
+	{
+		List<SkillItem> list = new ArrayList<>();
+		for (Skill s : Skill.values())
+		{
+			list.add(new SkillItem(s));
+		}
+		return list;
+	}
+
+	/**
+	 * Shows a skill by its in-game name ("Woodcutting") rather than its enum name.
+	 */
+	private static final class SkillItem
+	{
+		final Skill skill;
+
+		SkillItem(Skill skill)
+		{
+			this.skill = skill;
+		}
+
+		@Override
+		public String toString()
+		{
+			return skill.getName();
 		}
 	}
 }

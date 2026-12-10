@@ -3,7 +3,7 @@
 Read-only side-panel plugin. It never clicks, types or automates anything. It only reads game state
 (stats, varbits, chat messages, item containers) and shows progress.
 
-## v1 + v1.1 (written, awaiting first build on Mully's PC)
+## v1 + v1.1 (built; first real test run by Mully 2026-12-09 passed)
 
 Decisions from Mully, 2026-12-08:
 
@@ -40,6 +40,34 @@ Assumptions made in v1 (change if wrong):
 - Boss KC goals start from the KC RuneLite's Chat Commands plugin remembers, if any (config toggle), else typed in, else the next kill message.
 - Goals are saved per account (RuneScape profile).
 - Progress gained while playing without RuneLite (e.g. mobile) counts toward the goal on next login, and toward that day's amount.
+
+## v1.1.1: changes from Mully's first test run (built 2026-12-09)
+
+- Due-date goals take **number of days or a due date** (calendar picker); each updates the other. **Start tomorrow?** checkbox:
+  nothing is due on the creation day and gains made that day don't count.
+- **Views:** By group (collapsible Favourites / Daily / Custom / Completed today; arrows move within a group) and
+  Unlocked (one list, arrows move anything except done tasks, which stay in a "Completed today" group at the bottom,
+  collapsed by default). Each day starts from the chosen sort.
+- **Sort button:** Recommended (favourites, dailies, behind, due soonest), Due soonest, Name, Newest, Oldest.
+  Warns that changing it undoes today's arrow moves.
+- **Mark as finished** (right-click a daily task): stops it repeating, keeps history. **Finished Archive** tab
+  (labelled "Archive") holds those plus completed goals (moved automatically the day after completion). Restore or delete from there.
+- Expanded card: top bar reads "x / y due today"; second bar shows progress toward the goal only (e.g. 125k / 250k), not total XP/KC.
+- Boss goals: label "KC goal". KC is also taken from RuneLite's Chat Commands memory whenever it changes (kill messages,
+  the in-game Boss Kill Log, `!kc` lookups), and "Set current KC" is pre-filled with it.
+- Notification settings renamed "Done for today in Chat Box" / "Goal complete in Chat Box".
+- Drop-downs are A to Z and searchable (type to filter).
+
+### Shelved from the same test run
+
+- **Changing a daily task's amount** (e.g. 1 KC to 2 KC a day): Mully's suggestion is to keep past days as they were
+  (judged against 1 KC) and use 2 KC from the change onward, without breaking the streak. History entries already store each
+  day's own target, so this mostly works already; the streak view (v1.4) should judge each day by its stored target.
+- **Nicer cards:** softer, rounder, shaded rather than flat single colours. Mully may share examples from other plugins.
+- **Small celebration animation** on a card when a task is completed, if the side panel is open.
+- **Pop-up notification** for "done for today" and "goal complete": a small drop-down in the game view, clearly smaller
+  and different from the collection log / combat achievement pop-ups so it can't be mistaken for them. Plus a settings
+  toggle next to the chat box options.
 
 ## Shelved features
 

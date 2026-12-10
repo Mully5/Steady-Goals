@@ -47,6 +47,11 @@ public class GoalDraft
 	public boolean targetIsGain;
 
 	public long endEpochDay;
+
+	/**
+	 * Due-date goals only: begin counting tomorrow instead of today.
+	 */
+	public boolean startTomorrow;
 	public ResetClock resetClock = ResetClock.LOCAL_MIDNIGHT;
 
 	/**
