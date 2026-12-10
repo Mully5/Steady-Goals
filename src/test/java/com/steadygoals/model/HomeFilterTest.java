@@ -39,6 +39,13 @@ public class HomeFilterTest
 		g.source = SourceType.SKILL_XP;
 		g.groups = new ArrayList<>(Collections.singletonList("grp"));
 		assertTrue(HomeFilter.matches(g, HomeFilter.ALL, "slay", 1000, 3));
+		g.sourceKey = "SLAYER";
+		g.name = "Weekend grind";
+		assertTrue(HomeFilter.matches(g, HomeFilter.ALL, "slayer xp", 1000, 3));
+		Goal boss = TaskOrderTest.deadline("Weekly kills", 1010, 0);
+		boss.source = SourceType.BOSS_KC;
+		boss.sourceKey = "Zulrah";
+		assertTrue(HomeFilter.matches(boss, HomeFilter.ALL, "zul", 1000, 3));
 		assertFalse(HomeFilter.matches(g, HomeFilter.ALL, "zulrah", 1000, 3));
 		assertTrue(HomeFilter.matches(g, HomeFilter.SKILLS, "", 1000, 3));
 		assertFalse(HomeFilter.matches(g, HomeFilter.BOSSES, "", 1000, 3));

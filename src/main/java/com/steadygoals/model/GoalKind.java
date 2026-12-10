@@ -33,7 +33,7 @@ public enum GoalKind
 	 * Reach a target by an end date, e.g. 250 Tithe Farm points in 5 days.
 	 * The plugin splits the remaining amount into a daily target.
 	 */
-	DEADLINE("Goal with a due date"),
+	DEADLINE("One-time goal"),
 
 	/**
 	 * Repeat every day with no end date, e.g. 1 Corrupted Gauntlet kill or Zaff's battlestaves.

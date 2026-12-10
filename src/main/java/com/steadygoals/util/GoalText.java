@@ -24,7 +24,9 @@
  */
 package com.steadygoals.util;
 
+import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
+import com.steadygoals.model.Goal;
 import com.steadygoals.model.SourceType;
 import net.runelite.api.Skill;
 
@@ -110,5 +112,27 @@ public final class GoalText
 			default:
 				return "Your own count";
 		}
+	}
+
+	/**
+	 * Everything the Home search box looks in: the goal's name and what it tracks (skill, boss, points, game daily).
+	 * Future goal types (items, diaries, quests) should add their names here too.
+	 */
+	public static String searchText(Goal goal)
+	{
+		StringBuilder sb = new StringBuilder(goal.name == null ? "" : goal.name);
+		if (goal.source != null)
+		{
+			sb.append(' ').append(tracks(goal.source, goal.sourceKey));
+			if (goal.source == SourceType.GAME_DAILY)
+			{
+				GameDaily daily = GameDaily.fromName(goal.sourceKey);
+				if (daily != null)
+				{
+					sb.append(' ').append(daily);
+				}
+			}
+		}
+		return sb.toString();
 	}
 }

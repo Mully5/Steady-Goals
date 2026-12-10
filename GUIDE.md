@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix1`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix2`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -148,7 +148,7 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Try this | You should see |
 |---|---|
 | **+ Add goal**: Skill XP, type `wood` in the Skill box | The list filters to Woodcutting |
-| Untick **No due date**, XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
+| XP to gain `50k`, Number of days `3` | Due date updates to match; changing the date (calendar button) updates the days |
 | Tick **Start tomorrow?** and save | Card says "Starts tomorrow"; XP gained today doesn't count |
 | Add one without Start tomorrow, chop logs | Blue card's bar fills on every XP drop |
 | Click a card's icon, title or grey description | "… due today" on the top bar, goal-only progress bar (e.g. 12k / 50k), "x d left" and the chart |
@@ -167,15 +167,29 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
 
+**1.2.1-fix2** (your notes from testing 1.2.1)
+
+| Try this | You should see |
+|---|---|
+| **+ Add goal** | No tick box: Number of days is empty and Due date says **No due date**. "Repeat" now says **One-time goal** |
+| Save a goal without days or a date | A message: it has no due date and goes in **Future**, with a **Do not show this message again** box |
+| Tick that box and add another undated goal | No message |
+| Type days or pick a date, then click **✕** next to the date | Back to no due date |
+| ToG > **Create task?** | Due the day **before** Tears of Guthix is ready |
+| ToG skill drop-down | A to Z |
+| Search `zulrah` (or a skill or points name) | Also finds goals that track it, whatever their name |
+| Hover over a long title cut short with "..." | Shows the whole name |
+| A favorite that's behind, ahead or overdue | Gold outline, but the card keeps its red or green shade |
+
 Before you start: export your goals (**...** > **Export goals to file...**). 1.2.1 reads 1.1.6 goals as they are,
 but it's a big update. The old **view box** and **Sort** button are gone; your goals keep the order they had.
 
 | Try this | You should see |
 |---|---|
-| **+ Add goal**, Skill XP | **No due date (Future)** is ticked, and **Day resets at** says **Local midnight** |
-| Save it with No due date ticked | It goes in the **Future** section near the bottom of Home, with an "overall" bar (e.g. 0 / 200k XP overall) |
-| Gain some XP, then right-click it > **Edit...**, untick No due date, 4 days | What's left becomes the goal: e.g. 150k left over 4 days = 37.5k a day |
-| Edit a dated goal and tick No due date | It moves back to Future with what's left as the goal |
+| **+ Add goal**, Skill XP | No days or due date filled in, and **Day resets at** says **Local midnight** |
+| Save it without days or a date | It goes in the **Future** section near the bottom of Home, with an "overall" bar (e.g. 0 / 200k XP overall) |
+| Gain some XP, then right-click it > **Edit...**, Days left `4` | What's left becomes the goal: e.g. 150k left over 4 days = 37.5k a day |
+| Edit a dated goal and click **✕** next to the date | It moves back to Future with what's left as the goal |
 | A goal past its due date (or set one to 1 day and wait a day) | Slight red shade, "overdue". Right-click: **Due tomorrow**, **Suggested extension**, **Rebuild...**, **Mark as missed...** |
 | **Suggested extension** on a goal with no progress in the last 7 days | Greyed out; hover says "Average daily rate unknown" |
 | **Rebuild...**, 3 days | What's left spread over 3 days (300k left = 100k a day) |

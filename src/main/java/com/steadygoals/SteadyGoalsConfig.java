@@ -220,4 +220,13 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(keyName = "homeFilter", name = "", description = "", hidden = true)
 	void homeFilter(String filter);
+
+	@ConfigItem(keyName = "hideFutureNotice", name = "", description = "", hidden = true)
+	default boolean hideFutureNotice()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "hideFutureNotice", name = "", description = "", hidden = true)
+	void hideFutureNotice(boolean hide);
 }

@@ -249,7 +249,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		addTopRow(top, tabs);
 
 		homeControls.setOpaque(false);
-		searchField.setToolTipText("Search tasks by name");
+		searchField.setToolTipText("Search by name or by what a task tracks (skill, boss, points...)");
 		searchField.getDocument().addDocumentListener(new DocumentListener()
 		{
 			@Override
@@ -1076,7 +1076,9 @@ public class SteadyGoalsPanel extends PluginPanel
 		JComboBox<SkillChoice> skillBox = new JComboBox<>();
 		skillBox.addItem(new SkillChoice(null));
 		SkillChoice selected = null;
-		for (Skill s : Skill.values())
+		List<Skill> skills = new ArrayList<>(java.util.Arrays.asList(Skill.values()));
+		skills.sort(Comparator.comparing(Skill::getName));
+		for (Skill s : skills)
 		{
 			SkillChoice c = new SkillChoice(s);
 			skillBox.addItem(c);
@@ -1184,7 +1186,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		JButton create = new JButton("Create task?");
 		create.setMargin(new Insets(2, 4, 2, 4));
 		create.setFocusPainted(false);
-		create.setToolTipText("Add a goal to gain this XP by your next visit");
+		create.setToolTipText("Add a goal to gain this XP by the day before your next visit");
 		create.setEnabled(lastLoaded && !lastStatus.readOnly);
 		create.addActionListener(e ->
 		{
@@ -1199,7 +1201,8 @@ public class SteadyGoalsPanel extends PluginPanel
 				return;
 			}
 			preset.target = gap.xp;
-			preset.endEpochDay = Math.max(tog.nextVisit(), today);
+			// Due the day before Tears of Guthix is ready, so it's done in time.
+			preset.endEpochDay = Math.max(tog.nextVisit() - 1, today);
 			// Tears of Guthix runs on the game's weekly reset, so these tasks use the game reset.
 			preset.resetClock = ResetClock.GAME_RESET;
 			preset.name = gap.label + " +" + OsrsFormat.amount(gap.xp, true) + " XP (ToG)";

@@ -24,6 +24,7 @@
  */
 package com.steadygoals.model;
 
+import com.steadygoals.util.GoalText;
 import java.util.Locale;
 
 /**
@@ -54,7 +55,7 @@ public final class HomeFilter
 	public static boolean matches(Goal goal, String filter, String search, long today, int longTermDays)
 	{
 		if (search != null && !search.trim().isEmpty()
-			&& !goal.name.toLowerCase(Locale.ROOT).contains(search.trim().toLowerCase(Locale.ROOT)))
+			&& !GoalText.searchText(goal).toLowerCase(Locale.ROOT).contains(search.trim().toLowerCase(Locale.ROOT)))
 		{
 			return false;
 		}

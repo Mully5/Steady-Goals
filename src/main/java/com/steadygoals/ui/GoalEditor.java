@@ -57,9 +57,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JSpinner;
 import javax.swing.JTextField;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
@@ -97,9 +95,9 @@ final class GoalEditor
 	private final JComboBox<GoalKind> kindBox = new JComboBox<>(GoalKind.values());
 	private final JTextField targetField = new JTextField(10);
 	private final JTextField currentField = new JTextField(10);
-	private final JSpinner daysSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 3650, 1));
+	private final JTextField daysField = new JTextField(5);
 	private final JButton dueButton = new JButton();
-	private final JCheckBox noDueDate = new JCheckBox("No due date (Future)");
+	private final JButton clearDueButton = new JButton("✕");
 	private final JCheckBox startTomorrow = new JCheckBox("Start tomorrow?");
 	private final JButton groupsButton = new JButton();
 	private final JButton requiresButton = new JButton();
@@ -119,7 +117,6 @@ final class GoalEditor
 	private final JComponent[] dueRow;
 	private final JComponent[] tomorrowRow;
 	private final JComponent[] resetRow;
-	private final JComponent[] noDueRow;
 	private final JComponent[] requiresRow;
 
 	private final JLabel iconLabel = new JLabel();
@@ -166,8 +163,12 @@ final class GoalEditor
 		this.icons = ctx == null ? null : ctx.icons;
 		this.itemManager = ctx == null ? null : ctx.itemManager;
 
-		JPanel dueWrap = new JPanel(new BorderLayout());
+		JPanel dueWrap = new JPanel(new BorderLayout(4, 0));
 		dueWrap.add(dueButton, BorderLayout.CENTER);
+		dueWrap.add(clearDueButton, BorderLayout.EAST);
+		clearDueButton.setMargin(new Insets(2, 6, 2, 6));
+		clearDueButton.setToolTipText("No due date: the goal waits in Future");
+		clearDueButton.addActionListener(e -> clearDue());
 
 		addRow("Name", nameField);
 		addRow("Tracks", sourceBox);
@@ -178,8 +179,7 @@ final class GoalEditor
 		kindRow = addRow("Repeat", kindBox);
 		targetRow = addRow(targetLabel, targetField);
 		currentRow = addRow(currentLabel, currentField);
-		noDueRow = addRow(new JLabel(""), noDueDate);
-		daysRow = addRow(existing == null ? "Number of days" : "Days left", daysSpinner);
+		daysRow = addRow(existing == null ? "Number of days" : "Days left", daysField);
 		dueRow = addRow("Due date", dueWrap);
 		tomorrowRow = addRow(new JLabel(""), startTomorrow);
 		resetRow = addRow("Day resets at", resetBox);
@@ -189,8 +189,7 @@ final class GoalEditor
 		requiresButton.setToolTipText("Goals that must be done first. Until then this goal is locked and makes no progress.");
 		groupsButton.addActionListener(e -> chooseGroups());
 		requiresButton.addActionListener(e -> chooseRequires());
-		noDueDate.setToolTipText("Goals without a due date wait in the Future section and show overall progress.");
-		noDueDate.addActionListener(e -> updateVisibility());
+		daysField.setToolTipText("Leave blank (and no due date) for a goal with no due date: it waits in Future");
 
 		JPanel iconRow = new JPanel(new BorderLayout(8, 0));
 		iconRow.add(iconLabel, BorderLayout.WEST);
@@ -205,7 +204,26 @@ final class GoalEditor
 
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
-		daysSpinner.addChangeListener(e -> daysChanged());
+		daysField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+		{
+			@Override
+			public void insertUpdate(javax.swing.event.DocumentEvent e)
+			{
+				daysChanged();
+			}
+
+			@Override
+			public void removeUpdate(javax.swing.event.DocumentEvent e)
+			{
+				daysChanged();
+			}
+
+			@Override
+			public void changedUpdate(javax.swing.event.DocumentEvent e)
+			{
+				daysChanged();
+			}
+		});
 		startTomorrow.addActionListener(e -> daysChanged());
 		dueButton.addActionListener(e -> DatePickerPopup.show(dueButton, dueDate, startDay(), this::dateChosen));
 		currentField.setToolTipText("Leave blank to use the KC RuneLite remembers, or to wait for your next kill");
@@ -218,8 +236,7 @@ final class GoalEditor
 			pointsBox.select(pointsBox.getItemAt(0));
 			// New goals reset at local midnight; only game dailies (and Tears of Guthix tasks) use the game reset.
 			resetBox.setSelectedItem(ResetClock.LOCAL_MIDNIGHT);
-			noDueDate.setSelected(true);
-			daysChanged();
+			setDue(null);
 			if (preset != null)
 			{
 				applyPreset(preset);
@@ -252,7 +269,9 @@ final class GoalEditor
 			String error = editor.validate();
 			if (error == null)
 			{
-				return editor.toDraft();
+				GoalDraft draft = editor.toDraft();
+				editor.futureNotice(parent, draft);
+				return draft;
 			}
 			JOptionPane.showMessageDialog(parent, error, title, JOptionPane.WARNING_MESSAGE);
 		}
@@ -281,8 +300,46 @@ final class GoalEditor
 		{
 			return;
 		}
-		int days = (Integer) daysSpinner.getValue();
-		setDue(goalStart().plusDays(days - 1));
+		Integer days = parseDays();
+		String text = daysField.getText().trim();
+		if (text.isEmpty())
+		{
+			setDue(null);
+		}
+		else if (days != null)
+		{
+			setDue(goalStart().plusDays(days - 1));
+		}
+	}
+
+	/**
+	 * The number of days typed, or null if blank or not a whole number from 1 to 3650.
+	 */
+	private Integer parseDays()
+	{
+		try
+		{
+			int days = Integer.parseInt(daysField.getText().trim());
+			return days >= 1 && days <= 3650 ? days : null;
+		}
+		catch (NumberFormatException e)
+		{
+			return null;
+		}
+	}
+
+	private void clearDue()
+	{
+		syncing = true;
+		try
+		{
+			daysField.setText("");
+		}
+		finally
+		{
+			syncing = false;
+		}
+		setDue(null);
 	}
 
 	private void dateChosen(LocalDate date)
@@ -292,7 +349,7 @@ final class GoalEditor
 		try
 		{
 			long days = ChronoUnit.DAYS.between(goalStart(), date) + 1;
-			daysSpinner.setValue((int) Math.max(1, Math.min(3650, days)));
+			daysField.setText(Long.toString(Math.max(1, Math.min(3650, days))));
 		}
 		finally
 		{
@@ -303,7 +360,8 @@ final class GoalEditor
 	private void setDue(LocalDate date)
 	{
 		dueDate = date;
-		dueButton.setText(DATE_FORMAT.format(date) + "  ▾");
+		dueButton.setText((date == null ? "No due date" : DATE_FORMAT.format(date)) + "  ▾");
+		clearDueButton.setEnabled(date != null);
 	}
 
 	// ---------------------------------------------------------------- filling and visibility
@@ -364,15 +422,11 @@ final class GoalEditor
 		requireIds.addAll(g.requiredIds());
 		if (g.kind == GoalKind.DEADLINE && !g.isUndated())
 		{
-			syncing = true;
-			daysSpinner.setValue((int) Math.max(1, Math.min(3650, g.endEpochDay - goalStart().toEpochDay() + 1)));
-			syncing = false;
-			setDue(LocalDate.ofEpochDay(g.endEpochDay));
+			dateChosen(LocalDate.ofEpochDay(Math.max(g.endEpochDay, goalStart().toEpochDay())));
 		}
 		else
 		{
-			noDueDate.setSelected(g.isUndated());
-			daysChanged();
+			setDue(null);
 		}
 
 		// The tracked thing is fixed once created.
@@ -398,7 +452,6 @@ final class GoalEditor
 			return;
 		}
 		boolean deadline = kind == GoalKind.DEADLINE && !gameDaily;
-		boolean dated = deadline && !noDueDate.isSelected();
 
 		setRowVisible(skillRow, source == SourceType.SKILL_XP || source == SourceType.SKILL_LEVEL);
 		setRowVisible(bossRow, source == SourceType.BOSS_KC);
@@ -407,13 +460,9 @@ final class GoalEditor
 		setRowVisible(kindRow, !gameDaily && !completion);
 		setRowVisible(targetRow, !gameDaily && !completion);
 		setRowVisible(currentRow, source == SourceType.BOSS_KC || source == SourceType.MANUAL);
-		setRowVisible(noDueRow, deadline);
 		setRowVisible(daysRow, deadline);
 		setRowVisible(dueRow, deadline);
 		setRowVisible(tomorrowRow, deadline && existing == null);
-		daysSpinner.setEnabled(dated);
-		dueButton.setEnabled(dated);
-		startTomorrow.setEnabled(dated && existing == null);
 		// Daily tasks are never prerequisites, and don't have any either.
 		setRowVisible(requiresRow, deadline);
 		updateChooserText();
@@ -484,7 +533,11 @@ final class GoalEditor
 			return "Pick or type a boss name, as it appears in the kill count chat message.";
 		}
 		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
-		boolean dated = deadline && !noDueDate.isSelected();
+		if (deadline && !daysField.getText().trim().isEmpty() && parseDays() == null)
+		{
+			return "Number of days must be a whole number from 1 to 3650, or left blank for no due date.";
+		}
+		boolean dated = deadline && dueDate != null;
 		if (source == SourceType.COMPLETION)
 		{
 			if (requireIds.isEmpty())
@@ -520,7 +573,7 @@ final class GoalEditor
 		d.source = (SourceType) sourceBox.getSelectedItem();
 		d.kind = (GoalKind) kindBox.getSelectedItem();
 		d.resetClock = (ResetClock) resetBox.getSelectedItem();
-		boolean dated = d.kind == GoalKind.DEADLINE && !noDueDate.isSelected();
+		boolean dated = d.kind == GoalKind.DEADLINE && dueDate != null;
 		d.endEpochDay = dated ? dueDate.toEpochDay() : 0;
 		d.startTomorrow = existing == null && dated && startTomorrow.isSelected();
 		d.groups = new ArrayList<>(groupIds);
@@ -642,6 +695,28 @@ final class GoalEditor
 		}
 	}
 
+	/**
+	 * Tell the player a goal without a due date goes to Future, unless they've asked not to be told again.
+	 */
+	private void futureNotice(Component parent, GoalDraft draft)
+	{
+		boolean undated = draft.kind == GoalKind.DEADLINE && draft.source != SourceType.GAME_DAILY && draft.endEpochDay <= 0;
+		if (!undated || (existing != null && existing.isUndated()) || ctx == null || ctx.config.hideFutureNotice())
+		{
+			return;
+		}
+		JCheckBox dontShow = new JCheckBox("Do not show this message again");
+		JPanel panel = new JPanel(new BorderLayout(0, 8));
+		panel.add(new JLabel("<html>\"" + draft.name.replace("<", "&lt;") + "\" has no due date, so it will be placed in "
+			+ "<b>Future</b>.<br>Give it a due date any time with right-click > Edit.</html>"), BorderLayout.CENTER);
+		panel.add(dontShow, BorderLayout.SOUTH);
+		JOptionPane.showMessageDialog(parent, panel, "No due date", JOptionPane.INFORMATION_MESSAGE);
+		if (dontShow.isSelected())
+		{
+			ctx.config.hideFutureNotice(true);
+		}
+	}
+
 	// ---------------------------------------------------------------- preset, groups and requirements
 
 	private void applyPreset(Preset p)
@@ -679,7 +754,6 @@ final class GoalEditor
 		}
 		if (p.endEpochDay > 0)
 		{
-			noDueDate.setSelected(false);
 			dateChosen(LocalDate.ofEpochDay(Math.max(p.endEpochDay, LocalDate.now().toEpochDay())));
 		}
 	}

@@ -172,6 +172,12 @@ class GoalCard extends JPanel
 			this.tint = config.behindColour();
 			this.tintAmount = 0.16f;
 		}
+		else if (!dim && scheduleColour() != null)
+		{
+			// Behind or ahead keeps its red or green shade even on a favorite (whose outline stays gold).
+			this.tint = scheduleColour();
+			this.tintAmount = 0.14f;
+		}
 		else
 		{
 			this.tint = dim || normalOutline.equals(category) ? null : normalOutline;
@@ -248,6 +254,15 @@ class GoalCard extends JPanel
 		{
 			return config.favoriteColour();
 		}
+		Color schedule = scheduleColour();
+		return schedule != null ? schedule : category;
+	}
+
+	/**
+	 * Red when behind or overdue, green when ahead, null otherwise (or once done).
+	 */
+	private Color scheduleColour()
+	{
 		if (!done && (plan.isOverdue() || plan.getSchedule() == DailyPlan.Schedule.BEHIND))
 		{
 			return config.behindColour();
@@ -256,7 +271,7 @@ class GoalCard extends JPanel
 		{
 			return config.aheadColour();
 		}
-		return category;
+		return null;
 	}
 
 	// ---------------------------------------------------------------- painting
@@ -356,7 +371,16 @@ class GoalCard extends JPanel
 	{
 		JPanel row = new JPanel(new BorderLayout(4, 0));
 		row.setOpaque(false);
-		JLabel title = new JLabel(goal.name);
+		// Hovering over a title cut short with "..." shows the whole name.
+		JLabel title = new JLabel(goal.name)
+		{
+			@Override
+			public String getToolTipText(MouseEvent e)
+			{
+				return getWidth() < getPreferredSize().width ? goal.name : null;
+			}
+		};
+		title.setToolTipText(goal.name);
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(dim ? mix(Color.WHITE, ColorScheme.LIGHT_GRAY_COLOR, 0.5f) : Color.WHITE);
 		title.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
