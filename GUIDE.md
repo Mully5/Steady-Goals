@@ -64,7 +64,7 @@ Every later change works the same way: change files in that folder, then type a 
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
 4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1`, click **Commit to main**,
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.1-fix1`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -164,6 +164,8 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 | Turn the plugin off and on (Configuration panel) | Sidebar button disappears and comes back; goals kept |
 
 **What's new in 1.2.1** (the 1.2 list you accepted)
+
+**1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
 
 Before you start: export your goals (**...** > **Export goals to file...**). 1.2.1 reads 1.1.6 goals as they are,
 but it's a big update. The old **view box** and **Sort** button are gone; your goals keep the order they had.

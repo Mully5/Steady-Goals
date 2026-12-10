@@ -134,6 +134,10 @@ class GoalCard extends JPanel
 	private boolean hover;
 	private Point pressedAt;
 	private boolean dragging;
+	/**
+	 * Set when a drag ends, so the same mouse release isn't also treated as a click.
+	 */
+	private boolean dragJustEnded;
 
 	GoalCard(Goal goal, DailyPlan plan, CardContext ctx, boolean expanded, Runnable onToggleExpand, Hooks hooks)
 	{
@@ -456,6 +460,8 @@ class GoalCard extends JPanel
 
 	private void onClick(JComponent c, Runnable action)
 	{
+		// The drag listener goes first, so it sees the release (and drops the card) before the click handler does.
+		wireDrag(c);
 		c.addMouseListener(new MouseAdapter()
 		{
 			@Override
@@ -486,7 +492,6 @@ class GoalCard extends JPanel
 				}
 			}
 		});
-		wireDrag(c);
 	}
 
 	// ---------------------------------------------------------------- dragging
@@ -500,6 +505,7 @@ class GoalCard extends JPanel
 			{
 				pressedAt = e.getButton() == MouseEvent.BUTTON1 ? e.getPoint() : null;
 				dragging = false;
+				dragJustEnded = false;
 			}
 
 			@Override
@@ -523,9 +529,15 @@ class GoalCard extends JPanel
 			@Override
 			public void mouseReleased(MouseEvent e)
 			{
-				if (dragging && hooks.drag != null)
+				if (dragging)
 				{
-					hooks.drag.dropped(GoalCard.this, e);
+					dragging = false;
+					dragJustEnded = true;
+					repaint();
+					if (hooks.drag != null)
+					{
+						hooks.drag.dropped(GoalCard.this, e);
+					}
 				}
 				pressedAt = null;
 			}
@@ -539,8 +551,8 @@ class GoalCard extends JPanel
 	 */
 	private boolean wasDrag()
 	{
-		boolean was = dragging;
-		dragging = false;
+		boolean was = dragJustEnded;
+		dragJustEnded = false;
 		return was;
 	}
 
