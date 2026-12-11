@@ -42,7 +42,7 @@ You don't need to install Java separately; IntelliJ downloads it for you in Part
     If Windows asks about `LICENSE`, choose **Replace**.
 12. In that folder, right-click `runelite-plugin.properties` > **Open with > Notepad** and change two lines:
     - `author=` the name you want shown on the Plugin Hub.
-    - `support=https://github.com/YOUR_GITHUB_NAME/steady-goals` (put your GitHub username in).
+    - `support=https://github.com/Mully5/Steady-Goals` (already filled in with your GitHub username).
     Save and close.
 
 **Upload (commit and push)**
@@ -63,8 +63,8 @@ Every later change works the same way: change files in that folder, then type a 
    into your own project folder, choosing **Replace** for every file. Copy the *contents*, not the folder itself:
    you should **not** end up with a second `steady-goals` folder inside yours (delete it if you do).
    **Check:** open `build.gradle` in your project folder; the `version =` line must show the new version number.
-4. If you had changed `author=` or `support=` in `runelite-plugin.properties`, put your values back (the new file has placeholders).
-5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.2`, click **Commit to main**,
+4. `runelite-plugin.properties` now comes with your `support=` link and `build=standard` filled in, so there's nothing to put back.
+5. In GitHub Desktop, type a **Summary** at the bottom left (required), e.g. `Update to 1.2.5`, click **Commit to main**,
    then **Push origin**.
 6. In IntelliJ, open the **Gradle** panel (elephant icon on the right edge) and click the **Reload All Gradle Projects**
    button at the top of that panel (two circling arrows). Then run **Tasks > other > run** as usual.
@@ -166,6 +166,26 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 **What's new in 1.2.1** (the 1.2 list you accepted)
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
+
+**1.2.5** (fixes the Plugin Hub reviewer asked for)
+
+RuneLite now wants plugins to save and open files through its own safe file tool, and to use its named game
+values instead of raw numbers. Only three places changed: Export, Import, and three numbers (the stone bowl
+picture, the Skills tab, and quest points). Everything else is the same as 1.2.2.
+
+| # | Try this | You should see |
+|---|---|---|
+| T1 | **...** > **Export goals to file...** | A save window named "Export goals", showing only .json files, with the name `steady-goals-<today>.json` filled in |
+| T2 | Click **Save** | "Saved your goals to steady-goals-<today>.json." The file is in the folder you picked |
+| T3 | Export again to the same name | It asks "... already exists. Replace it?". **No** stops; **Yes** saves |
+| T4 | Export and type a name without `.json` (e.g. `test`) | The file is saved as `test.json` |
+| T5 | **...** > **Import goals from file...**, pick the file from T2 | "The file has N goals" with Add / Replace / Cancel |
+| T6 | Choose **Add to my goals** | "No new goals: you already had all of them." |
+| T7 | Delete one goal, import the same file again, choose **Add** | "Imported 1 goal." and it's back |
+| T8 | **...** > **Restore a backup...** | Same list of backups as before |
+| T9 | Look at a ToG goal's card | The small stone bowl is still under the skill icon |
+| T10 | Right-click a skill in the in-game Skills tab | "Add a goal to Steady Goals" is still there |
+| T11 | ToG tab | The quest point check (QP since your last visit) still shows the right number |
 
 **1.2.2** (code clean-up)
 
@@ -293,31 +313,67 @@ click **...** > **Export goals to file...**, then send me the file and a screens
 
 ## Part 4. Submit to the Plugin Hub (when you're happy with it)
 
-All of this happens on the GitHub website.
+All of this happens on the GitHub website. You only change one small file in RuneLite's list; your code stays in
+your own repository.
 
-**Copy your latest commit ID**
+**A. Before you start (check once)**
 
-1. Open your repository page on github.com. Click the **clock icon / "N commits"** link near the top right of the file list.
-2. Next to the newest commit, click the **copy** icon. That copies the full 40-character commit ID.
+1. Your latest version is committed and pushed in GitHub Desktop (Part 2), and it runs fine in IntelliJ.
+2. Open `runelite-plugin.properties` in your repository on github.com and check it has these lines:
+   - `support=https://github.com/Mully5/Steady-Goals`
+   - `build=standard` (tells RuneLite to build it with their standard setup; we use no extra libraries, which
+     also makes the review quicker)
+3. Your repository is public, and has the `LICENSE` and `README.md` files (it does).
 
-**Add your plugin to RuneLite's list**
+**B. Copy your latest commit ID**
 
-3. Go to https://github.com/runelite/plugin-hub and click **Fork** (top right), then **Create fork**.
-4. In your fork, click the **plugins** folder.
-5. Click **Add file > Create new file**. Name it `steady-goals` (no extension) and paste in,
-   with your username and the commit ID from step 2:
+4. Open https://github.com/Mully5/Steady-Goals. Above the file list on the right, click the **clock icon / "N commits"** link.
+5. Next to the newest commit, click the **copy** icon (two squares). That copies the full 40-character commit ID.
+   Paste it into Notepad for now.
+
+**C. Add your plugin to RuneLite's list**
+
+6. Go to https://github.com/runelite/plugin-hub and click **Fork** (top right), then **Create fork**.
+   This makes your own copy of RuneLite's list at `github.com/Mully5/plugin-hub`.
+7. In your fork, click the **plugins** folder.
+8. Click **Add file > Create new file**. Name it `steady-goals` (no extension) and paste in these two lines,
+   putting your commit ID from step 5 on the second line:
    ```
-   repository=https://github.com/YOUR_GITHUB_NAME/steady-goals.git
+   repository=https://github.com/Mully5/Steady-Goals.git
    commit=PASTE_THE_40_CHARACTER_COMMIT_ID
    ```
-6. Click **Commit changes...**, choose **Create a new branch for this commit**, and click **Propose changes**.
-7. On the next page click **Create pull request**, fill in the short form it shows, and submit.
-8. RuneLite's automatic build runs on your pull request. Then a reviewer looks at it, often within a few days to a few weeks.
-   If either leaves a comment or a red X, paste it to me.
+9. Click **Commit changes...**, choose **Create a new branch for this commit** (call it `steady-goals`), and click
+   **Propose changes**.
+10. On the next page, check it says it's comparing **your fork's branch** to **runelite/plugin-hub master**
+    (if not, click **compare across forks** and pick them). Click **Create pull request**.
+11. Give it a title like `Add Steady Goals` and a short description, for example:
+    *Steady Goals turns long goals (XP, boss KC, minigame points) into daily amounts with due dates, and tracks
+    daily tasks. Read-only: it never clicks or automates anything.* End the description with the line
+    `Generated-by: Claude Code` (RuneLite asks for it when AI helped write the code). Then click **Create pull request**.
 
-**Updating the plugin later:** push your changes (Part 2, steps 13 to 15), copy the new commit ID, then in your
-plugin-hub fork open `plugins/steady-goals`, click the pencil (edit), replace the `commit=` line,
-and create a new pull request the same way.
+**D. After you submit**
+
+12. At the bottom of the pull request, two automatic checks run: **build** and **RuneLite Plugin Hub Checks**.
+    A green tick means fine. If either shows a red X (or the second says "Changes are needed"), paste me what it says.
+13. Then a RuneLite maintainer reviews it: is it safe, does it follow Jagex's rules, is it a feature they've rejected
+    before. There's no set time; it can take days to a few weeks. Don't close the pull request while you wait.
+14. If a reviewer asks for a change, paste their comment to me. I make the fix, then:
+    - Update your project with the new zip and push it (Part 2, "Updating to a new version").
+    - Copy the new commit ID (step 4 and 5 above).
+    - Go to `github.com/Mully5/plugin-hub`, switch the branch drop-down (top left, says `master`) to
+      **steady-goals**, open **plugins > steady-goals**, click the pencil, replace the `commit=` line with the new
+      ID and click **Commit changes...** > **Commit directly to the steady-goals branch** > **Commit changes**.
+    - The same pull request updates itself and the checks run again. Don't open a new pull request.
+    - RuneLite asks that pull requests for code written with AI help end with an attribution line. Add it once: open the pull request, click **...** at the top right of your first comment >
+      **Edit**, add `Generated-by: Claude Code` on its own line at the bottom, and click **Update comment**.
+15. When it's merged, Steady Goals appears in RuneLite's **Plugin Hub** for everyone.
+
+**Keep working while you wait:** carry on with new versions in your own repository as normal. Users only ever get
+the exact commit named in that file.
+
+**Updating the plugin later (after it's merged):** push your changes, copy the new commit ID, then go to your
+plugin-hub fork. If GitHub says your fork is behind, click **Sync fork** first. Open `plugins/steady-goals`, click
+the pencil, replace the `commit=` line, commit to a **new branch**, and create a new pull request the same way.
 
 ---
 
@@ -333,6 +389,8 @@ This plugin already follows all of these. They matter when we add features.
 - **Performance.** Nothing heavy runs every game tick. Goals are saved once a minute, not on every XP drop.
 - **Use what RuneLite provides** (its Gson, ConfigManager, chat manager) rather than making new ones.
 - **No extra libraries, no network calls, no reflection, no running other programs.**
+- **Files only through RuneLite's Filepath tool** (Export and Import use its file window), and named game values
+  (`ItemID`, `InterfaceID`, `VarPlayerID`...) instead of raw numbers.
 - **License.** Public repository with the BSD 2-Clause license (Part 2, step 5).
 - **Not a duplicate.** A "Goal Tracker" plugin already exists, so the description makes clear what's different:
   daily targets, due dates and game dailies.

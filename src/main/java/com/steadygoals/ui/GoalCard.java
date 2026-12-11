@@ -34,6 +34,7 @@ import com.steadygoals.model.Overdue;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.util.GoalText;
+import net.runelite.api.gameval.ItemID;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -85,10 +86,6 @@ class GoalCard extends JPanel
 	private static final int DRAG_START = 6;
 	static final long CELEBRATE_MS = 1400;
 	private static final int TOG_BADGE = 16;
-	/**
-	 * Stone bowl, the item used to catch tears in Tears of Guthix.
-	 */
-	private static final int TOG_BOWL_ITEM = 4704;
 
 	/**
 	 * Optional behaviour supplied by the list the card is in.
@@ -393,7 +390,7 @@ class GoalCard extends JPanel
 		};
 		// The image may arrive later; copy it across (smaller) when it does.
 		holder.addPropertyChangeListener("icon", e -> copy.run());
-		icons.apply(holder, GoalIcons.ITEM + TOG_BOWL_ITEM, dim);
+		icons.apply(holder, GoalIcons.ITEM + ItemID.TOG_BOWL, dim);
 		copy.run();
 		return badge;
 	}

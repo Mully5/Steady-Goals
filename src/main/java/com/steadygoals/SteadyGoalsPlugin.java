@@ -58,6 +58,7 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
@@ -73,6 +74,7 @@ import net.runelite.client.util.Text;
  */
 @PluginDescriptor(
 	name = "Steady Goals",
+	internalName = "steady-goals",
 	description = "Split long goals into daily chores with due dates",
 	tags = {"goal", "daily", "task", "todo", "tracker", "planner", "kc", "tithe"}
 )
@@ -93,10 +95,6 @@ public class SteadyGoalsPlugin extends Plugin
 	@Inject
 	private TearsOfGuthix tears;
 
-	/**
-	 * The Skills tab (interface 320), for the "Add a goal to Steady Goals" right-click option.
-	 */
-	private static final int SKILLS_INTERFACE = 320;
 	private static final String ADD_GOAL_OPTION = "Add a goal to Steady Goals";
 
 	// Tears of Guthix tab contents, rebuilt on the client thread.
@@ -289,7 +287,7 @@ public class SteadyGoalsPlugin extends Plugin
 	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
 		// Skills tab: "View <col=ff981f>Attack</col> guide" gets an extra "Add a goal to Steady Goals" option.
-		if (WidgetUtil.componentToInterface(event.getActionParam1()) != SKILLS_INTERFACE
+		if (WidgetUtil.componentToInterface(event.getActionParam1()) != InterfaceID.STATS
 			|| !event.getOption().startsWith("View"))
 		{
 			return;

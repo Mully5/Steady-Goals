@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.List;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
@@ -48,10 +49,6 @@ public class TearsOfGuthix
 	 * Map region of the cave where the tears are collected.
 	 */
 	static final int TOG_REGION = 12948;
-	/**
-	 * Quest points (VarPlayer QUEST_POINTS).
-	 */
-	static final int QUEST_POINTS_VARP = 101;
 
 	static final String SKILL_KEY = "togSkill";
 	static final String VISIT_KEY = "togLastVisit";
@@ -133,7 +130,7 @@ public class TearsOfGuthix
 		// Remember the day and the XP / quest points, to measure the next 100k XP or 1 quest point from here.
 		set(VISIT_KEY, Long.toString(LocalDate.now().toEpochDay()));
 		set(XP_KEY, Long.toString(xp));
-		set(QP_KEY, Integer.toString(client.getVarpValue(QUEST_POINTS_VARP)));
+		set(QP_KEY, Integer.toString(client.getVarpValue(VarPlayerID.QP)));
 	}
 
 	/**
@@ -183,7 +180,7 @@ public class TearsOfGuthix
 		if (xpAtVisit >= 0 && qpAtVisit >= 0)
 		{
 			s.xpSince = Math.max(0, client.getOverallExperience() - xpAtVisit);
-			s.qpSince = (int) Math.max(0, client.getVarpValue(QUEST_POINTS_VARP) - qpAtVisit);
+			s.qpSince = (int) Math.max(0, client.getVarpValue(VarPlayerID.QP) - qpAtVisit);
 		}
 		if (chosen != null)
 		{

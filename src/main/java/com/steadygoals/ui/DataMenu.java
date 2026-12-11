@@ -29,10 +29,8 @@ import com.steadygoals.data.GoalStore;
 import com.steadygoals.data.SaveCodec;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.io.File;
+import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -41,13 +39,12 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.filechooser.FileNameExtensionFilter;
+import net.runelite.client.util.Filepath;
 
 /**
  * The panel's "..." menu: export goals to a file, import them, or restore an automatic backup.
@@ -90,28 +87,23 @@ final class DataMenu
 
 	private void exportToFile()
 	{
-		JFileChooser chooser = new JFileChooser();
-		chooser.setDialogTitle("Export goals");
-		chooser.setFileFilter(new FileNameExtensionFilter("Steady Goals backup (*.json)", "json"));
-		chooser.setSelectedFile(new File("steady-goals-" + LocalDate.now() + ".json"));
-		if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION)
+		Filepath file = pickFile(new Filepath.Chooser()
+			.setIsSave()
+			.setDialogTitle("Export goals")
+			.setFileName("steady-goals-" + LocalDate.now() + ".json"));
+		if (file == null)
 		{
 			return;
 		}
-		File file = chooser.getSelectedFile();
-		if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".json"))
-		{
-			file = new File(file.getParentFile(), file.getName() + ".json");
-		}
-		if (file.exists() && JOptionPane.showConfirmDialog(parent, file.getName() + " already exists. Replace it?",
+		if (file.exists() && JOptionPane.showConfirmDialog(parent, file.getFileName() + " already exists. Replace it?",
 			"Export goals", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
 		{
 			return;
 		}
 		try
 		{
-			Files.write(file.toPath(), plugin.exportJson().getBytes(StandardCharsets.UTF_8));
-			JOptionPane.showMessageDialog(parent, "Saved your goals to " + file.getName() + ".",
+			file.write(plugin.exportJson());
+			JOptionPane.showMessageDialog(parent, "Saved your goals to " + file.getFileName() + ".",
 				"Export goals", JOptionPane.INFORMATION_MESSAGE);
 		}
 		catch (IOException ex)
@@ -121,25 +113,51 @@ final class DataMenu
 		}
 	}
 
+	/**
+	 * Show a file dialog for Steady Goals backups (*.json). Returns null if cancelled.
+	 */
+	private Filepath pickFile(Filepath.Chooser chooser)
+	{
+		List<Filepath> picked = chooser
+			.setAcceptsFiles()
+			.addExtensionFilter("Steady Goals backup (*.json)", "json")
+			.setDefaultExtension("json")
+			.showDialog(parent);
+		return picked == null || picked.isEmpty() ? null : picked.get(0);
+	}
+
+	private static String readText(Filepath file) throws IOException
+	{
+		StringBuilder text = new StringBuilder();
+		char[] buf = new char[8192];
+		try (BufferedReader reader = file.openBufferedReader())
+		{
+			int n;
+			while ((n = reader.read(buf)) != -1)
+			{
+				text.append(buf, 0, n);
+			}
+		}
+		return text.toString();
+	}
+
 	private void importFromFile()
 	{
-		JFileChooser chooser = new JFileChooser();
-		chooser.setDialogTitle("Import goals");
-		chooser.setFileFilter(new FileNameExtensionFilter("Steady Goals backup (*.json)", "json"));
-		if (chooser.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION)
+		Filepath file = pickFile(new Filepath.Chooser()
+			.setIsOpen()
+			.setDialogTitle("Import goals"));
+		if (file == null)
 		{
 			return;
 		}
-		File file = chooser.getSelectedFile();
 		SaveCodec.SaveData data;
 		try
 		{
-			if (file.length() > MAX_IMPORT_BYTES)
+			if (file.size() > MAX_IMPORT_BYTES)
 			{
 				throw new IllegalArgumentException("That file is too big to be a Steady Goals backup.");
 			}
-			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-			data = plugin.parseImport(text);
+			data = plugin.parseImport(readText(file));
 		}
 		catch (IOException | IllegalArgumentException ex)
 		{
