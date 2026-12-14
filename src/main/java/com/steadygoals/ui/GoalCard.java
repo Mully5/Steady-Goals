@@ -24,6 +24,7 @@
  */
 package com.steadygoals.ui;
 
+import com.steadygoals.GameDaily;
 import com.steadygoals.SteadyGoalsConfig;
 import com.steadygoals.SteadyGoalsPlugin;
 import com.steadygoals.model.DailyPlan;
@@ -33,8 +34,10 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Overdue;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.quest.QuestData;
+import com.steadygoals.quest.QuestStates;
 import com.steadygoals.util.GoalText;
-import net.runelite.api.gameval.ItemID;
+import com.steadygoals.util.Search;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -51,6 +54,8 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.awt.image.RescaleOp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -67,6 +72,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.border.EmptyBorder;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -194,7 +200,9 @@ class GoalCard extends JPanel
 		addRow(column, titleRow(onToggleExpand));
 		if (!done || expanded || goal.archived)
 		{
-			JLabel description = description(goal.archived ? archivedText() : descriptionText());
+			String text = goal.archived ? archivedText() : descriptionText();
+			// One short line while collapsed (S2); the whole text, wrapped, once opened.
+			JLabel description = expanded ? description(text) : oneLine(Search.shorten(text), text);
 			onClick(description, onToggleExpand);
 			addRow(column, description);
 		}
@@ -385,7 +393,7 @@ class GoalCard extends JPanel
 			if (holder.getIcon() instanceof javax.swing.ImageIcon)
 			{
 				Image img = ((ImageIcon) holder.getIcon()).getImage();
-				badge.setIcon(new ImageIcon(img.getScaledInstance(TOG_BADGE, TOG_BADGE, Image.SCALE_SMOOTH)));
+				badge.setIcon(new ImageIcon(lighter(img)));
 			}
 		};
 		// The image may arrive later; copy it across (smaller) when it does.
@@ -393,6 +401,20 @@ class GoalCard extends JPanel
 		icons.apply(holder, GoalIcons.ITEM + ItemID.TOG_BOWL, dim);
 		copy.run();
 		return badge;
+	}
+
+	/**
+	 * The stone bowl is dark grey, like the cards: brighten it so it stands out.
+	 */
+	private static Image lighter(Image img)
+	{
+		BufferedImage out = new BufferedImage(TOG_BADGE, TOG_BADGE, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = out.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.drawImage(img, 0, 0, TOG_BADGE, TOG_BADGE, null);
+		g.dispose();
+		// Scale red, green and blue up and leave transparency alone.
+		return new RescaleOp(new float[]{1.7f, 1.7f, 1.7f, 1f}, new float[]{30f, 30f, 30f, 0f}, null).filter(out, null);
 	}
 
 	private JPanel titleRow(Runnable onToggleExpand)
@@ -438,6 +460,24 @@ class GoalCard extends JPanel
 		return label;
 	}
 
+	private JLabel oneLine(String shortText, String fullText)
+	{
+		JLabel label = new JLabel(shortText)
+		{
+			@Override
+			public String getToolTipText(MouseEvent e)
+			{
+				return getWidth() < getPreferredSize().width || !shortText.equals(fullText) ? fullText : null;
+			}
+		};
+		label.setToolTipText(fullText);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR.darker());
+		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		label.setComponentPopupMenu(menu);
+		return label;
+	}
+
 	private String descriptionText()
 	{
 		String text = mainDescription();
@@ -447,6 +487,11 @@ class GoalCard extends JPanel
 
 	private String mainDescription()
 	{
+		if (plan.isLocked() && goal.source.isQuestLike())
+		{
+			return GoalText.questState(goal) + ", " + goal.requiresDoneCount + " of " + goal.requiresCount
+				+ " requirements done";
+		}
 		if (plan.isLocked())
 		{
 			List<String> missing = ctx.missingRequirements(goal);
@@ -491,8 +536,29 @@ class GoalCard extends JPanel
 		{
 			return "Done when its requirements are done";
 		}
+		switch (goal.source)
+		{
+			case QUEST:
+			{
+				QuestData.Entry e = QuestData.get(goal.sourceKey);
+				String type = e != null && e.type == QuestData.Type.MINIQUEST ? "Miniquest" : "Quest";
+				return goal.target < QuestStates.FINISHED ? type + " (start it)" : type;
+			}
+			case DIARY:
+				return "Achievement diary";
+			case QUEST_POINTS:
+				return "Quest points";
+			case COMBAT_LEVEL:
+				return "Combat level " + goal.target;
+			default:
+				break;
+		}
 		String what = GoalText.tracks(goal.source, goal.sourceKey);
-		return goal.source == SourceType.SKILL_LEVEL ? what + " " + goal.targetLevel : what;
+		if (goal.source == SourceType.SKILL_LEVEL)
+		{
+			return what + " " + goal.targetLevel + (goal.boostable ? " (boostable)" : "");
+		}
+		return what;
 	}
 
 	private JLabel symbol(String text, String tooltip)
@@ -611,7 +677,23 @@ class GoalCard extends JPanel
 		if (goal.source == SourceType.GAME_DAILY)
 		{
 			String text = !goal.hasValue() ? "Log in to check" : plan.isDoneToday() ? "Done for today" : "Not done yet";
+			if (goal.hasValue() && !plan.isDoneToday() && GameDaily.KINGDOM_APPROVAL.name().equals(goal.sourceKey))
+			{
+				// The game only sends approval inside the kingdom, so show an estimate like RuneLite's Miscellania plugin.
+				text = goal.seenEpochDay <= 0 ? "Not done (visit Miscellania to check)"
+					: "Not done (approx. " + GameDaily.approvalPercent(goal.seenValue, goal.dayEpochDay - goal.seenEpochDay,
+					goal.royalTrouble) + "%)";
+			}
 			return plainBar(goal.hasValue() && plan.isDoneToday() ? 1 : 0, 1, fill, text);
+		}
+		if (goal.source.isQuestLike())
+		{
+			String text = plan.isComplete() ? GoalText.questState(goal) + "!" : GoalText.questState(goal);
+			if (!plan.isComplete() && goal.requiresCount > 0)
+			{
+				text += ", " + goal.requiresDoneCount + " / " + goal.requiresCount + " requirements done";
+			}
+			return plainBar(goal.hasValue() ? goal.currentValue : 0, Math.max(1, goal.target), fill, text);
 		}
 		if (goal.source == SourceType.COMPLETION)
 		{
@@ -686,7 +768,8 @@ class GoalCard extends JPanel
 	{
 		if (goal.kind == GoalKind.DEADLINE)
 		{
-			if (goal.hasValue() && goal.source != SourceType.COMPLETION && !plan.isFuture())
+			boolean simple = goal.source == SourceType.COMPLETION || goal.source.isQuestLike();
+			if (goal.hasValue() && !simple && !plan.isFuture())
 			{
 				addRow(body, overallBar());
 			}
@@ -695,7 +778,7 @@ class GoalCard extends JPanel
 			{
 				addRow(body, description(requiresText()));
 			}
-			if (goal.hasValue() && !plan.isComplete() && !plan.isFuture() && !plan.isLocked())
+			if (goal.hasValue() && !simple && !plan.isComplete() && !plan.isFuture() && !plan.isLocked())
 			{
 				addRow(body, withMenu(new HistoryChart(goal.history, goal.startEpochDay, goal.dayEpochDay,
 					plan.getTodayProgress(), plan.getBaseDaily(), category, amount(plan.getBaseDaily()) + unit())));

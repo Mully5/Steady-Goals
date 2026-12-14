@@ -27,16 +27,23 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Mark complete** on any goal, with Undo.
 - **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
 - **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next.
-- **Skills tab right-click:** "Add a goal to Steady Goals".
+- **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
+  are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
+  each sub-quest in its own group. Also **quest point** and **combat level** goals.
+- **Skills tab and Quest list right-click:** "Add a goal to Steady Goals".
+- **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
   A KC goal is the number of kills to get by the due date, like an XP gain.
 - **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress.
-- **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss or item.
+- **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss, game icon or item (untradeable items too).
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
 - Goals are saved separately for each account, with automatic daily backups. **...** lets you export goals to a file,
   import them again, or restore a backup. Saved goals that can't be read are never overwritten.
+
+Quest and diary requirements come from the [Quest Helper](https://github.com/Zoinkwiz/quest-helper) plugin's data
+(BSD 2-Clause, Copyright (c) 2020, Zoinkwiz), copied into this plugin; nothing is looked up online.
 
 This plugin only reads game information. It never clicks, types or acts in the game for you.
 

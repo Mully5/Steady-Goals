@@ -80,6 +80,11 @@ public class GoalDraft
 	public List<String> requires;
 
 	/**
+	 * Quests and diaries: also add every requirement that isn't met yet as a goal (new goals only).
+	 */
+	public boolean addRequirements;
+
+	/**
 	 * Groups created from the goal form, to add before the goal.
 	 */
 	public List<GoalGroup> newGroups = new ArrayList<>();

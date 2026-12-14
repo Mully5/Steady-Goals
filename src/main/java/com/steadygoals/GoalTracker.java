@@ -37,14 +37,19 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Links;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.quest.QuestData;
+import com.steadygoals.quest.QuestPlanner;
+import com.steadygoals.quest.QuestStates;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.KillCountParser;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -52,7 +57,10 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.Experience;
 import net.runelite.api.GameState;
+import net.runelite.api.Player;
 import net.runelite.api.Skill;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.chat.ChatColorType;
 import net.runelite.client.chat.ChatMessageBuilder;
 import net.runelite.client.chat.ChatMessageManager;
@@ -83,6 +91,11 @@ public class GoalTracker
 	 */
 	static final String CHAT_COMMANDS_KC_GROUP = "killcount";
 
+	/**
+	 * Map regions of the Kingdom of Miscellania, where the game sends the current approval.
+	 */
+	private static final int[] KINGDOM_REGIONS = {10044, 10300};
+
 	private final Client client;
 	private final ConfigManager configManager;
 	private final ChatMessageManager chatMessageManager;
@@ -98,6 +111,11 @@ public class GoalTracker
 	private String profileKey;
 	private boolean dirty;
 	private boolean uiDirty;
+	/**
+	 * Goes up when an account's goals load and after the login check, so the panel doesn't celebrate tasks that
+	 * were already done.
+	 */
+	private int generation;
 
 	@Inject
 	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
@@ -125,6 +143,12 @@ public class GoalTracker
 		Links.update(goals);
 		dirty = loaded.needsSave;
 		uiDirty = true;
+		generation++;
+	}
+
+	public synchronized int generation()
+	{
+		return generation;
 	}
 
 	/**
@@ -334,6 +358,11 @@ public class GoalTracker
 			g.resetClock = ResetClock.GAME_RESET;
 		}
 
+		if (g.source.isOneTimeOnly())
+		{
+			g.kind = GoalKind.DEADLINE;
+		}
+
 		if (g.source == SourceType.SKILL_LEVEL && g.kind == GoalKind.DAILY)
 		{
 			// "Levels per day" does not make sense; a daily skill goal is XP per day.
@@ -366,12 +395,83 @@ public class GoalTracker
 		}
 
 		goals.add(g);
+		if (g.source.isQuestLike() && draft.addRequirements)
+		{
+			if (loggedIn())
+			{
+				addRequirements(g);
+			}
+			else
+			{
+				// Can't see what's already done while logged out: add them at the next login.
+				g.pendingRequirements = true;
+			}
+		}
 		Links.update(goals);
 		// Do not announce something that was already done before the goal existed.
 		DailyPlan plan = DailyPlan.of(g, today);
 		g.notifiedToday = plan.isDoneToday();
 		g.notifiedComplete = plan.isComplete();
 		saveChange();
+	}
+
+	/**
+	 * Add a quest or diary goal's missing requirements as goals (logged in, client thread).
+	 */
+	private void addRequirements(Goal top)
+	{
+		top.pendingRequirements = false;
+		Map<String, Integer> states = new HashMap<>();
+		QuestPlanner.Facts facts = new QuestPlanner.Facts()
+		{
+			@Override
+			public int realLevel(Skill skill)
+			{
+				return client.getRealSkillLevel(skill);
+			}
+
+			@Override
+			public int questState(QuestData.Entry entry)
+			{
+				return states.computeIfAbsent(entry.key, k -> QuestStates.read(client, entry));
+			}
+
+			@Override
+			public int questPoints()
+			{
+				return client.getVarpValue(VarPlayerID.QP);
+			}
+
+			@Override
+			public int combatLevel()
+			{
+				Player player = client.getLocalPlayer();
+				return player == null ? 0 : player.getCombatLevel();
+			}
+		};
+		new QuestPlanner(goals, dayOrder.groupList(), facts, g -> initAdded(g, top)).plan(top);
+	}
+
+	/**
+	 * Set up a goal the planner made: no due date, same day reset as the goal it was added for.
+	 */
+	private void initAdded(Goal g, Goal top)
+	{
+		g.resetClock = top.resetClock;
+		long today = todayFor(g);
+		g.startEpochDay = today;
+		g.dayEpochDay = today;
+		g.endEpochDay = 0;
+		Long value = readCurrent(g, null);
+		if (value != null)
+		{
+			g.currentValue = value;
+			g.startValue = value;
+			g.dayStartValue = value;
+		}
+		DailyPlan plan = DailyPlan.of(g, today);
+		g.notifiedToday = plan.isDoneToday();
+		g.notifiedComplete = plan.isComplete();
 	}
 
 	/**
@@ -815,12 +915,123 @@ public class GoalTracker
 				}
 				continue;
 			}
-			Long value = GameValues.read(client, g);
-			if (value != null)
+			if (isKingdom(g))
 			{
-				applyValue(g, value);
+				applyValue(g, kingdomDone(g, client.getVarbitValue(VarbitID.MISC_APPROVAL)) ? 1 : 0);
+				continue;
+			}
+			Long value = GameValues.read(client, g);
+			if (value == null)
+			{
+				continue;
+			}
+			if (freshLogin && g.source == SourceType.GAME_DAILY && value == 0 && g.currentValue > 0
+				&& g.dayEpochDay == todayFor(g))
+			{
+				// Right after login the game may not have sent this task's varbit yet. Keep today's "done" until a
+				// real change arrives, so done tasks don't flicker back to not done.
+				continue;
+			}
+			applyValue(g, value);
+		}
+		boolean added = false;
+		for (Goal g : new ArrayList<>(goals))
+		{
+			if (!g.archived && g.pendingRequirements)
+			{
+				addRequirements(g);
+				added = true;
 			}
 		}
+		if (added)
+		{
+			saveChange();
+		}
+		if (freshLogin)
+		{
+			generation++;
+			uiDirty = true;
+		}
+	}
+
+	/**
+	 * Re-read quest, diary, quest point and combat level goals (polled: the game has no single event for these).
+	 * Call on a game tick or from the minute timer, not from inside another event.
+	 */
+	public synchronized void refreshQuests()
+	{
+		if (!loggedIn())
+		{
+			return;
+		}
+		QuestData.Entry royalTrouble = QuestData.get("ROYAL_TROUBLE");
+		for (Goal g : goals)
+		{
+			if (g.archived)
+			{
+				continue;
+			}
+			if (isKingdom(g) && royalTrouble != null)
+			{
+				boolean done = QuestStates.read(client, royalTrouble) == QuestStates.FINISHED;
+				if (g.royalTrouble != done)
+				{
+					g.royalTrouble = done;
+					changed();
+				}
+				continue;
+			}
+			if (g.source.isQuestLike() || g.source == SourceType.QUEST_POINTS || g.source == SourceType.COMBAT_LEVEL)
+			{
+				Long value = GameValues.read(client, g);
+				if (value != null)
+				{
+					applyValue(g, value);
+				}
+			}
+		}
+	}
+
+	private static boolean isKingdom(Goal g)
+	{
+		return g.source == SourceType.GAME_DAILY && GameDaily.KINGDOM_APPROVAL.name().equals(g.sourceKey);
+	}
+
+	/**
+	 * Miscellania approval only updates while you're in the kingdom, so the plugin remembers the value and the game
+	 * day it last changed. It counts as done only if it reached 100% today; on other days the card shows an estimate.
+	 */
+	private boolean kingdomDone(Goal g, int raw)
+	{
+		long today = todayFor(g);
+		boolean inKingdom = inKingdom();
+		if (raw > 0 && (raw != g.seenValue || (inKingdom && g.seenEpochDay != today)))
+		{
+			// Outside the kingdom the first value seen is from an unknown day.
+			boolean known = inKingdom || g.seenValue > 0;
+			g.seenValue = raw;
+			g.seenEpochDay = known ? today : 0;
+			changed();
+		}
+		return GameDaily.KINGDOM_APPROVAL.isDone(g.seenValue) && g.seenEpochDay == today;
+	}
+
+	private boolean inKingdom()
+	{
+		Player player = client.getLocalPlayer();
+		if (player == null || player.getWorldLocation() == null)
+		{
+			return false;
+		}
+		int region = player.getWorldLocation().getRegionID();
+		for (int r : KINGDOM_REGIONS)
+		{
+			if (r == region)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public synchronized void onSkillXp(Skill skill, int xp)
@@ -835,6 +1046,14 @@ public class GoalTracker
 				&& skill.name().equals(g.sourceKey))
 			{
 				applyValue(g, xp);
+			}
+			else if (g.source == SourceType.COMBAT_LEVEL)
+			{
+				Long level = GameValues.read(client, g);
+				if (level != null)
+				{
+					applyValue(g, level);
+				}
 			}
 		}
 	}
@@ -886,12 +1105,25 @@ public class GoalTracker
 			{
 				continue;
 			}
-			if (g.source == SourceType.GAME_DAILY)
+			if (isKingdom(g))
+			{
+				g.staleUntilRelog = false;
+				applyValue(g, kingdomDone(g, value) ? 1 : 0);
+			}
+			else if (g.source == SourceType.GAME_DAILY)
 			{
 				// A real change from the server, so the value is current again.
 				g.staleUntilRelog = false;
 				GameDaily daily = GameDaily.fromName(g.sourceKey);
 				applyValue(g, daily != null && daily.isDone(value) ? 1 : 0);
+			}
+			else if (g.source.isQuestLike())
+			{
+				QuestData.Entry entry = QuestData.get(g.sourceKey);
+				if (entry != null)
+				{
+					applyValue(g, QuestStates.fromVarbit(entry, value));
+				}
 			}
 			else
 			{
@@ -1149,6 +1381,11 @@ public class GoalTracker
 		{
 			g.target = 1;
 		}
+		else if (g.source.isQuestLike())
+		{
+			// Finished (2), or for "Start ..." goals, started (1).
+			g.target = Math.max(QuestStates.STARTED, Math.min(QuestStates.FINISHED, target));
+		}
 		else if (g.source == SourceType.SKILL_LEVEL && g.kind == GoalKind.DEADLINE)
 		{
 			int level = (int) Math.max(2, Math.min(Experience.MAX_REAL_LEVEL, target));
@@ -1183,7 +1420,15 @@ public class GoalTracker
 		{
 			return 0L;
 		}
-		return loggedIn() ? GameValues.read(client, g) : null;
+		if (!loggedIn())
+		{
+			return null;
+		}
+		if (isKingdom(g))
+		{
+			return kingdomDone(g, client.getVarbitValue(VarbitID.MISC_APPROVAL)) ? 1L : 0L;
+		}
+		return GameValues.read(client, g);
 	}
 
 	private Goal find(String id)

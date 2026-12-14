@@ -32,6 +32,7 @@ import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.TogStatus;
+import com.steadygoals.quest.QuestData;
 import com.steadygoals.ui.SteadyGoalsPanel;
 import com.steadygoals.util.KillCountParser;
 import java.awt.image.BufferedImage;
@@ -51,6 +52,8 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -58,7 +61,6 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
@@ -107,6 +109,10 @@ public class SteadyGoalsPlugin extends Plugin
 	// Only touched on the client thread.
 	private boolean refreshOnNextTick;
 	private boolean freshLogin;
+	/**
+	 * Quest points changed (a quest was probably finished): re-read quest goals on the next tick.
+	 */
+	private boolean questsChanged;
 
 	@Provides
 	SteadyGoalsConfig provideConfig(ConfigManager configManager)
@@ -195,6 +201,12 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.sendReminders();
 			freshLogin = false;
 			togTicks = 0;
+			questsChanged = false;
+		}
+		else if (questsChanged)
+		{
+			questsChanged = false;
+			tracker.refreshQuests();
 		}
 		boolean visited = tears.onGameTick();
 		// The Tears of Guthix tab follows your XP, so rebuild it now and then (every 10 ticks, about 6 seconds).
@@ -232,9 +244,16 @@ public class SteadyGoalsPlugin extends Plugin
 				tracker.onVarbitChanged(varbitId, event.getValue());
 			}
 		}
-		else if (tracker.watchesVarp(event.getVarpId()))
+		else
 		{
-			tracker.onVarpChanged(event.getVarpId(), event.getValue());
+			if (event.getVarpId() == VarPlayerID.QP)
+			{
+				questsChanged = true;
+			}
+			if (tracker.watchesVarp(event.getVarpId()))
+			{
+				tracker.onVarpChanged(event.getVarpId(), event.getValue());
+			}
 		}
 	}
 
@@ -286,9 +305,23 @@ public class SteadyGoalsPlugin extends Plugin
 	@Subscribe
 	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
+		int iface = WidgetUtil.componentToInterface(event.getActionParam1());
+		if (iface == InterfaceID.QUESTLIST && "Read journal:".equals(event.getOption()))
+		{
+			// Quest list: "Read journal: <quest>" gets an extra "Add a goal to Steady Goals" option.
+			QuestData.Entry quest = QuestData.byName(Text.removeTags(event.getTarget()));
+			if (quest != null)
+			{
+				client.createMenuEntry(-1)
+					.setOption(ADD_GOAL_OPTION)
+					.setTarget(event.getTarget())
+					.setType(MenuAction.RUNELITE)
+					.onClick(e -> openAddQuestGoal(quest));
+			}
+			return;
+		}
 		// Skills tab: "View <col=ff981f>Attack</col> guide" gets an extra "Add a goal to Steady Goals" option.
-		if (WidgetUtil.componentToInterface(event.getActionParam1()) != InterfaceID.STATS
-			|| !event.getOption().startsWith("View"))
+		if (iface != InterfaceID.STATS || !event.getOption().startsWith("View"))
 		{
 			return;
 		}
@@ -328,12 +361,28 @@ public class SteadyGoalsPlugin extends Plugin
 		});
 	}
 
+	private void openAddQuestGoal(QuestData.Entry quest)
+	{
+		SteadyGoalsPanel p = panel;
+		NavigationButton button = navButton;
+		if (p == null || button == null)
+		{
+			return;
+		}
+		SwingUtilities.invokeLater(() ->
+		{
+			clientToolbar.openPanel(button);
+			p.addGoalForQuest(quest);
+		});
+	}
+
 	@Schedule(period = 1, unit = ChronoUnit.MINUTES)
 	public void minuteTick()
 	{
 		clientThread.invokeLater(() ->
 		{
 			tracker.rolloverAll();
+			tracker.refreshQuests();
 			tracker.sendReminders();
 			tracker.save();
 			if (tracker.consumeUiDirty())
@@ -483,7 +532,8 @@ public class SteadyGoalsPlugin extends Plugin
 		List<GoalGroup> groups = tracker.getGroups();
 		DataStatus status = tracker.dataStatus();
 		TogStatus tog = togStatus;
-		SwingUtilities.invokeLater(() -> p.rebuild(loaded, goals, order, groups, status, tog));
+		int generation = tracker.generation();
+		SwingUtilities.invokeLater(() -> p.rebuild(loaded, generation, goals, order, groups, status, tog));
 	}
 
 	// ---------------------------------------------------------------- data safety (called from Swing)

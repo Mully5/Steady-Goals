@@ -166,6 +166,29 @@ public class Goal
 	public List<String> requires = new ArrayList<>();
 
 	/**
+	 * Skill level goals added as a quest or diary requirement that can be met with a boost.
+	 */
+	public boolean boostable;
+
+	/**
+	 * A quest or diary goal whose missing requirements are added as goals at the next login (it was made while
+	 * logged out, when the plugin can't see what's already done).
+	 */
+	public boolean pendingRequirements;
+
+	/**
+	 * Game dailies that follow a slowly changing number (Miscellania approval): the last value seen change, and the
+	 * game day it changed (0 = not seen change yet).
+	 */
+	public int seenValue;
+	public long seenEpochDay;
+
+	/**
+	 * Miscellania approval only: Royal Trouble is finished, so approval drops more slowly.
+	 */
+	public boolean royalTrouble;
+
+	/**
 	 * Day the "due tomorrow" reminder was sent, and whether the overdue reminder was sent.
 	 */
 	public long remindedDueDay;
@@ -301,6 +324,11 @@ public class Goal
 		g.requires = new ArrayList<>(requiredIds());
 		g.remindedDueDay = remindedDueDay;
 		g.remindedOverdue = remindedOverdue;
+		g.boostable = boostable;
+		g.pendingRequirements = pendingRequirements;
+		g.seenValue = seenValue;
+		g.seenEpochDay = seenEpochDay;
+		g.royalTrouble = royalTrouble;
 		g.locked = locked;
 		g.requirementsDone = requirementsDone;
 		g.requiresDoneCount = requiresDoneCount;

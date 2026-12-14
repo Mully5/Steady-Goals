@@ -45,6 +45,10 @@ final class CardContext
 	final SteadyGoalsPlugin plugin;
 	final GoalIcons icons;
 	final ItemManager itemManager;
+	/**
+	 * All item names for the icon picker, or null (tradeable items only).
+	 */
+	ItemNames itemNames;
 	final List<Goal> allGoals;
 	final List<GoalGroup> groups;
 	final Map<String, String> groupNames = new HashMap<>();

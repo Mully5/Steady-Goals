@@ -24,6 +24,7 @@
  */
 package com.steadygoals.ui;
 
+import com.steadygoals.util.Search;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -109,7 +110,7 @@ final class ChecklistDialog
 					});
 					return b;
 				});
-				if (text.isEmpty() || c.name.toLowerCase(Locale.ROOT).contains(text))
+				if (Search.matches(c.name, text))
 				{
 					box.setAlignmentX(Component.LEFT_ALIGNMENT);
 					list.add(box);

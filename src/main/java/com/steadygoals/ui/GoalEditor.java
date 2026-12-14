@@ -33,6 +33,7 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Links;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.quest.QuestData;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.OsrsFormat;
 import java.awt.BorderLayout;
@@ -92,6 +93,9 @@ final class GoalEditor
 	private final SearchableComboBox<String> bossBox = new SearchableComboBox<>(Arrays.asList(BOSSES), true);
 	private final SearchableComboBox<GameDaily> dailyBox = new SearchableComboBox<>(Arrays.asList(GameDaily.values()), false);
 	private final SearchableComboBox<PointSystem> pointsBox = new SearchableComboBox<>(Arrays.asList(PointSystem.values()), false);
+	private final SearchableComboBox<QuestData.Entry> questBox = new SearchableComboBox<>(QuestData.list(false), false);
+	private final SearchableComboBox<QuestData.Entry> diaryBox = new SearchableComboBox<>(QuestData.list(true), false);
+	private final JCheckBox addRequirements = new JCheckBox("Add missing requirements as goals", true);
 	private final JComboBox<GoalKind> kindBox = new JComboBox<>(GoalKind.values());
 	private final JTextField targetField = new JTextField(10);
 	private final JTextField currentField = new JTextField(10);
@@ -110,6 +114,9 @@ final class GoalEditor
 	private final JComponent[] bossRow;
 	private final JComponent[] dailyRow;
 	private final JComponent[] pointsRow;
+	private final JComponent[] questRow;
+	private final JComponent[] diaryRow;
+	private final JComponent[] addRequirementsRow;
 	private final JComponent[] kindRow;
 	private final JComponent[] targetRow;
 	private final JComponent[] currentRow;
@@ -159,6 +166,10 @@ final class GoalEditor
 		 * Made from the Tears of Guthix tab.
 		 */
 		boolean tog;
+		/**
+		 * Quest or diary to pick (QuestData key).
+		 */
+		String questKey;
 	}
 
 	private GoalEditor(Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
@@ -182,6 +193,11 @@ final class GoalEditor
 		bossRow = addRow("Boss", bossBox);
 		dailyRow = addRow("Task", dailyBox);
 		pointsRow = addRow("Points", pointsBox);
+		questRow = addRow("Quest", questBox);
+		diaryRow = addRow("Diary", diaryBox);
+		addRequirementsRow = addRow(new JLabel(""), addRequirements);
+		addRequirements.setToolTipText("<html>Adds every skill level, quest, quest point and combat level requirement you<br>"
+			+ "haven't met yet as goals this one requires, the whole chain down, in a group named after it.</html>");
 		kindRow = addRow("Repeat", kindBox);
 		targetRow = addRow(targetLabel, targetField);
 		currentRow = addRow(currentLabel, currentField);
@@ -207,6 +223,8 @@ final class GoalEditor
 		bossBox.addActionListener(e -> updateIcon());
 		dailyBox.addActionListener(e -> updateIcon());
 		pointsBox.addActionListener(e -> updateIcon());
+		questBox.addActionListener(e -> updateIcon());
+		diaryBox.addActionListener(e -> updateIcon());
 
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
@@ -217,10 +235,13 @@ final class GoalEditor
 
 		if (existing == null)
 		{
-			skillBox.select(skillBox.getItemAt(0));
-			bossBox.select("");
-			dailyBox.select(dailyBox.getItemAt(0));
-			pointsBox.select(pointsBox.getItemAt(0));
+			// Nothing is picked until you choose (click a box to see the whole list, or type to narrow it).
+			skillBox.select(null);
+			bossBox.select(null);
+			dailyBox.select(null);
+			pointsBox.select(null);
+			questBox.select(null);
+			diaryBox.select(null);
 			// New goals reset at local midnight; only game dailies (and Tears of Guthix tasks) use the game reset.
 			resetBox.setSelectedItem(ResetClock.LOCAL_MIDNIGHT);
 			setDue(null);
@@ -379,6 +400,12 @@ final class GoalEditor
 			case POINTS:
 				pointsBox.select(PointSystem.fromName(g.sourceKey));
 				break;
+			case QUEST:
+				questBox.select(QuestData.get(g.sourceKey));
+				break;
+			case DIARY:
+				diaryBox.select(QuestData.get(g.sourceKey));
+				break;
 			default:
 				break;
 		}
@@ -419,6 +446,8 @@ final class GoalEditor
 		bossBox.setEnabled(false);
 		dailyBox.setEnabled(false);
 		pointsBox.setEnabled(false);
+		questBox.setEnabled(false);
+		diaryBox.setEnabled(false);
 		kindBox.setEnabled(false);
 		startTomorrow.setEnabled(false);
 	}
@@ -430,7 +459,9 @@ final class GoalEditor
 		GoalKind kind = (GoalKind) kindBox.getSelectedItem();
 		boolean gameDaily = source == SourceType.GAME_DAILY;
 		boolean completion = source == SourceType.COMPLETION;
-		if (completion && kind != GoalKind.DEADLINE)
+		boolean oneTime = source != null && source.isOneTimeOnly();
+		boolean questLike = source != null && source.isQuestLike();
+		if (oneTime && kind != GoalKind.DEADLINE)
 		{
 			kindBox.setSelectedItem(GoalKind.DEADLINE);
 			return;
@@ -441,8 +472,11 @@ final class GoalEditor
 		setRowVisible(bossRow, source == SourceType.BOSS_KC);
 		setRowVisible(dailyRow, gameDaily);
 		setRowVisible(pointsRow, source == SourceType.POINTS);
-		setRowVisible(kindRow, !gameDaily && !completion);
-		setRowVisible(targetRow, !gameDaily && !completion);
+		setRowVisible(questRow, source == SourceType.QUEST);
+		setRowVisible(diaryRow, source == SourceType.DIARY);
+		setRowVisible(addRequirementsRow, questLike && existing == null);
+		setRowVisible(kindRow, !gameDaily && !oneTime);
+		setRowVisible(targetRow, !gameDaily && !completion && !questLike);
 		setRowVisible(currentRow, source == SourceType.BOSS_KC || source == SourceType.MANUAL);
 		setRowVisible(daysRow, deadline);
 		setRowVisible(dueRow, deadline);
@@ -490,6 +524,10 @@ final class GoalEditor
 				return "Kills to get";
 			case POINTS:
 				return "Points goal";
+			case QUEST_POINTS:
+				return "Quest points goal";
+			case COMBAT_LEVEL:
+				return "Target combat level";
 			default:
 				return "Target";
 		}
@@ -516,12 +554,24 @@ final class GoalEditor
 		{
 			return "Pick or type a boss name, as it appears in the kill count chat message.";
 		}
+		if (source == SourceType.QUEST && questBox.selectedValue() == null)
+		{
+			return "Pick a quest or miniquest from the list.";
+		}
+		if (source == SourceType.DIARY && diaryBox.selectedValue() == null)
+		{
+			return "Pick an achievement diary tier from the list.";
+		}
 		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
 		if (deadline && !daysField.getText().trim().isEmpty() && parseDays() == null)
 		{
 			return "Number of days must be a whole number from 1 to 3650, or left blank for no due date.";
 		}
 		boolean dated = deadline && dueDate != null;
+		if (source != null && source.isQuestLike())
+		{
+			return dated && dueDate.isBefore(startDay()) ? "The due date can't be before today." : null;
+		}
 		if (source == SourceType.COMPLETION)
 		{
 			if (requireIds.isEmpty())
@@ -538,6 +588,10 @@ final class GoalEditor
 		if (source == SourceType.SKILL_LEVEL && deadline && (target < 2 || target > Experience.MAX_REAL_LEVEL))
 		{
 			return "Target level must be between 2 and 99.";
+		}
+		if (source == SourceType.COMBAT_LEVEL && (target < 4 || target > 126))
+		{
+			return "Target combat level must be between 4 and 126.";
 		}
 		String current = currentField.getText().trim();
 		if (currentRow[1].isVisible() && !current.isEmpty() && OsrsFormat.parse(current) == null)
@@ -581,6 +635,16 @@ final class GoalEditor
 
 		Long target = OsrsFormat.parse(targetField.getText());
 		d.target = target == null || d.source == SourceType.COMPLETION ? 1 : target;
+		if (d.source.isQuestLike())
+		{
+			// Finished. ("Start ..." goals are only made as requirements.)
+			d.target = existing != null ? existing.target : 2;
+			d.addRequirements = existing == null && addRequirements.isSelected();
+		}
+		if (d.source.isOneTimeOnly())
+		{
+			d.kind = GoalKind.DEADLINE;
+		}
 		// XP and KC due-date goals are amounts to gain from now ("+50 KC by Friday"), not totals.
 		d.targetIsGain = (d.source == SourceType.SKILL_XP || d.source == SourceType.BOSS_KC) && d.kind == GoalKind.DEADLINE;
 
@@ -615,6 +679,10 @@ final class GoalEditor
 				return pointsBox.selectedValue() == null ? "" : pointsBox.selectedValue().name();
 			case GAME_DAILY:
 				return dailyBox.selectedValue() == null ? "" : dailyBox.selectedValue().name();
+			case QUEST:
+				return questBox.selectedValue() == null ? "" : questBox.selectedValue().key;
+			case DIARY:
+				return diaryBox.selectedValue() == null ? "" : diaryBox.selectedValue().key;
 			default:
 				return "";
 		}
@@ -647,7 +715,7 @@ final class GoalEditor
 		{
 			return;
 		}
-		String picked = IconPicker.show(form, icons, itemManager, shownIcon());
+		String picked = IconPicker.show(form, icons, itemManager, ctx == null ? null : ctx.itemNames, shownIcon());
 		if (picked == null)
 		{
 			return;
@@ -675,6 +743,16 @@ final class GoalEditor
 				return GameDaily.fromName(d.sourceKey).toString();
 			case COMPLETION:
 				return "All requirements done";
+			case QUEST:
+			case DIARY:
+			{
+				QuestData.Entry e = QuestData.get(d.sourceKey);
+				return e == null ? "Goal" : e.type == QuestData.Type.DIARY ? e.name + " diary" : e.name;
+			}
+			case QUEST_POINTS:
+				return d.target + " quest points";
+			case COMBAT_LEVEL:
+				return "Combat level " + d.target;
 			default:
 				return "Goal";
 		}
@@ -720,6 +798,11 @@ final class GoalEditor
 					skillBox.select(item);
 				}
 			}
+		}
+		if (p.questKey != null)
+		{
+			QuestData.Entry e = QuestData.get(p.questKey);
+			(e != null && e.type == QuestData.Type.DIARY ? diaryBox : questBox).select(e);
 		}
 		if (p.target != null)
 		{

@@ -24,6 +24,7 @@
  */
 package com.steadygoals.ui;
 
+import com.steadygoals.util.Search;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -34,8 +35,9 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 /**
- * A drop-down sorted A to Z that filters as you type: click it, start typing, and only
- * matching entries stay in the list.
+ * A drop-down sorted A to Z that filters as you type. Clicking the box opens the whole list (with the current choice
+ * highlighted and its text selected, so typing replaces it); typing narrows the list, short names included
+ * ("rc" finds Runecraft, see {@link Search}).
  */
 class SearchableComboBox<T> extends JComboBox<Object>
 {
@@ -64,11 +66,39 @@ class SearchableComboBox<T> extends JComboBox<Object>
 			{
 				if (isEnabled() && !isPopupVisible())
 				{
-					showPopup();
+					showWholeList();
 				}
 			}
 		});
 		Ui.onTextChange(editor, this::scheduleFilter);
+	}
+
+	/**
+	 * Show every entry again, keep the current choice highlighted, and select the text so typing starts afresh.
+	 */
+	private void showWholeList()
+	{
+		Object current = selectedValue();
+		String text = editor.getText();
+		updating = true;
+		try
+		{
+			setModel(new DefaultComboBoxModel<>(items.toArray()));
+			setSelectedItem(current != null ? current : null);
+			editor.setText(current != null ? current.toString() : text);
+		}
+		finally
+		{
+			updating = false;
+		}
+		SwingUtilities.invokeLater(() ->
+		{
+			editor.selectAll();
+			if (isShowing())
+			{
+				showPopup();
+			}
+		});
 	}
 
 	private void scheduleFilter()
@@ -86,11 +116,10 @@ class SearchableComboBox<T> extends JComboBox<Object>
 			return;
 		}
 		String text = editor.getText();
-		String needle = text.trim().toLowerCase(Locale.ROOT);
 		List<Object> matches = new ArrayList<>();
 		for (T item : items)
 		{
-			if (item.toString().toLowerCase(Locale.ROOT).contains(needle))
+			if (Search.matches(item.toString(), text))
 			{
 				matches.add(item);
 			}

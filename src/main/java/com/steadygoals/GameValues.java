@@ -26,12 +26,17 @@ package com.steadygoals;
 
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.quest.QuestData;
+import com.steadygoals.quest.QuestStates;
 import net.runelite.api.Client;
+import net.runelite.api.Player;
 import net.runelite.api.Skill;
+import net.runelite.api.gameval.VarPlayerID;
 
 /**
- * Where in the game each kind of goal reads its value: skill XP, a points varp or varbit, or a game daily's varbit.
- * Boss KC and manual goals don't read from here. Call {@link #read} on the client thread.
+ * Where in the game each kind of goal reads its value: skill XP, a points varp or varbit, a game daily's varbit,
+ * quest and diary progress, quest points or combat level. Boss KC and manual goals don't read from here.
+ * Call {@link #read} on the client thread, outside other scripts (quest progress runs a game script).
  */
 final class GameValues
 {
@@ -75,6 +80,19 @@ final class GameValues
 				}
 				return daily.isDone(client.getVarbitValue(daily.getVarbitId())) ? 1L : 0L;
 			}
+			case QUEST:
+			case DIARY:
+			{
+				QuestData.Entry entry = QuestData.get(g.sourceKey);
+				return entry == null ? null : (long) QuestStates.read(client, entry);
+			}
+			case QUEST_POINTS:
+				return (long) client.getVarpValue(VarPlayerID.QP);
+			case COMBAT_LEVEL:
+			{
+				Player player = client.getLocalPlayer();
+				return player == null ? null : (long) player.getCombatLevel();
+			}
 			default:
 				return null;
 		}
@@ -85,6 +103,10 @@ final class GameValues
 	 */
 	static int varpFor(Goal g)
 	{
+		if (g.source == SourceType.QUEST_POINTS)
+		{
+			return VarPlayerID.QP;
+		}
 		if (g.source == SourceType.POINTS)
 		{
 			PointSystem points = PointSystem.fromName(g.sourceKey);
@@ -107,6 +129,12 @@ final class GameValues
 		{
 			GameDaily daily = GameDaily.fromName(g.sourceKey);
 			return daily == null ? -1 : daily.getVarbitId();
+		}
+		if (g.source == SourceType.DIARY || g.source == SourceType.QUEST)
+		{
+			// Diaries (and quests without a quest id) are a plain varbit; other quests are polled.
+			QuestData.Entry entry = QuestData.get(g.sourceKey);
+			return entry == null || entry.questId >= 0 ? -1 : entry.varbit;
 		}
 		return -1;
 	}

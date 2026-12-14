@@ -30,6 +30,7 @@ import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.model.TogStatus;
 import com.steadygoals.util.OsrsFormat;
+import com.steadygoals.util.Search;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -44,10 +45,13 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import net.runelite.api.Skill;
@@ -67,12 +71,14 @@ final class TogView
 	private final SteadyGoalsPlugin plugin;
 	private final boolean canCreate;
 	private final Consumer<GoalEditor.Preset> openEditor;
+	private final GoalIcons icons;
 	private final JPanel box = new JPanel();
 	private final long today = LocalDate.now().toEpochDay();
 
-	private TogView(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, boolean canCreate,
+	private TogView(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons, boolean canCreate,
 		Consumer<GoalEditor.Preset> openEditor)
 	{
+		this.icons = icons;
 		this.tog = tog;
 		this.config = config;
 		this.plugin = plugin;
@@ -84,10 +90,10 @@ final class TogView
 	 * @param canCreate  whether "Create task?" is enabled (logged in and the data isn't read-only)
 	 * @param openEditor opens the add form with a preset
 	 */
-	static JComponent build(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, boolean canCreate,
-		Consumer<GoalEditor.Preset> openEditor)
+	static JComponent build(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons,
+		boolean canCreate, Consumer<GoalEditor.Preset> openEditor)
 	{
-		return new TogView(tog, config, plugin, canCreate, openEditor).build();
+		return new TogView(tog, config, plugin, icons, canCreate, openEditor).build();
 	}
 
 	private JComponent build()
@@ -121,6 +127,19 @@ final class TogView
 				skillBox.setSelectedItem(c);
 			}
 		}
+		// Each skill's small icon beside its name.
+		skillBox.setRenderer(new DefaultListCellRenderer()
+		{
+			@Override
+			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+				boolean focus)
+			{
+				JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
+				SkillChoice c = (SkillChoice) value;
+				label.setIcon(c == null || c.skill == null ? null : skillIcon(c.skill));
+				return label;
+			}
+		});
 		skillBox.addActionListener(e ->
 		{
 			SkillChoice c = (SkillChoice) skillBox.getSelectedItem();
@@ -204,7 +223,17 @@ final class TogView
 			JButton create = Ui.smallButton("Create task?", "Add a goal to gain this XP by the day before your next visit");
 			create.setEnabled(canCreate);
 			create.addActionListener(e -> createTask(gap));
-			add(row(plain(gap.label + " +" + OsrsFormat.amount(gap.xp, true)), create, BorderLayout.EAST));
+			JLabel label = plain(Search.shorten(gap.label) + " +" + OsrsFormat.amount(gap.xp, true));
+			try
+			{
+				label.setIcon(skillIcon(Skill.valueOf(gap.skill)));
+				label.setIconTextGap(4);
+			}
+			catch (IllegalArgumentException ex)
+			{
+				// not a skill name: no icon
+			}
+			add(row(label, create, BorderLayout.EAST));
 		}
 	}
 
@@ -228,6 +257,11 @@ final class TogView
 		preset.name = gap.label + " +" + OsrsFormat.amount(gap.xp, true) + " XP";
 		preset.tog = true;
 		openEditor.accept(preset);
+	}
+
+	private Icon skillIcon(Skill skill)
+	{
+		return icons == null ? null : icons.smallSkill(skill);
 	}
 
 	private void add(Component c)

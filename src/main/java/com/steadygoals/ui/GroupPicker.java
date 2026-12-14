@@ -25,6 +25,7 @@
 package com.steadygoals.ui;
 
 import com.steadygoals.model.GoalGroup;
+import com.steadygoals.util.Search;
 import java.awt.Component;
 import java.util.List;
 import java.util.Locale;
@@ -65,7 +66,7 @@ final class GroupPicker
 			String text = search.getText().trim().toLowerCase(Locale.ROOT);
 			for (GoalGroup g : groups)
 			{
-				if (!text.isEmpty() && !g.name.toLowerCase(Locale.ROOT).contains(text))
+				if (!Search.matches(g.name, text))
 				{
 					continue;
 				}

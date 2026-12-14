@@ -36,6 +36,7 @@ import com.steadygoals.model.HomeFilter;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.model.TaskOrder;
 import com.steadygoals.model.TogStatus;
+import com.steadygoals.quest.QuestData;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -129,12 +130,14 @@ public class SteadyGoalsPanel extends PluginPanel
 	private boolean active;
 
 	private boolean lastLoaded;
+	private int lastGeneration;
 	private List<Goal> lastGoals = new ArrayList<>();
 	private List<String> lastOrder = new ArrayList<>();
 	private List<GoalGroup> lastGroups = new ArrayList<>();
 	private DataStatus lastStatus = DataStatus.OK;
 	private TogStatus lastTog = new TogStatus();
 	private CardContext ctx;
+	private ItemNames itemNames;
 
 	@Inject
 	SteadyGoalsPanel(SteadyGoalsConfig config, GoalIcons icons, ItemManager itemManager)
@@ -271,14 +274,22 @@ public class SteadyGoalsPanel extends PluginPanel
 		active = false;
 	}
 
-	public void rebuild(boolean loaded, List<Goal> goals, List<String> order, List<GoalGroup> groups, DataStatus status,
-		TogStatus tog)
+	@Inject
+	void setItemNames(ItemNames itemNames)
 	{
-		if (loaded != lastLoaded)
+		this.itemNames = itemNames;
+	}
+
+	public void rebuild(boolean loaded, int generation, List<Goal> goals, List<String> order, List<GoalGroup> groups,
+		DataStatus status, TogStatus tog)
+	{
+		if (loaded != lastLoaded || generation != lastGeneration)
 		{
-			// New account or logged out: start the celebration state afresh.
+			// New account, logged out, or just logged in: start the celebration state afresh, so tasks that were
+			// already done don't celebrate again.
 			celebrations.reset();
 		}
+		lastGeneration = generation;
 		lastLoaded = loaded;
 		lastGoals = goals == null ? new ArrayList<>() : goals;
 		lastOrder = order == null ? new ArrayList<>() : order;
@@ -302,6 +313,23 @@ public class SteadyGoalsPanel extends PluginPanel
 		GoalEditor.Preset preset = new GoalEditor.Preset();
 		preset.source = SourceType.SKILL_XP;
 		preset.skill = skill;
+		openEditor(preset);
+	}
+
+	/**
+	 * Called from the quest list right-click: open the add form with that quest picked.
+	 */
+	public void addGoalForQuest(QuestData.Entry quest)
+	{
+		if (!lastLoaded || lastStatus.readOnly)
+		{
+			return;
+		}
+		homeTab.setSelected(true);
+		redraw();
+		GoalEditor.Preset preset = new GoalEditor.Preset();
+		preset.source = quest.type == QuestData.Type.DIARY ? SourceType.DIARY : SourceType.QUEST;
+		preset.questKey = quest.key;
 		openEditor(preset);
 	}
 
@@ -332,6 +360,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		if (ctx == null)
 		{
 			ctx = new CardContext(config, plugin, icons, itemManager, lastGoals, lastGroups);
+			ctx.itemNames = itemNames;
 		}
 		return ctx;
 	}
@@ -383,7 +412,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		}
 		else if (tab == Tab.TOG)
 		{
-			list.add(TogView.build(lastTog, config, plugin, !lastStatus.readOnly, this::openEditor));
+			list.add(TogView.build(lastTog, config, plugin, icons, !lastStatus.readOnly, this::openEditor));
 		}
 		else if (tab == Tab.ARCHIVE)
 		{

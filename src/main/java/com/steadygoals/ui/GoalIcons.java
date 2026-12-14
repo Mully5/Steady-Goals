@@ -43,6 +43,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Skill;
+import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
@@ -71,6 +72,47 @@ public class GoalIcons
 	private static final String SKILL = "skill:";
 	private static final String BOSS = "boss:";
 	static final String ITEM = "item:";
+	private static final String SPRITE = "sprite:";
+
+	/**
+	 * Game interface icons offered in the icon picker's Icons tab.
+	 */
+	public enum GameIcon
+	{
+		QUESTS("Quests", SpriteID.SideIcons.QUEST),
+		ACHIEVEMENT_DIARIES("Achievement diaries", SpriteID.SideIcons.ACHIEVEMENT_DIARIES),
+		COMBAT("Combat", SpriteID.SideIcons.COMBAT),
+		STATS("Stats", SpriteID.SideIcons.STATS),
+		INVENTORY("Inventory", SpriteID.SideIcons.INVENTORY),
+		EQUIPMENT("Equipment", SpriteID.SideIcons.EQUIPMENT),
+		MAGIC("Magic", SpriteID.SideIcons.MAGIC),
+		ANCIENT_MAGICKS("Ancient Magicks", SpriteID.SideIcons.SPELLBOOK_ANCIENT_MAGICKS),
+		LUNAR("Lunar spells", SpriteID.SideIcons.SPELLBOOK_LUNAR),
+		ARCEUUS("Arceuus spells", SpriteID.SideIcons.SPELLBOOK_ARCEUUS),
+		MINIGAMES("Minigames", SpriteID.SideIcons.MINIGAMES),
+		RAIDING_PARTY("Raiding party", SpriteID.SideIcons.RAIDING_PARTY),
+		KOUREND("Kourend", SpriteID.SideIcons.KOUREND),
+		HOUSE("House", SpriteID.SideIcons.HOUSE),
+		FRIENDS_CHAT("Friends chat", SpriteID.SideIcons.FRIENDS_CHAT),
+		EMOTES("Emotes", SpriteID.SideIcons.EMOTES),
+		MUSIC("Music", SpriteID.SideIcons.MUSIC),
+		OPTIONS("Settings", SpriteID.SideIcons.OPTIONS);
+
+		private final String label;
+		private final int spriteId;
+
+		GameIcon(String label, int spriteId)
+		{
+			this.label = label;
+			this.spriteId = spriteId;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
 
 	private final SkillIconManager skillIconManager;
 	private final SpriteManager spriteManager;
@@ -133,9 +175,25 @@ public class GoalIcons
 				GameDaily d = GameDaily.fromName(sourceKey);
 				return d == null ? null : ITEM + d.getIconItemId();
 			}
+			case "QUEST":
+			case "QUEST_POINTS":
+				return sprite(GameIcon.QUESTS);
+			case "DIARY":
+				return sprite(GameIcon.ACHIEVEMENT_DIARIES);
+			case "COMBAT_LEVEL":
+				return sprite(GameIcon.COMBAT);
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * The game's small skill icon (as in the Skills tab), or null if it isn't available.
+	 */
+	public ImageIcon smallSkill(Skill skill)
+	{
+		BufferedImage img = skillIconManager.getSkillImage(skill, true);
+		return img == null ? null : new ImageIcon(img);
 	}
 
 	public static String skill(Skill skill)
@@ -151,6 +209,11 @@ public class GoalIcons
 	public static String item(int itemId)
 	{
 		return ITEM + itemId;
+	}
+
+	public static String sprite(GameIcon icon)
+	{
+		return SPRITE + icon.name();
 	}
 
 	/**
@@ -239,6 +302,12 @@ public class GoalIcons
 			{
 				HiscoreSkill boss = HiscoreSkill.valueOf(ref.substring(BOSS.length()));
 				spriteManager.getSpriteAsync(boss.getSpriteId(), 0, img ->
+					SwingUtilities.invokeLater(() -> setIfWanted(label, key, finish(img, dim, key))));
+			}
+			else if (ref.startsWith(SPRITE))
+			{
+				GameIcon icon = GameIcon.valueOf(ref.substring(SPRITE.length()));
+				spriteManager.getSpriteAsync(icon.spriteId, 0, img ->
 					SwingUtilities.invokeLater(() -> setIfWanted(label, key, finish(img, dim, key))));
 			}
 			else if (ref.startsWith(ITEM))

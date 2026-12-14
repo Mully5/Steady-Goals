@@ -35,6 +35,10 @@ public enum SourceType
 	POINTS("Minigame / reward points"),
 	GAME_DAILY("Game daily task"),
 	MANUAL("Manual"),
+	QUEST("Quest / miniquest"),
+	DIARY("Achievement diary"),
+	QUEST_POINTS("Quest points"),
+	COMBAT_LEVEL("Combat level"),
 	/**
 	 * Done when everything it requires is done, e.g. "Barrows prep done".
 	 */
@@ -53,6 +57,30 @@ public enum SourceType
 	public boolean isKillCount()
 	{
 		return this == BOSS_KC;
+	}
+
+	/**
+	 * Whole numbers that are shown as they are (kill counts, quest points, combat level), never shortened to 1.2k.
+	 */
+	public boolean isWholeCount()
+	{
+		return this == BOSS_KC || this == QUEST_POINTS || this == COMBAT_LEVEL;
+	}
+
+	/**
+	 * Quests and diaries: done or not done (quests also "started"), read from the game.
+	 */
+	public boolean isQuestLike()
+	{
+		return this == QUEST || this == DIARY;
+	}
+
+	/**
+	 * Goals that only make sense with a target to reach (never "every day").
+	 */
+	public boolean isOneTimeOnly()
+	{
+		return this == COMPLETION || this == QUEST || this == DIARY || this == QUEST_POINTS || this == COMBAT_LEVEL;
 	}
 
 	@Override

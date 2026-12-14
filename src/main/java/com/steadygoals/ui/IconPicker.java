@@ -24,6 +24,7 @@
  */
 package com.steadygoals.ui;
 
+import com.steadygoals.util.Search;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -65,23 +66,26 @@ final class IconPicker
 
 	private final GoalIcons icons;
 	private final ItemManager itemManager;
+	private final ItemNames itemNames;
 	private final String current;
 	private String chosen;
 	private JLabel preview;
 
-	private IconPicker(GoalIcons icons, ItemManager itemManager, String current)
+	private IconPicker(GoalIcons icons, ItemManager itemManager, ItemNames itemNames, String current)
 	{
 		this.icons = icons;
 		this.itemManager = itemManager;
+		this.itemNames = itemNames;
 		this.current = current;
 	}
 
 	/**
+	 * @param itemNames all item names (untradeables too), or null to search tradeable items only
 	 * @return the chosen icon, {@link #DEFAULT} for the default, or null if cancelled
 	 */
-	static String show(Component parent, GoalIcons icons, ItemManager itemManager, String current)
+	static String show(Component parent, GoalIcons icons, ItemManager itemManager, ItemNames itemNames, String current)
 	{
-		return new IconPicker(icons, itemManager, current).show(parent);
+		return new IconPicker(icons, itemManager, itemNames, current).show(parent);
 	}
 
 	private String show(Component parent)
@@ -98,6 +102,12 @@ final class IconPicker
 
 		tabs.addTab("Bosses", bossTab());
 		tabs.addTab("Items", itemTab());
+		JPanel game = grid();
+		for (GoalIcons.GameIcon icon : GoalIcons.GameIcon.values())
+		{
+			game.add(choice(GoalIcons.sprite(icon), icon.toString()));
+		}
+		tabs.addTab("Icons", scroll(game));
 
 		preview = new JLabel("Selected");
 		preview.setIconTextGap(8);
@@ -145,7 +155,7 @@ final class IconPicker
 			bosses.removeAll();
 			for (Map.Entry<String, JButton> e : buttons.entrySet())
 			{
-				if (text.isEmpty() || e.getKey().toLowerCase(Locale.ROOT).contains(text))
+				if (Search.matches(e.getKey(), text))
 				{
 					bosses.add(e.getValue());
 				}
@@ -163,7 +173,8 @@ final class IconPicker
 	private JPanel itemTab()
 	{
 		JTextField search = new JTextField();
-		search.setToolTipText("Type part of an item name (tradeable items)");
+		search.setToolTipText(itemNames == null ? "Type part of an item name (tradeable items)"
+			: "Type part of an item name (all items, untradeables too)");
 		JPanel results = grid();
 		JLabel hint = new JLabel("Type an item name, e.g. \"rune\".");
 		results.add(hint);
@@ -179,6 +190,31 @@ final class IconPicker
 	}
 
 	private void fillItems(JPanel results, String text)
+	{
+		if (itemNames != null && text.length() >= 2)
+		{
+			itemNames.search(text, MAX_ITEM_RESULTS, found ->
+			{
+				if (found.isEmpty())
+				{
+					// The game hasn't loaded its items yet: fall back to RuneLite's tradeable item search.
+					fillTradeable(results, text);
+					return;
+				}
+				results.removeAll();
+				for (ItemNames.Item item : found)
+				{
+					results.add(choice(GoalIcons.item(item.id), item.name));
+				}
+				results.revalidate();
+				results.repaint();
+			});
+			return;
+		}
+		fillTradeable(results, text);
+	}
+
+	private void fillTradeable(JPanel results, String text)
 	{
 		results.removeAll();
 		if (text.length() >= 2)

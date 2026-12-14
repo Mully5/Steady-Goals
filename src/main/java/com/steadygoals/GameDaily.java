@@ -82,6 +82,17 @@ public enum GameDaily
 		return value != 0;
 	}
 
+	/**
+	 * Estimated Miscellania approval in percent: it drops 2.5% of the maximum a day, or 1% after Royal Trouble,
+	 * counted from the last day the game sent a new value (the same estimate as RuneLite's Miscellania plugin).
+	 */
+	public static int approvalPercent(int lastValue, long daysSince, boolean royalTrouble)
+	{
+		double perDay = royalTrouble ? 0.01 : 0.025;
+		int value = lastValue - (int) (Math.max(0, daysSince) * perDay * MAX_APPROVAL);
+		return Math.max(0, value) * 100 / MAX_APPROVAL;
+	}
+
 	public static GameDaily fromName(String name)
 	{
 		for (GameDaily d : values())

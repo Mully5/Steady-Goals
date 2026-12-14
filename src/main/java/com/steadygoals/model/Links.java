@@ -78,8 +78,9 @@ public final class Links
 			g.requiresDoneCount = count;
 			g.requirementsDone = count == total;
 			// A completion goal is never "locked": waiting for its requirements is how it works.
+			// A quest finished in game is done even if a requirement goal isn't (e.g. a level met with a boost).
 			g.locked = !g.archived && total > count && g.source != SourceType.COMPLETION
-				&& g.kind == GoalKind.DEADLINE && !g.manualComplete;
+				&& g.kind == GoalKind.DEADLINE && !g.manualComplete && !g.isComplete();
 		}
 	}
 

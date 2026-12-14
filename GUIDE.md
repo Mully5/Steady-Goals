@@ -167,6 +167,44 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
 
+**1.3.1** (quests, miniquests and achievement diaries, plus B1, B3, S2, S3, S5, S7, S11, S12)
+
+New files were added (a `quest` folder and a few more), so do step 2 above and delete the old **src** folder
+first. Export your goals before you start (**...** > **Export goals to file...**).
+
+The quest and diary requirements come from the Quest Helper plugin's data (copied into Steady Goals, so nothing is
+looked up online). A diary goal counts as done when you **claim the reward** from the diary NPC, which is how the
+game marks a finished tier.
+
+| # | Try this | You should see |
+|---|---|---|
+| T1 | **+ Add goal**, Tracks **Quest / miniquest**, click the Quest box | The whole A to Z list opens. Type `mm2`: Monkey Madness II is left |
+| T2 | Pick a quest you haven't done that needs other quests and skills (e.g. Monkey Madness II), leave **Add missing requirements as goals** ticked, save | The quest goal plus one goal for each requirement you don't have yet (e.g. "Agility level 55", "Monkey Madness I"). Requirements you already have are skipped. Items are never added |
+| T3 | Look at the new quest card | It's in **Locked** with "Not started, X of Y requirements done" |
+| T4 | **Groups** tab | A group named after the quest holding all of it, and a group for each sub-quest that has its own missing requirements (e.g. "Monkey Madness I") |
+| T5 | Add a second quest that shares a requirement with the first (same skill level or same quest) | The shared requirement isn't added twice: the existing goal is used and joins the new group too |
+| T6 | A skill requirement that can be boosted | Its card says "(boostable)" |
+| T7 | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
+| T8 | A quest that needs another quest only **started** | The requirement goal is named "Start <quest>" and completes when you start it |
+| T9 | Add a miniquest (e.g. Enter the Abyss) | Works the same as a quest |
+| T10 | In game, open the Quest list and right-click a quest | **Add a goal to Steady Goals** opens the form with that quest picked |
+| T11 | Tracks **Achievement diary**, pick a tier you haven't done (e.g. Ardougne Medium) | One goal for the tier, plus its missing skills and quests in an "Ardougne Medium diary" group. It doesn't ask for the lower tier |
+| T12 | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
+| T13 | Tracks **Quest points**, type 200 | Reads your quest points right away and completes at 200 |
+| T14 | Tracks **Combat level**, type a level above yours | Shows your combat level now, and completes when you reach it |
+| T15 | Add a quest goal while logged out | It's saved; its requirement goals appear when you log in |
+| T16 | Search `ds2`, `cox`, `rc` or `con` | Finds goals for Dragon Slayer II, Chambers of Xeric, Runecraft and Construction |
+| T17 | **+ Add goal** | Every drop-down (Skill, Boss, Task, Points, Quest...) starts empty |
+| T18 | Edit a goal and click its drop-down | The whole list opens with the current choice highlighted and its text selected; typing filters |
+| T19 | **Change...** (icon) | A new **Icons** tab (Quests, Achievement diaries, Combat and other game icons). On **Items**, `dragon defender` or `fire cape` (untradeable) can be found |
+| T20 | A ToG goal's card | The small stone bowl is lighter, easier to see on the dark card |
+| T21 | **ToG** tab | Skill icons in the skill drop-down and beside each skill to catch up |
+| T22 | Look at collapsed cards | The grey description is one line, with short names (Con, lvl, Corp, reqs...). Hover shows the whole text; click the card to see it in full |
+| T23 | **B1**: finish a daily task, switch to another account and back | The finished task stays finished (it doesn't flash back to not done) |
+| T24 | **B3**: Miscellania approval goal, check it in Miscellania at 100%, then leave | Done for today. On a later day, away from Miscellania, it says "Not done (approx. N%)" and the number drops each day |
+| T25 | **B3**: a Miscellania goal on an account that hasn't been to Miscellania since the update | "Not done (visit Miscellania to check)" |
+| T26 | Add **Recipe for Disaster** (if not done) | Each subquest you haven't finished is its own goal (e.g. "Recipe for Disaster - Pirate Pete"), shown as "RFD - Pirate Pete" on collapsed cards |
+
 **1.2.5** (fixes the Plugin Hub reviewer asked for)
 
 RuneLite now wants plugins to save and open files through its own safe file tool, and to use its named game

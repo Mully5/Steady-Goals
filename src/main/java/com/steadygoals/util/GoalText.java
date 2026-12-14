@@ -28,6 +28,8 @@ import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.quest.QuestData;
+import com.steadygoals.quest.QuestStates;
 import net.runelite.api.Skill;
 
 /**
@@ -53,6 +55,8 @@ public final class GoalText
 				return " KC";
 			case POINTS:
 				return " pts";
+			case QUEST_POINTS:
+				return " QP";
 			default:
 				return "";
 		}
@@ -63,7 +67,7 @@ public final class GoalText
 	 */
 	public static String amount(SourceType source, long value, boolean compact)
 	{
-		return source.isKillCount() ? Long.toString(value) : OsrsFormat.amount(value, compact);
+		return source.isWholeCount() ? Long.toString(value) : OsrsFormat.amount(value, compact);
 	}
 
 	/**
@@ -71,7 +75,7 @@ public final class GoalText
 	 */
 	public static String signed(SourceType source, long value, boolean compact)
 	{
-		return source.isKillCount() ? (value > 0 ? "+" : "") + value : OsrsFormat.signed(value, compact);
+		return source.isWholeCount() ? (value > 0 ? "+" : "") + value : OsrsFormat.signed(value, compact);
 	}
 
 	/**
@@ -109,14 +113,48 @@ public final class GoalText
 			}
 			case GAME_DAILY:
 				return "Game daily";
+			case QUEST:
+			case DIARY:
+			{
+				QuestData.Entry e = QuestData.get(sourceKey);
+				if (e == null)
+				{
+					return source == SourceType.QUEST ? "Quest" : "Achievement diary";
+				}
+				return e.type == QuestData.Type.DIARY ? e.name + " diary" : e.name;
+			}
+			case QUEST_POINTS:
+				return "Quest points";
+			case COMBAT_LEVEL:
+				return "Combat level";
 			default:
 				return "Your own count";
 		}
 	}
 
 	/**
-	 * Everything the Home search box looks in: the goal's name and what it tracks (skill, boss, points, game daily).
-	 * Future goal types (items, diaries, quests) should add their names here too.
+	 * "Not started", "Started" or "Finished" for a quest or diary goal (diaries are just done or not).
+	 */
+	public static String questState(Goal goal)
+	{
+		if (!goal.hasValue())
+		{
+			return "Log in to check";
+		}
+		if (goal.currentValue >= QuestStates.FINISHED)
+		{
+			return goal.source == SourceType.DIARY ? "Done" : "Finished";
+		}
+		if (goal.currentValue >= QuestStates.STARTED)
+		{
+			return "Started";
+		}
+		return goal.source == SourceType.DIARY ? "Not done" : "Not started";
+	}
+
+	/**
+	 * Everything the Home search box looks in: the goal's name and what it tracks (skill, boss, points, game daily,
+	 * quest or diary).
 	 */
 	public static String searchText(Goal goal)
 	{
