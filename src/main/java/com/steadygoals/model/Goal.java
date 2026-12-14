@@ -117,6 +117,12 @@ public class Goal
 	public boolean tog;
 
 	/**
+	 * Added automatically as a requirement of a quest ("QUEST") or diary tier ("DIARY"): the card takes that colour.
+	 * Null for goals made by hand. A requirement shared by several keeps the first one.
+	 */
+	public String madeFor;
+
+	/**
 	 * One entry per finished day (most recent last), capped at about a year.
 	 */
 	public List<DayRecord> history = new ArrayList<>();
@@ -318,6 +324,7 @@ public class Goal
 		g.notifiedComplete = notifiedComplete;
 		g.favorite = favorite;
 		g.tog = tog;
+		g.madeFor = madeFor;
 		g.targetIsGain = targetIsGain;
 		g.archived = archived;
 		g.archivedEpochDay = archivedEpochDay;

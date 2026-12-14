@@ -29,6 +29,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,6 +84,17 @@ final class IconPicker
 	 * @param itemNames all item names (untradeables too), or null to search tradeable items only
 	 * @return the chosen icon, {@link #DEFAULT} for the default, or null if cancelled
 	 */
+	private static final Skill[] SKILLS_TAB_ORDER = {
+		Skill.ATTACK, Skill.HITPOINTS, Skill.MINING,
+		Skill.STRENGTH, Skill.AGILITY, Skill.SMITHING,
+		Skill.DEFENCE, Skill.HERBLORE, Skill.FISHING,
+		Skill.RANGED, Skill.THIEVING, Skill.COOKING,
+		Skill.PRAYER, Skill.CRAFTING, Skill.FIREMAKING,
+		Skill.MAGIC, Skill.FLETCHING, Skill.WOODCUTTING,
+		Skill.RUNECRAFT, Skill.SLAYER, Skill.FARMING,
+		Skill.CONSTRUCTION, Skill.HUNTER, Skill.SAILING,
+	};
+
 	static String show(Component parent, GoalIcons icons, ItemManager itemManager, ItemNames itemNames, String current)
 	{
 		return new IconPicker(icons, itemManager, itemNames, current).show(parent);
@@ -93,12 +105,17 @@ final class IconPicker
 		chosen = current;
 
 		JTabbedPane tabs = new JTabbedPane();
-		JPanel skills = grid();
-		for (Skill s : Skill.values())
+		// Same layout as the in-game skills tab: 3 columns, read across (S4).
+		JPanel skills = new JPanel(new GridLayout(0, 3, 4, 4));
+		for (Skill s : SKILLS_TAB_ORDER)
 		{
 			skills.add(choice(GoalIcons.skill(s), s.getName()));
 		}
-		tabs.addTab("Skills", scroll(skills));
+		skills.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+		// Keep the 3 columns at icon size instead of stretching across the window.
+		JPanel skillsHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		skillsHolder.add(skills);
+		tabs.addTab("Skills", scroll(skillsHolder));
 
 		tabs.addTab("Bosses", bossTab());
 		tabs.addTab("Items", itemTab());

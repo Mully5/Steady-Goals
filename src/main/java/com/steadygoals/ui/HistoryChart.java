@@ -30,6 +30,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +90,7 @@ class HistoryChart extends JComponent
 		// The line's amount sits in a column on the left; the bars use the rest.
 		g.setFont(getFont());
 		boolean showLabel = lineLabel != null && baseLine > 0;
-		int labelWidth = showLabel ? g.getFontMetrics().stringWidth(lineLabel) + 6 : 0;
+		int labelWidth = showLabel ? g.getFontMetrics().stringWidth(lineLabel) + 10 : 0;
 		int w = Math.max(MAX_DAYS, fullWidth - labelWidth);
 		g.translate(labelWidth, 0);
 
@@ -120,15 +121,26 @@ class HistoryChart extends JComponent
 		if (baseLine > 0)
 		{
 			int y = h - (int) Math.round(baseLine * scale);
-			g.setColor(Color.WHITE);
+			g.setColor(new Color(255, 255, 255, 170));
 			g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{3, 3}, 0));
 			g.drawLine(0, y, w, y);
 			if (showLabel)
 			{
+				// S6: the amount sits in a small rounded tag on the line's left end, centred on the line.
 				int ascent = g.getFontMetrics().getAscent();
-				int textY = Math.max(ascent, Math.min(h - 1, y + ascent / 2 - 1));
+				int tagHeight = ascent + 4;
+				int tagWidth = labelWidth - 3;
+				int tagY = Math.max(0, Math.min(h - tagHeight, y - tagHeight / 2));
+				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g.setStroke(new BasicStroke(1));
+				g.setColor(ColorScheme.DARKER_GRAY_COLOR);
+				g.fillRoundRect(-labelWidth + 1, tagY, tagWidth, tagHeight, 6, 6);
+				g.setColor(new Color(255, 255, 255, 170));
+				g.drawRoundRect(-labelWidth + 1, tagY, tagWidth - 1, tagHeight - 1, 6, 6);
+				// Join the tag to the dashed line.
+				g.drawLine(-labelWidth + tagWidth + 1, y, 0, y);
 				g.setColor(ColorScheme.LIGHT_GRAY_COLOR);
-				g.drawString(lineLabel, -labelWidth + 2, textY);
+				g.drawString(lineLabel, -labelWidth + 4, tagY + ascent + 1);
 			}
 		}
 		g.dispose();

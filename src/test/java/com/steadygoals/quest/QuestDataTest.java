@@ -26,13 +26,12 @@ package com.steadygoals.quest;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.List;
+import java.util.Set;
 import org.junit.Test;
 
 public class QuestDataTest
@@ -71,12 +70,15 @@ public class QuestDataTest
 	}
 
 	@Test
-	public void nextDiaryTierSkipsFinishedTiers()
+	public void diaryRightClickListsUnfinishedTiers()
 	{
 		Set<String> finished = new HashSet<>(Arrays.asList("ARDOUGNE_EASY", "ARDOUGNE_MEDIUM"));
-		assertEquals("ARDOUGNE_HARD", QuestData.nextDiaryTier("Ardougne", finished).key);
-		assertEquals("LUMBRIDGE_EASY", QuestData.nextDiaryTier("Lumbridge & Draynor", finished).key);
-		assertNull(QuestData.nextDiaryTier("Not a region", finished));
+		List<QuestData.Entry> ardy = QuestData.unfinishedDiaryTiers("Ardougne", finished);
+		assertEquals(2, ardy.size());
+		assertEquals("ARDOUGNE_HARD", ardy.get(0).key);
+		assertEquals("ARDOUGNE_ELITE", ardy.get(1).key);
+		assertEquals(4, QuestData.unfinishedDiaryTiers("Lumbridge & Draynor", finished).size());
+		assertTrue(QuestData.unfinishedDiaryTiers("Not a region", finished).isEmpty());
 	}
 
 	@Test

@@ -53,6 +53,10 @@ final class CardContext
 	 * Shows the add/edit form inside the side panel, or null for a pop-up window.
 	 */
 	FormHost formHost;
+	/**
+	 * Closes every opened card (S1), or null.
+	 */
+	Runnable collapseAll;
 	final List<Goal> allGoals;
 	final List<GoalGroup> groups;
 	final Map<String, String> groupNames = new HashMap<>();

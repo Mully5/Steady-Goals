@@ -53,7 +53,7 @@ public final class CombatLevels
 
 	/**
 	 * What it takes to reach {@code target}, e.g. "+3 Attack or Strength, or +5 Defence or Hitpoints, or +9 Prayer".
-	 * Each option raises only that skill (up to 99). Empty if already there or nothing alone gets there.
+	 * Each option raises only that skill (up to 99). Empty if already there.
 	 */
 	public static String needed(int target, int att, int str, int def, int hp, int pray, int range, int mage)
 	{
@@ -67,7 +67,8 @@ public final class CombatLevels
 		add(options, "Prayer", pray, n -> level(att, str, def, hp, pray + n, range, mage), target);
 		add(options, "Ranged", range, n -> level(att, str, def, hp, pray, range + n, mage), target);
 		add(options, "Magic", mage, n -> level(att, str, def, hp, pray, range, mage + n), target);
-		return String.join(", or ", options);
+		return options.isEmpty() ? "raise more than one combat skill (no single skill gets there)"
+			: String.join(", or ", options);
 	}
 
 	private interface LevelWith

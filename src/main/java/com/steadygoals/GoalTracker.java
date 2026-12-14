@@ -24,7 +24,6 @@
  */
 package com.steadygoals;
 
-import com.steadygoals.util.CombatLevels;
 import com.steadygoals.data.DataStatus;
 import com.steadygoals.data.GoalStore;
 import com.steadygoals.data.SaveCodec;
@@ -41,6 +40,7 @@ import com.steadygoals.model.SourceType;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.quest.QuestPlanner;
 import com.steadygoals.quest.QuestStates;
+import com.steadygoals.util.CombatLevels;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.KillCountParser;
 import java.time.Clock;

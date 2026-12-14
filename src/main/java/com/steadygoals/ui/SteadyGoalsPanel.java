@@ -220,7 +220,12 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab})
 		{
 			tabGroup.add(tab);
-			tab.addActionListener(e -> redraw());
+			tab.addActionListener(e ->
+			{
+				// S1: switching tabs closes opened cards (closing and reopening the side panel doesn't).
+				expanded.clear();
+				redraw();
+			});
 			tab.addItemListener(e -> styleTab(tab));
 			tabs.add(tab);
 		}
@@ -464,6 +469,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			ctx = new CardContext(config, plugin, icons, itemManager, lastGoals, lastGroups);
 			ctx.itemNames = itemNames;
 			ctx.formHost = this;
+			ctx.collapseAll = expanded::clear;
 		}
 		return ctx;
 	}
@@ -716,6 +722,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 	{
 		if (ids != null && plugin != null)
 		{
+			// S1: moving cards (drag, Move to top/bottom) closes opened cards.
+			expanded.clear();
 			plugin.setOrder(ids);
 		}
 	}

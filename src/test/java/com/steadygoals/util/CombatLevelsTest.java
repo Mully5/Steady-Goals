@@ -46,5 +46,7 @@ public class CombatLevelsTest
 		assertTrue(hint, hint.contains("Attack or Strength"));
 		assertTrue(hint, hint.contains("Prayer"));
 		assertEquals("", CombatLevels.needed(85, 70, 70, 70, 70, 43, 70, 70));
+		// From level 3 no single skill reaches 126.
+		assertTrue(CombatLevels.needed(126, 1, 1, 1, 10, 1, 1, 1).startsWith("raise more than one"));
 	}
 }

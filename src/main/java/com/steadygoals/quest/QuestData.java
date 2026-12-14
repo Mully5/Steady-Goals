@@ -32,8 +32,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The built-in list of quests, miniquests and achievement diary tiers, and what each one requires.
@@ -179,30 +179,21 @@ public final class QuestData
 	}
 
 	/**
-	 * The first diary tier of the region named in {@code text} (e.g. "Ardougne" or "Lumbridge &amp; Draynor") that
-	 * isn't finished yet, or the Elite tier if all are; null if the text names no diary region.
+	 * Every tier (Easy to Elite) of the diary region named in {@code text}, leaving out finished ones.
+	 * Empty if the text names no diary region.
 	 */
-	public static Entry nextDiaryTier(String text, Set<String> finished)
+	public static List<Entry> unfinishedDiaryTiers(String text, Set<String> finished)
 	{
-		if (text == null)
-		{
-			return null;
-		}
-		String wanted = plain(text);
-		Entry last = null;
+		List<Entry> tiers = new ArrayList<>();
+		String wanted = text == null ? "" : plain(text);
 		for (Entry e : list(true))
 		{
-			if (wanted.isEmpty() || !wanted.equals(plain(region(e.name))))
+			if (!wanted.isEmpty() && wanted.equals(plain(region(e.name))) && !finished.contains(e.key))
 			{
-				continue;
+				tiers.add(e);
 			}
-			if (!finished.contains(e.key))
-			{
-				return e;
-			}
-			last = e;
 		}
-		return last;
+		return tiers;
 	}
 
 	private static final List<String> TIERS = Arrays.asList("easy", "medium", "hard", "elite");

@@ -29,6 +29,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
@@ -143,6 +145,61 @@ public class TearsOfGuthix
 		xpOnEntry = -1;
 		recordedThisVisit = false;
 		graceTicks = 0;
+	}
+
+	/**
+	 * S8: the Tears of Guthix quest journal says how many days are left before you can play again.
+	 * Sets Last visit to match it; returns true if it changed.
+	 */
+	public boolean readJournal(String text)
+	{
+		long today = LocalDate.now().toEpochDay();
+		long current = parseLong(get(VISIT_KEY), 0);
+		Long visit = lastVisitFromJournal(text, today, current);
+		if (visit == null || visit == current)
+		{
+			return false;
+		}
+		setLastVisit(visit);
+		return true;
+	}
+
+	private static final Pattern DAYS_LEFT = Pattern.compile(
+		"(?:in|another)\\s+(\\d+)\\s+(?:more\\s+)?days?|(\\d+)\\s+(?:more\\s+)?days?\\s+(?:left|to go|until|before|remain)");
+	private static final Pattern CAN_GO_NOW = Pattern.compile(
+		"(?:can|may)\\s+(?:now\\s+)?(?:visit|play|enter|return|collect)[^.]*?\\bnow\\b|(?:can|may)\\s+now\\s+(?:visit|play|enter|return|collect)");
+
+	/**
+	 * The last visit the journal text points to, or null if it says nothing about it (or isn't the ToG journal).
+	 * "N days" left means the last visit was 7 - N days ago. "You can play now" only moves a visit that would still
+	 * be waiting back to a week ago.
+	 */
+	static Long lastVisitFromJournal(String text, long today, long current)
+	{
+		if (text == null)
+		{
+			return null;
+		}
+		String t = text.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").toLowerCase();
+		if (!t.contains("tears of guthix"))
+		{
+			return null;
+		}
+		Matcher days = DAYS_LEFT.matcher(t);
+		if (days.find())
+		{
+			int n = Integer.parseInt(days.group(1) != null ? days.group(1) : days.group(2));
+			if (n >= 1 && n <= 7)
+			{
+				return today + n - 7;
+			}
+			return null;
+		}
+		if (CAN_GO_NOW.matcher(t).find() && current > today - 7)
+		{
+			return today - 7;
+		}
+		return null;
 	}
 
 	public void setSkill(String skill)

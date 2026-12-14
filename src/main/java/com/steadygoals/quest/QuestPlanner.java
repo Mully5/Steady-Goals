@@ -73,6 +73,7 @@ public final class QuestPlanner
 	private final Facts facts;
 	private final Consumer<Goal> init;
 	private final List<Goal> added = new ArrayList<>();
+	private String madeFor;
 
 	/**
 	 * @param goals  every goal; new goals are added to it
@@ -99,6 +100,7 @@ public final class QuestPlanner
 		{
 			return Collections.emptyList();
 		}
+		madeFor = top.source == SourceType.DIARY ? "DIARY" : "QUEST";
 		Set<String> visiting = new HashSet<>();
 		visiting.add(entry.key);
 		List<Goal> under = expand(entry, top, visiting);
@@ -132,6 +134,7 @@ public final class QuestPlanner
 				{
 					continue;
 				}
+				goal.madeFor = madeFor;
 				init.accept(goal);
 				goals.add(goal);
 				added.add(goal);

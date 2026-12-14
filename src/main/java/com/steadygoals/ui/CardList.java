@@ -75,6 +75,8 @@ final class CardList extends JPanel
 	{
 		removeAll();
 		slots.clear();
+		// Same gap above the top card as between cards, so the drop line there doesn't sit on its border (B5).
+		add(Box.createRigidArea(new Dimension(0, 6)));
 	}
 
 	/**
@@ -182,7 +184,7 @@ final class CardList extends JPanel
 			Rectangle r = s.wrap.getBounds();
 			if (y < r.y + r.height / 2)
 			{
-				// Above the top card the gap is small; keep the line inside the list so it still shows (B5).
+				// Middle of the gap above the card; the list starts with a gap too, so this works for the top card (B5).
 				return new Drop(s.id, null, Math.max(1, r.y - 3));
 			}
 		}

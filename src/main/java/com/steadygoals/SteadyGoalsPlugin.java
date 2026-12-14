@@ -55,8 +55,10 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -116,6 +118,10 @@ public class SteadyGoalsPlugin extends Plugin
 	 * Quest points changed (a quest was probably finished): re-read quest goals on the next tick.
 	 */
 	private boolean questsChanged;
+	/**
+	 * A quest journal opened: read it on the next tick, once its text is filled in (S8, Tears of Guthix).
+	 */
+	private boolean journalOpened;
 
 	@Provides
 	SteadyGoalsConfig provideConfig(ConfigManager configManager)
@@ -213,6 +219,11 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.refreshQuests();
 		}
 		boolean visited = tears.onGameTick();
+		if (journalOpened)
+		{
+			journalOpened = false;
+			visited |= tears.readJournal(questJournalText());
+		}
 		// The Tears of Guthix tab follows your XP, so rebuild it now and then (every 10 ticks, about 6 seconds).
 		if (visited || togTicks-- <= 0)
 		{
@@ -257,6 +268,50 @@ public class SteadyGoalsPlugin extends Plugin
 			if (tracker.watchesVarp(event.getVarpId()))
 			{
 				tracker.onVarpChanged(event.getVarpId(), event.getValue());
+			}
+		}
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		if (event.getGroupId() == InterfaceID.QUESTJOURNAL)
+		{
+			journalOpened = true;
+		}
+	}
+
+	/**
+	 * Every line of the open quest journal, joined.
+	 */
+	private String questJournalText()
+	{
+		StringBuilder text = new StringBuilder();
+		for (int child = 0; child < 64; child++)
+		{
+			addText(text, client.getWidget(InterfaceID.QUESTJOURNAL, child), 0);
+		}
+		return text.toString();
+	}
+
+	private static void addText(StringBuilder text, Widget widget, int depth)
+	{
+		if (widget == null || depth > 3)
+		{
+			return;
+		}
+		if (widget.getText() != null && !widget.getText().isEmpty())
+		{
+			text.append(widget.getText()).append(' ');
+		}
+		for (Widget[] children : new Widget[][]{widget.getDynamicChildren(), widget.getNestedChildren()})
+		{
+			if (children != null)
+			{
+				for (Widget c : children)
+				{
+					addText(text, c, depth + 1);
+				}
 			}
 		}
 	}
@@ -326,20 +381,23 @@ public class SteadyGoalsPlugin extends Plugin
 		}
 		if (iface == InterfaceID.AREA_TASK)
 		{
-			// Achievement Diaries list (S17): each region gets "Add a goal to Steady Goals" for its next unfinished tier.
-			QuestData.Entry tier = QuestData.nextDiaryTier(Text.removeTags(event.getTarget()), finishedQuestKeys());
-			if (tier == null)
+			// Achievement Diaries list (S17): the game's option is "Open <region> Journal". Add one
+			// "Add a goal to Steady Goals" per tier not finished yet, Easy at the top (like Quest Helper's options).
+			String option = Text.removeTags(event.getOption());
+			if (!option.startsWith("Open ") || hasAddGoalEntry())
 			{
-				tier = QuestData.nextDiaryTier(Text.removeTags(event.getOption()), finishedQuestKeys());
+				return;
 			}
-			if (tier != null && !hasAddGoalEntry())
+			String region = option.substring("Open ".length()).replace("Journal", "").trim();
+			List<QuestData.Entry> tiers = QuestData.unfinishedDiaryTiers(region, finishedQuestKeys());
+			for (int i = tiers.size() - 1; i >= 0; i--)
 			{
-				QuestData.Entry picked = tier;
+				QuestData.Entry tier = tiers.get(i);
 				client.createMenuEntry(-1)
 					.setOption(ADD_GOAL_OPTION)
-					.setTarget(event.getTarget())
+					.setTarget("<col=ff9040>" + tier.name + "</col>")
 					.setType(MenuAction.RUNELITE)
-					.onClick(e -> openAddQuestGoal(picked));
+					.onClick(e -> openAddQuestGoal(tier));
 			}
 			return;
 		}
@@ -448,6 +506,8 @@ public class SteadyGoalsPlugin extends Plugin
 			if (!tracker.isReadOnly())
 			{
 				action.accept(tracker);
+				// New or changed quest, diary and combat goals get their state (and combat hint) on the next tick.
+				questsChanged = true;
 			}
 			refreshPanel();
 		});

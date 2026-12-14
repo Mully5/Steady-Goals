@@ -43,8 +43,8 @@ public interface SteadyGoalsConfig extends Config
 	String displaySection = "display";
 
 	@ConfigSection(
-		name = "Colours",
-		description = "Card colours by category and schedule",
+		name = "Colors",
+		description = "Card colors by category and schedule",
 		position = 1
 	)
 	String coloursSection = "colours";
@@ -83,7 +83,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "dailyColour",
 		name = "Daily tasks",
-		description = "Outline and bar colour for tasks that repeat every day",
+		description = "Outline and bar color for tasks that repeat every day",
 		section = coloursSection,
 		position = 0
 	)
@@ -95,7 +95,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "customColour",
 		name = "Custom goals",
-		description = "Outline and bar colour for one-time goals you set yourself (XP, levels, KC, points...)",
+		description = "Outline and bar color for one-time goals you set yourself (XP, levels, KC, points...)",
 		section = coloursSection,
 		position = 1
 	)
@@ -107,7 +107,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "questColour",
 		name = "Quests",
-		description = "Outline and bar colour for quest, miniquest and quest point goals",
+		description = "Outline and bar color for quest, miniquest and quest point goals",
 		section = coloursSection,
 		position = 2
 	)
@@ -119,7 +119,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "diaryColour",
 		name = "Achievement diaries",
-		description = "Outline and bar colour for achievement diary goals",
+		description = "Outline and bar color for achievement diary goals",
 		section = coloursSection,
 		position = 3
 	)
@@ -131,7 +131,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "togColour",
 		name = "Tears of Guthix",
-		description = "Outline and bar colour for tasks made from the ToG tab",
+		description = "Outline and bar color for tasks made from the ToG tab",
 		section = coloursSection,
 		position = 4
 	)
@@ -143,7 +143,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "behindColour",
 		name = "Behind schedule",
-		description = "Card shade and (+amount) colour when a goal is behind",
+		description = "Card shade and (+amount) color when a goal is behind",
 		section = coloursSection,
 		position = 5
 	)
@@ -155,7 +155,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "aheadColour",
 		name = "Ahead of schedule",
-		description = "Card shade and (-amount) colour when a goal is ahead",
+		description = "Card shade and (-amount) color when a goal is ahead",
 		section = coloursSection,
 		position = 6
 	)
@@ -167,7 +167,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "favouriteColour",
 		name = "Favorites",
-		description = "Star and title colour for favorite tasks",
+		description = "Star and title color for favorite tasks",
 		section = coloursSection,
 		position = 7
 	)
@@ -179,7 +179,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "doneColour",
 		name = "Done and completed",
-		description = "Colour for tasks done for today and finished goals",
+		description = "Color for tasks done for today and finished goals",
 		section = coloursSection,
 		position = 8
 	)

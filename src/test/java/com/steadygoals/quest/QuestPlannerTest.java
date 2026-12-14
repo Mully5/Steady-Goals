@@ -125,6 +125,7 @@ public class QuestPlannerTest
 		assertNotNull(grandTree);
 		assertNotNull(agility);
 		assertTrue(agility.boostable);
+		assertEquals("QUEST", agility.madeFor);
 		assertTrue(mm1.requiredIds().contains(grandTree.id));
 		assertTrue(grandTree.requiredIds().contains(agility.id));
 		String top = groupId("Monkey Madness I");
@@ -162,6 +163,17 @@ public class QuestPlannerTest
 		assertTrue(added.isEmpty());
 		assertTrue(diary.requiredIds().contains(mine.id));
 		assertTrue(mine.groupIds().contains(groupId("Ardougne Easy diary")));
+	}
+
+	@Test
+	public void diaryRequirementsAreMarkedForTheDiaryColour()
+	{
+		List<Goal> added = plan(top("ARDOUGNE_EASY"));
+		assertTrue(!added.isEmpty());
+		for (Goal g : added)
+		{
+			assertEquals(g.name, "DIARY", g.madeFor);
+		}
 	}
 
 	@Test

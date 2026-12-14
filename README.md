@@ -15,10 +15,10 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Automatic progress.** XP, KC (from the kill count chat message), minigame points and dailies update on their own.
 - **Two reset times.** Game dailies reset at the game's daily reset (00:00 UTC); everything else at your local midnight.
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
-- **Colour coded.** The outline and bar show the kind of task: daily tasks grey, custom goals tan, quests blue,
-  achievement diaries green, Tears of Guthix tasks light grey with a green box around the stone bowl (all can be
+- **Color coded.** The outline and bar show the kind of task: daily tasks gray, custom goals tan, quests blue,
+  achievement diaries green, Tears of Guthix tasks light gray with a green box around the stone bowl (all can be
   changed in the settings). Cards are shaded red when behind and green when ahead; favorites have a gold star and
-  title; done cards are half grey.
+  title; done cards are half gray.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
@@ -28,17 +28,20 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Archive** with Finished and Missed sections, keeping each goal's history.
 - **Mark complete** on any goal, with Undo.
 - **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
-- **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next.
+- **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next
+  (it also reads the Tears of Guthix quest journal).
 - **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
   are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
-  each sub-quest in its own group. Also **quest point** and **combat level** goals.
-- **Skills tab, Quest list and Achievement Diaries right-click:** "Add a goal to Steady Goals".
+  each sub-quest in its own group, in the quest's or diary's color. Also **quest point** and **combat level** goals.
+- **Skills tab, Quest list and Achievement Diaries right-click:** "Add a goal to Steady Goals" (for diaries, one per
+  tier you haven't claimed).
 - **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
   A KC goal is the number of kills to get by the due date, like an XP gain.
 - **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
-- **Expand** a goal for its overall progress, days left and a chart of your daily progress.
+- **Expand** a goal for its overall progress, days left and a chart of your daily progress. Combat level goals show
+  which single skill raises get you there.
 - **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss, game icon or item (untradeable items too).
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
 - Goals are saved separately for each account, with automatic daily backups. **...** lets you export goals to a file,

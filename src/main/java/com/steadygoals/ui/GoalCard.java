@@ -206,6 +206,14 @@ class GoalCard extends JPanel
 			onClick(description, onToggleExpand);
 			addRow(column, description);
 		}
+		String hint = combatHintText();
+		if (hint != null)
+		{
+			// S20: the single skill raises that reach the combat level, shown open or closed.
+			JLabel hintLabel = expanded ? description(hint) : oneLine(Search.shorten(hint), hint);
+			onClick(hintLabel, onToggleExpand);
+			addRow(column, hintLabel);
+		}
 		if (!goal.archived && !plan.isLocked() && (!done || expanded))
 		{
 			addRow(column, todayBar(expanded));
@@ -276,6 +284,15 @@ class GoalCard extends JPanel
 			return config.diaryColour();
 		}
 		if (goal.source == SourceType.QUEST || goal.source == SourceType.QUEST_POINTS)
+		{
+			return config.questColour();
+		}
+		// Skill, combat level and other goals added as requirements take their quest's or diary's colour.
+		if ("DIARY".equals(goal.madeFor))
+		{
+			return config.diaryColour();
+		}
+		if ("QUEST".equals(goal.madeFor))
 		{
 			return config.questColour();
 		}
@@ -507,6 +524,19 @@ class GoalCard extends JPanel
 		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		label.setComponentPopupMenu(menu);
 		return label;
+	}
+
+	/**
+	 * "To get there: +3 Attack or Strength, or ..." for an unfinished combat level goal, else null.
+	 */
+	private String combatHintText()
+	{
+		if (goal.source != SourceType.COMBAT_LEVEL || goal.archived || plan.isComplete()
+			|| goal.combatHint == null || goal.combatHint.isEmpty())
+		{
+			return null;
+		}
+		return "To get there: " + goal.combatHint;
 	}
 
 	private String descriptionText()
@@ -808,12 +838,6 @@ class GoalCard extends JPanel
 				addRow(body, overallBar());
 			}
 			addRow(body, smallLabel(daysLeftText()));
-			if (goal.source == SourceType.COMBAT_LEVEL && goal.combatHint != null && !goal.combatHint.isEmpty()
-				&& !plan.isComplete())
-			{
-				// S20: the levels that would get there, like RuneLite's Combat Level plugin shows.
-				addRow(body, description("To get there: " + goal.combatHint));
-			}
 			if (!goal.requiredIds().isEmpty())
 			{
 				addRow(body, description(requiresText()));

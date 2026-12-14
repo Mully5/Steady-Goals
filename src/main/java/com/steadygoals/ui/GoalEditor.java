@@ -58,6 +58,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -293,6 +294,15 @@ final class GoalEditor
 		Consumer<GoalDraft> onSave)
 	{
 		GoalEditor editor = new GoalEditor(existing, rememberedKc, ctx, preset);
+		Consumer<GoalDraft> save = draft ->
+		{
+			// S1: opened cards close after adding or editing a goal.
+			if (ctx != null && ctx.collapseAll != null)
+			{
+				ctx.collapseAll.run();
+			}
+			onSave.accept(draft);
+		};
 		String title = existing == null ? "Add goal" : "Edit goal";
 		if (ctx != null && ctx.formHost != null)
 		{
@@ -305,7 +315,7 @@ final class GoalEditor
 				}
 				GoalDraft draft = editor.toDraft();
 				editor.futureNotice(parent, draft);
-				onSave.accept(draft);
+				save.accept(draft);
 				return null;
 			});
 			return;
@@ -313,7 +323,7 @@ final class GoalEditor
 		GoalDraft draft = showDialog(parent, editor, title);
 		if (draft != null)
 		{
-			onSave.accept(draft);
+			save.accept(draft);
 		}
 	}
 
@@ -543,10 +553,15 @@ final class GoalEditor
 			? "KC goal (total)" : targetLabelFor(source, deadline));
 		currentLabel.setText(source == SourceType.BOSS_KC ? "Current KC" : "Current amount");
 
+		// Only a pop-up form resizes its window; inside the side panel the window is RuneLite itself.
 		Window window = SwingUtilities.getWindowAncestor(form);
-		if (window != null)
+		if (window instanceof JDialog)
 		{
 			window.pack();
+		}
+		else
+		{
+			form.revalidate();
 		}
 	}
 
@@ -1002,7 +1017,9 @@ final class GoalEditor
 		{
 			field.setOpaque(false);
 		}
-		if (!label.getText().isEmpty())
+		// Tick boxes carry their own text; every other box gets its label above it, even one whose text is set
+		// later (the target and current boxes change label with what the goal tracks).
+		if (!(field instanceof JCheckBox))
 		{
 			label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			c.gridy = rowCount++;
