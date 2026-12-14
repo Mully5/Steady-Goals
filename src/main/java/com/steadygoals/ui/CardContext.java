@@ -49,6 +49,10 @@ final class CardContext
 	 * All item names for the icon picker, or null (tradeable items only).
 	 */
 	ItemNames itemNames;
+	/**
+	 * Shows the add/edit form inside the side panel, or null for a pop-up window.
+	 */
+	FormHost formHost;
 	final List<Goal> allGoals;
 	final List<GoalGroup> groups;
 	final Map<String, String> groupNames = new HashMap<>();

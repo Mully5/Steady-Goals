@@ -156,7 +156,7 @@ class GoalCard extends JPanel
 		this.compact = config.compactNumbers();
 		this.done = goal.archived || plan.isDoneToday() || plan.isComplete();
 		this.dim = done || plan.isLocked();
-		this.category = goal.kind == GoalKind.DAILY ? config.dailyColour() : config.goalColour();
+		this.category = typeColour(goal, config);
 		Color normalOutline = outlineColour();
 		// Done and locked cards are only about half greyed, so they stay readable.
 		this.outline = dim ? mix(normalOutline, config.doneColour(), 0.5f) : normalOutline;
@@ -178,13 +178,13 @@ class GoalCard extends JPanel
 		}
 		else if (!dim && scheduleColour() != null)
 		{
-			// Behind or ahead keeps its red or green shade even on a favorite (whose outline stays gold).
+			// Behind or ahead: a red or green shade on the dark card.
 			this.tint = scheduleColour();
 			this.tintAmount = 0.14f;
 		}
 		else
 		{
-			this.tint = dim || normalOutline.equals(category) ? null : normalOutline;
+			this.tint = null;
 			this.tintAmount = 0.14f;
 		}
 		this.menu = CardMenu.build(this, goal, plan, ctx, this.hooks.moveToEdge);
@@ -254,14 +254,32 @@ class GoalCard extends JPanel
 		}
 	}
 
+	/**
+	 * The outline shows the kind of task (S15); behind / ahead show as the card's shade instead.
+	 */
 	private Color outlineColour()
 	{
-		if (goal.favorite)
+		return category;
+	}
+
+	/**
+	 * Outline and bar colour for each kind of task: ToG, quests, diaries, daily tasks, or custom goals.
+	 */
+	static Color typeColour(Goal goal, SteadyGoalsConfig config)
+	{
+		if (goal.tog)
 		{
-			return config.favoriteColour();
+			return config.togColour();
 		}
-		Color schedule = scheduleColour();
-		return schedule != null ? schedule : category;
+		if (goal.source == SourceType.DIARY)
+		{
+			return config.diaryColour();
+		}
+		if (goal.source == SourceType.QUEST || goal.source == SourceType.QUEST_POINTS)
+		{
+			return config.questColour();
+		}
+		return goal.kind == GoalKind.DAILY ? config.dailyColour() : config.customColour();
 	}
 
 	/**
@@ -386,6 +404,8 @@ class GoalCard extends JPanel
 		badge.setHorizontalAlignment(JLabel.CENTER);
 		badge.setVerticalAlignment(JLabel.TOP);
 		badge.setBorder(new EmptyBorder(3, 0, 0, 0));
+		// A green box around the bowl marks ToG tasks (S15).
+		Color box = dim ? mix(TOG_BOX, config.doneColour(), 0.5f) : TOG_BOX;
 		badge.setToolTipText("Tears of Guthix goal");
 		JLabel holder = new JLabel();
 		Runnable copy = () ->
@@ -393,7 +413,7 @@ class GoalCard extends JPanel
 			if (holder.getIcon() instanceof javax.swing.ImageIcon)
 			{
 				Image img = ((ImageIcon) holder.getIcon()).getImage();
-				badge.setIcon(new ImageIcon(lighter(img)));
+				badge.setIcon(new ImageIcon(lighter(img, box)));
 			}
 		};
 		// The image may arrive later; copy it across (smaller) when it does.
@@ -406,15 +426,23 @@ class GoalCard extends JPanel
 	/**
 	 * The stone bowl is dark grey, like the cards: brighten it so it stands out.
 	 */
-	private static Image lighter(Image img)
+	private static final Color TOG_BOX = new Color(76, 175, 80);
+
+	private static Image lighter(Image img, Color box)
 	{
 		BufferedImage out = new BufferedImage(TOG_BADGE, TOG_BADGE, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = out.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g.drawImage(img, 0, 0, TOG_BADGE, TOG_BADGE, null);
+		g.drawImage(img, 2, 2, TOG_BADGE - 4, TOG_BADGE - 4, null);
 		g.dispose();
 		// Scale red, green and blue up and leave transparency alone.
-		return new RescaleOp(new float[]{1.7f, 1.7f, 1.7f, 1f}, new float[]{30f, 30f, 30f, 0f}, null).filter(out, null);
+		BufferedImage bright = new RescaleOp(new float[]{1.7f, 1.7f, 1.7f, 1f}, new float[]{30f, 30f, 30f, 0f}, null)
+			.filter(out, null);
+		Graphics2D b = bright.createGraphics();
+		b.setColor(box);
+		b.drawRect(0, 0, TOG_BADGE - 1, TOG_BADGE - 1);
+		b.dispose();
+		return bright;
 	}
 
 	private JPanel titleRow(Runnable onToggleExpand)
@@ -432,7 +460,9 @@ class GoalCard extends JPanel
 		};
 		title.setToolTipText(goal.name);
 		title.setFont(FontManager.getRunescapeBoldFont());
-		title.setForeground(dim ? mix(Color.WHITE, ColorScheme.LIGHT_GRAY_COLOR, 0.5f) : Color.WHITE);
+		// Favorites: gold title as well as the gold star.
+		Color titleColour = goal.favorite ? config.favoriteColour() : Color.WHITE;
+		title.setForeground(dim ? mix(titleColour, ColorScheme.LIGHT_GRAY_COLOR, 0.5f) : titleColour);
 		title.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		onClick(title, onToggleExpand);
 		row.add(title, BorderLayout.CENTER);
@@ -467,7 +497,8 @@ class GoalCard extends JPanel
 			@Override
 			public String getToolTipText(MouseEvent e)
 			{
-				return getWidth() < getPreferredSize().width || !shortText.equals(fullText) ? fullText : null;
+				// Only when the line is cut off with "..." (B7).
+				return getWidth() < getPreferredSize().width ? fullText : null;
 			}
 		};
 		label.setToolTipText(fullText);
@@ -677,14 +708,17 @@ class GoalCard extends JPanel
 		if (goal.source == SourceType.GAME_DAILY)
 		{
 			String text = !goal.hasValue() ? "Log in to check" : plan.isDoneToday() ? "Done for today" : "Not done yet";
+			String shortText = text;
 			if (goal.hasValue() && !plan.isDoneToday() && GameDaily.KINGDOM_APPROVAL.name().equals(goal.sourceKey))
 			{
 				// The game only sends approval inside the kingdom, so show an estimate like RuneLite's Miscellania plugin.
+				shortText = goal.seenEpochDay <= 0 ? "Visit Miscellania to check" : text;
 				text = goal.seenEpochDay <= 0 ? "Not done (visit Miscellania to check)"
 					: "Not done (approx. " + GameDaily.approvalPercent(goal.seenValue, goal.dayEpochDay - goal.seenEpochDay,
 					goal.royalTrouble) + "%)";
 			}
-			return plainBar(goal.hasValue() && plan.isDoneToday() ? 1 : 0, 1, fill, text);
+			return withMenu(new TodayBar(goal.hasValue() && plan.isDoneToday() ? 1 : 0, 1, -1, fill, text, null, null, false)
+				.withShortText(shortText));
 		}
 		if (goal.source.isQuestLike())
 		{
@@ -774,6 +808,12 @@ class GoalCard extends JPanel
 				addRow(body, overallBar());
 			}
 			addRow(body, smallLabel(daysLeftText()));
+			if (goal.source == SourceType.COMBAT_LEVEL && goal.combatHint != null && !goal.combatHint.isEmpty()
+				&& !plan.isComplete())
+			{
+				// S20: the levels that would get there, like RuneLite's Combat Level plugin shows.
+				addRow(body, description("To get there: " + goal.combatHint));
+			}
 			if (!goal.requiredIds().isEmpty())
 			{
 				addRow(body, description(requiresText()));

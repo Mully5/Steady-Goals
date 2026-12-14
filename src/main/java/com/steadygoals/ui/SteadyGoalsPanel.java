@@ -30,7 +30,6 @@ import com.steadygoals.SteadyGoalsPlugin;
 import com.steadygoals.data.DataStatus;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
-import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.HomeFilter;
 import com.steadygoals.model.SourceType;
@@ -46,12 +45,15 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.inject.Inject;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -83,7 +85,7 @@ import net.runelite.client.ui.PluginPanel;
  * Tasks finished while the panel is closed stay where they were until it's opened; then they celebrate and move to
  * "Completed today". Only the on-screen move waits: the saved data is updated straight away.
  */
-public class SteadyGoalsPanel extends PluginPanel
+public class SteadyGoalsPanel extends PluginPanel implements FormHost
 {
 	private enum Tab
 	{
@@ -94,6 +96,11 @@ public class SteadyGoalsPanel extends PluginPanel
 	private final GoalIcons icons;
 	private final ItemManager itemManager;
 	private final CardList list;
+	private final JPanel top;
+	/**
+	 * The add/edit form while it's open, or null.
+	 */
+	private JPanel formView;
 	private final JButton addButton = new JButton("+ Add goal");
 	private final JToggleButton homeTab = new JToggleButton("Home");
 	private final JToggleButton groupsTab = new JToggleButton("Groups");
@@ -103,7 +110,8 @@ public class SteadyGoalsPanel extends PluginPanel
 	private final JTextField searchField = new HintTextField("Search");
 	private final JButton filterButton = new JButton("All ▾");
 	private final JPanel groupControls = new JPanel(new BorderLayout(4, 0));
-	private final JButton groupButton = new JButton();
+	private final SearchableComboBox<GroupChoice> groupBox = new SearchableComboBox<>(Collections.emptyList(), false);
+	private boolean settingGroup;
 	private final JButton groupMenuButton = Ui.smallButton("...", "New, rename or delete a group");
 	private final JButton menuButton = Ui.smallButton("...", "Export, import or restore your goals");
 	private final JPanel banner = new JPanel(new BorderLayout(0, 6));
@@ -145,7 +153,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		this.config = config;
 		this.icons = icons;
 		this.itemManager = itemManager;
-		list = new CardList(() -> config.goalColour());
+		list = new CardList(() -> config.questColour());
 		collapsed.add(key(Tab.HOME, TaskOrder.Section.DONE.name()));
 		collapsed.add(key(Tab.GROUPS, TaskOrder.Section.DONE.name()));
 
@@ -239,21 +247,102 @@ public class SteadyGoalsPanel extends PluginPanel
 		addTopRow(top, homeControls);
 
 		groupControls.setOpaque(false);
-		groupButton.setFocusPainted(false);
-		groupButton.setToolTipText("Pick a group to show");
-		groupButton.addActionListener(e -> GroupPicker.show(groupButton, sortedGroups(), id ->
+		// Same searchable drop-down as the Skill and Boss boxes (B6): click for the whole list, type to narrow it.
+		groupBox.setToolTipText("Pick a group to show");
+		groupBox.addActionListener(e ->
 		{
-			selectedGroup = id;
-			redraw();
-		}));
+			if (settingGroup || groupBox.isUpdating())
+			{
+				return;
+			}
+			GroupChoice picked = groupBox.selectedValue();
+			if (picked != null && !picked.id.equals(selectedGroup))
+			{
+				selectedGroup = picked.id;
+				redraw();
+			}
+		});
 		groupMenuButton.addActionListener(e -> showGroupMenu());
-		groupControls.add(groupButton, BorderLayout.CENTER);
+		groupControls.add(groupBox, BorderLayout.CENTER);
 		groupControls.add(groupMenuButton, BorderLayout.EAST);
 		addTopRow(top, groupControls);
 
+		this.top = top;
 		add(top, BorderLayout.NORTH);
 
 		add(list, BorderLayout.CENTER);
+	}
+
+	// ---------------------------------------------------------------- add/edit form inside the panel (S18)
+
+	@Override
+	public void showForm(String title, JComponent form, Supplier<String> save)
+	{
+		closeForm();
+		JPanel view = new JPanel(new BorderLayout(0, 8));
+		view.setOpaque(false);
+
+		JLabel heading = new JLabel(title);
+		heading.setFont(FontManager.getRunescapeBoldFont());
+		heading.setForeground(Color.WHITE);
+		view.add(heading, BorderLayout.NORTH);
+
+		form.setOpaque(false);
+		view.add(form, BorderLayout.CENTER);
+
+		JPanel bottom = new JPanel(new BorderLayout(0, 6));
+		bottom.setOpaque(false);
+		JLabel error = new JLabel();
+		error.setForeground(config.behindColour());
+		error.setVisible(false);
+		bottom.add(error, BorderLayout.NORTH);
+		JPanel buttons = new JPanel(new GridLayout(1, 2, 6, 0));
+		buttons.setOpaque(false);
+		JButton saveButton = new JButton("Save");
+		JButton cancelButton = new JButton("Cancel");
+		saveButton.setFocusPainted(false);
+		cancelButton.setFocusPainted(false);
+		saveButton.addActionListener(e ->
+		{
+			String problem = save.get();
+			if (problem == null)
+			{
+				closeForm();
+			}
+			else
+			{
+				error.setText("<html><body style='width:170px'>" + Ui.escape(problem) + "</body></html>");
+				error.setVisible(true);
+				view.revalidate();
+			}
+		});
+		cancelButton.addActionListener(e -> closeForm());
+		buttons.add(saveButton);
+		buttons.add(cancelButton);
+		bottom.add(buttons, BorderLayout.SOUTH);
+		view.add(bottom, BorderLayout.SOUTH);
+
+		formView = view;
+		remove(top);
+		remove(list);
+		add(view, BorderLayout.NORTH);
+		revalidate();
+		repaint();
+	}
+
+	private void closeForm()
+	{
+		if (formView == null)
+		{
+			return;
+		}
+		remove(formView);
+		formView = null;
+		add(top, BorderLayout.NORTH);
+		add(list, BorderLayout.CENTER);
+		redraw();
+		revalidate();
+		repaint();
 	}
 
 	public void setPlugin(SteadyGoalsPlugin plugin)
@@ -335,11 +424,24 @@ public class SteadyGoalsPanel extends PluginPanel
 
 	private void openEditor(GoalEditor.Preset preset)
 	{
-		GoalDraft draft = GoalEditor.show(this, null, null, context(), preset);
-		if (draft != null && plugin != null)
+		GoalEditor.open(this, null, null, context(), preset, draft ->
 		{
-			plugin.addGoal(draft);
-		}
+			if (plugin != null)
+			{
+				plugin.addGoal(draft);
+			}
+		});
+	}
+
+	private void editGoal(Goal goal)
+	{
+		GoalEditor.open(this, goal, null, context(), null, draft ->
+		{
+			if (plugin != null)
+			{
+				plugin.updateGoal(goal.id, draft);
+			}
+		});
 	}
 
 	private Tab currentTab()
@@ -361,6 +463,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		{
 			ctx = new CardContext(config, plugin, icons, itemManager, lastGoals, lastGroups);
 			ctx.itemNames = itemNames;
+			ctx.formHost = this;
 		}
 		return ctx;
 	}
@@ -412,7 +515,8 @@ public class SteadyGoalsPanel extends PluginPanel
 		}
 		else if (tab == Tab.TOG)
 		{
-			list.add(TogView.build(lastTog, config, plugin, icons, !lastStatus.readOnly, this::openEditor));
+			list.add(TogView.build(lastTog, config, plugin, icons, !lastStatus.readOnly, this::openEditor,
+				lastGoals, this::editGoal));
 		}
 		else if (tab == Tab.ARCHIVE)
 		{
@@ -650,7 +754,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		String[][] items = {
 			{HomeFilter.ALL}, {HomeFilter.FAVORITES}, {HomeFilter.LONG_TERM}, null,
 			{HomeFilter.SKILLS}, {HomeFilter.BOSSES}, {HomeFilter.POINTS}, {HomeFilter.GAME_DAILIES},
-			{HomeFilter.MANUAL}, {HomeFilter.DAILY_TASKS},
+			{HomeFilter.MANUAL}, {HomeFilter.DAILY_TASKS}, {HomeFilter.TOG}, {HomeFilter.QUESTS}, {HomeFilter.DIARIES},
 		};
 		for (String[] item : items)
 		{
@@ -728,8 +832,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		{
 			selectedGroup = groups.get(0).id;
 		}
-		groupButton.setText((selectedGroup == null ? "No groups" : groupName(selectedGroup)) + "  ▾");
-		groupButton.setEnabled(!groups.isEmpty());
+		showGroupChoices(groups);
 		if (selectedGroup == null)
 		{
 			list.addMessage("No groups yet", "Click \"...\" > New group, or choose groups when you add or edit a goal. "
@@ -774,6 +877,70 @@ public class SteadyGoalsPanel extends PluginPanel
 			return;
 		}
 		drawSections(Tab.GROUPS, all, shown);
+	}
+
+	private void showGroupChoices(List<GoalGroup> groups)
+	{
+		List<GroupChoice> choices = new ArrayList<>();
+		GroupChoice current = null;
+		for (GoalGroup g : groups)
+		{
+			GroupChoice c = new GroupChoice(g.id, g.name);
+			choices.add(c);
+			if (g.id.equals(selectedGroup))
+			{
+				current = c;
+			}
+		}
+		settingGroup = true;
+		try
+		{
+			groupBox.setItems(choices);
+			groupBox.setEnabled(!choices.isEmpty());
+			// Leave the box alone while the player is typing in it or has its list open.
+			boolean busy = groupBox.isPopupVisible() || groupBox.getEditor().getEditorComponent().isFocusOwner();
+			if (!busy && !Objects.equals(groupBox.selectedValue(), current))
+			{
+				groupBox.select(current);
+			}
+		}
+		finally
+		{
+			settingGroup = false;
+		}
+	}
+
+	/**
+	 * A group in the Groups tab drop-down.
+	 */
+	private static final class GroupChoice
+	{
+		final String id;
+		final String name;
+
+		GroupChoice(String id, String name)
+		{
+			this.id = id;
+			this.name = name;
+		}
+
+		@Override
+		public boolean equals(Object o)
+		{
+			return o instanceof GroupChoice && ((GroupChoice) o).id.equals(id) && ((GroupChoice) o).name.equals(name);
+		}
+
+		@Override
+		public int hashCode()
+		{
+			return Objects.hash(id, name);
+		}
+
+		@Override
+		public String toString()
+		{
+			return name;
+		}
 	}
 
 	private void showGroupMenu()
@@ -921,7 +1088,7 @@ public class SteadyGoalsPanel extends PluginPanel
 		tab.setFont(on ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeFont());
 		tab.setForeground(on ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR.darker());
 		tab.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, on ? 2 : 1, 0, on ? config.goalColour() : ColorScheme.MEDIUM_GRAY_COLOR),
+			BorderFactory.createMatteBorder(0, 0, on ? 2 : 1, 0, on ? config.questColour() : ColorScheme.MEDIUM_GRAY_COLOR),
 			new EmptyBorder(4, 0, on ? 3 : 4, 0)));
 		tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 	}

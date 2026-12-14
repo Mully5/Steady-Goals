@@ -39,6 +39,9 @@ public final class HomeFilter
 	public static final String GAME_DAILIES = "GAME_DAILIES";
 	public static final String MANUAL = "MANUAL";
 	public static final String DAILY_TASKS = "DAILY_TASKS";
+	public static final String TOG = "TOG";
+	public static final String QUESTS = "QUESTS";
+	public static final String DIARIES = "DIARIES";
 	public static final String FAVORITES = "FAVORITES";
 	public static final String LONG_TERM = "LONG_TERM";
 	public static final String GROUP_PREFIX = "GROUP:";
@@ -81,6 +84,12 @@ public final class HomeFilter
 				return goal.source == SourceType.MANUAL || goal.source == SourceType.COMPLETION;
 			case DAILY_TASKS:
 				return goal.kind == GoalKind.DAILY;
+			case TOG:
+				return goal.tog;
+			case QUESTS:
+				return goal.source == SourceType.QUEST || goal.source == SourceType.QUEST_POINTS;
+			case DIARIES:
+				return goal.source == SourceType.DIARY;
 			case FAVORITES:
 				return goal.favorite;
 			case LONG_TERM:
@@ -117,6 +126,12 @@ public final class HomeFilter
 				return "Manual";
 			case DAILY_TASKS:
 				return "Daily tasks";
+			case TOG:
+				return "ToG tasks";
+			case QUESTS:
+				return "Quests";
+			case DIARIES:
+				return "Diaries";
 			case FAVORITES:
 				return "Favorites";
 			case LONG_TERM:

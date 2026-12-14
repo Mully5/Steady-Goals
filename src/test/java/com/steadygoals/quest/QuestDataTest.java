@@ -26,8 +26,12 @@ package com.steadygoals.quest;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import org.junit.Test;
 
@@ -53,6 +57,33 @@ public class QuestDataTest
 			assertTrue(e.key, e.questId >= 0 || e.varbit > 0);
 		}
 		assertEquals(QuestTable.ROWS.length, count);
+	}
+
+	@Test
+	public void diariesAreAToZThenEasyToElite()
+	{
+		List<QuestData.Entry> d = QuestData.list(true);
+		assertEquals("Ardougne Easy", d.get(0).name);
+		assertEquals("Ardougne Medium", d.get(1).name);
+		assertEquals("Ardougne Hard", d.get(2).name);
+		assertEquals("Ardougne Elite", d.get(3).name);
+		assertEquals("Desert Easy", d.get(4).name);
+	}
+
+	@Test
+	public void nextDiaryTierSkipsFinishedTiers()
+	{
+		Set<String> finished = new HashSet<>(Arrays.asList("ARDOUGNE_EASY", "ARDOUGNE_MEDIUM"));
+		assertEquals("ARDOUGNE_HARD", QuestData.nextDiaryTier("Ardougne", finished).key);
+		assertEquals("LUMBRIDGE_EASY", QuestData.nextDiaryTier("Lumbridge & Draynor", finished).key);
+		assertNull(QuestData.nextDiaryTier("Not a region", finished));
+	}
+
+	@Test
+	public void newestQuestsAreIncluded()
+	{
+		assertEquals(13730, QuestData.byName("Rag and Bone Man III").questId);
+		assertNotNull(QuestData.get("THE_GRAVEYARD"));
 	}
 
 	@Test

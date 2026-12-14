@@ -37,7 +37,9 @@ import com.steadygoals.ui.SteadyGoalsPanel;
 import com.steadygoals.util.KillCountParser;
 import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -45,6 +47,7 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.Skill;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
@@ -201,7 +204,8 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.sendReminders();
 			freshLogin = false;
 			togTicks = 0;
-			questsChanged = false;
+			// Read quest and diary states on the next tick (also fills the "finished" list for the add form).
+			questsChanged = true;
 		}
 		else if (questsChanged)
 		{
@@ -320,6 +324,25 @@ public class SteadyGoalsPlugin extends Plugin
 			}
 			return;
 		}
+		if (iface == InterfaceID.AREA_TASK)
+		{
+			// Achievement Diaries list (S17): each region gets "Add a goal to Steady Goals" for its next unfinished tier.
+			QuestData.Entry tier = QuestData.nextDiaryTier(Text.removeTags(event.getTarget()), finishedQuestKeys());
+			if (tier == null)
+			{
+				tier = QuestData.nextDiaryTier(Text.removeTags(event.getOption()), finishedQuestKeys());
+			}
+			if (tier != null && !hasAddGoalEntry())
+			{
+				QuestData.Entry picked = tier;
+				client.createMenuEntry(-1)
+					.setOption(ADD_GOAL_OPTION)
+					.setTarget(event.getTarget())
+					.setType(MenuAction.RUNELITE)
+					.onClick(e -> openAddQuestGoal(picked));
+			}
+			return;
+		}
 		// Skills tab: "View <col=ff981f>Attack</col> guide" gets an extra "Add a goal to Steady Goals" option.
 		if (iface != InterfaceID.STATS || !event.getOption().startsWith("View"))
 		{
@@ -361,6 +384,18 @@ public class SteadyGoalsPlugin extends Plugin
 		});
 	}
 
+	private boolean hasAddGoalEntry()
+	{
+		for (MenuEntry entry : client.getMenuEntries())
+		{
+			if (ADD_GOAL_OPTION.equals(entry.getOption()))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void openAddQuestGoal(QuestData.Entry quest)
 	{
 		SteadyGoalsPanel p = panel;
@@ -374,6 +409,15 @@ public class SteadyGoalsPlugin extends Plugin
 			clientToolbar.openPanel(button);
 			p.addGoalForQuest(quest);
 		});
+	}
+
+	/**
+	 * Quests, miniquests and diary tiers already finished on this account, hidden from the add-goal lists.
+	 */
+	public Set<String> finishedQuestKeys()
+	{
+		GoalTracker t = tracker;
+		return t == null ? Collections.emptySet() : t.finishedQuestKeys();
 	}
 
 	@Schedule(period = 1, unit = ChronoUnit.MINUTES)

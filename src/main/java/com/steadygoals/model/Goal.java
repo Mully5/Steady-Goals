@@ -202,6 +202,10 @@ public class Goal
 	public transient boolean requirementsDone;
 	public transient int requiresDoneCount;
 	public transient int requiresCount;
+	/**
+	 * Combat level goals: what it takes to get there (S20), filled in while logged in.
+	 */
+	public transient String combatHint;
 
 	public boolean hasValue()
 	{
@@ -294,6 +298,7 @@ public class Goal
 	{
 		Goal g = new Goal();
 		g.id = id;
+		g.combatHint = combatHint;
 		g.name = name;
 		g.kind = kind;
 		g.source = source;

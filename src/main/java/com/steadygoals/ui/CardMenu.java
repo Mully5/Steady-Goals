@@ -27,7 +27,6 @@ package com.steadygoals.ui;
 import com.steadygoals.SteadyGoalsPlugin;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
-import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Overdue;
 import com.steadygoals.model.SourceType;
@@ -209,11 +208,7 @@ final class CardMenu
 	private void edit()
 	{
 		Integer known = goal.source == SourceType.BOSS_KC ? plugin.rememberedKc(goal.sourceKey) : null;
-		GoalDraft draft = GoalEditor.show(parent, goal, known, ctx, null);
-		if (draft != null)
-		{
-			plugin.updateGoal(goal.id, draft);
-		}
+		GoalEditor.open(parent, goal, known, ctx, null, draft -> plugin.updateGoal(goal.id, draft));
 	}
 
 	private void promptRebuild(long today)

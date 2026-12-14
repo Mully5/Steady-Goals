@@ -83,7 +83,7 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "dailyColour",
 		name = "Daily tasks",
-		description = "Card colour for tasks that repeat every day",
+		description = "Outline and bar colour for tasks that repeat every day",
 		section = coloursSection,
 		position = 0
 	)
@@ -93,23 +93,59 @@ public interface SteadyGoalsConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "goalColour",
-		name = "Goals with a due date",
-		description = "Card colour for goals with an end date",
+		keyName = "customColour",
+		name = "Custom goals",
+		description = "Outline and bar colour for one-time goals you set yourself (XP, levels, KC, points...)",
 		section = coloursSection,
 		position = 1
 	)
-	default Color goalColour()
+	default Color customColour()
+	{
+		return new Color(196, 164, 120);
+	}
+
+	@ConfigItem(
+		keyName = "questColour",
+		name = "Quests",
+		description = "Outline and bar colour for quest, miniquest and quest point goals",
+		section = coloursSection,
+		position = 2
+	)
+	default Color questColour()
 	{
 		return new Color(66, 133, 244);
 	}
 
 	@ConfigItem(
+		keyName = "diaryColour",
+		name = "Achievement diaries",
+		description = "Outline and bar colour for achievement diary goals",
+		section = coloursSection,
+		position = 3
+	)
+	default Color diaryColour()
+	{
+		return new Color(67, 160, 71);
+	}
+
+	@ConfigItem(
+		keyName = "togColour",
+		name = "Tears of Guthix",
+		description = "Outline and bar colour for tasks made from the ToG tab",
+		section = coloursSection,
+		position = 4
+	)
+	default Color togColour()
+	{
+		return new Color(220, 220, 220);
+	}
+
+	@ConfigItem(
 		keyName = "behindColour",
 		name = "Behind schedule",
-		description = "Outline and (+amount) colour when a goal is behind",
+		description = "Card shade and (+amount) colour when a goal is behind",
 		section = coloursSection,
-		position = 2
+		position = 5
 	)
 	default Color behindColour()
 	{
@@ -119,9 +155,9 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "aheadColour",
 		name = "Ahead of schedule",
-		description = "Outline and (-amount) colour when a goal is ahead",
+		description = "Card shade and (-amount) colour when a goal is ahead",
 		section = coloursSection,
-		position = 3
+		position = 6
 	)
 	default Color aheadColour()
 	{
@@ -131,9 +167,9 @@ public interface SteadyGoalsConfig extends Config
 	@ConfigItem(
 		keyName = "favouriteColour",
 		name = "Favorites",
-		description = "Outline colour for favorite tasks",
+		description = "Star and title colour for favorite tasks",
 		section = coloursSection,
-		position = 4
+		position = 7
 	)
 	default Color favoriteColour()
 	{
@@ -145,7 +181,7 @@ public interface SteadyGoalsConfig extends Config
 		name = "Done and completed",
 		description = "Colour for tasks done for today and finished goals",
 		section = coloursSection,
-		position = 5
+		position = 8
 	)
 	default Color doneColour()
 	{

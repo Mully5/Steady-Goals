@@ -31,6 +31,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
 import javax.swing.JComponent;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -72,6 +73,22 @@ class TodayBar extends JComponent
 		this.shortText = text;
 		setPreferredSize(new Dimension(100, HEIGHT));
 		setMinimumSize(new Dimension(10, HEIGHT));
+		// Registers the bar for hover text; getToolTipText decides when there is any.
+		setToolTipText("");
+	}
+
+	/**
+	 * The whole text on hover, but only when it had to be shortened or cut off to fit (B7).
+	 */
+	@Override
+	public String getToolTipText(MouseEvent e)
+	{
+		String main = text == null ? "" : text;
+		String extra = adjustText == null || adjustText.isEmpty() ? "" : " " + adjustText;
+		FontMetrics fm = getFontMetrics(FontManager.getRunescapeSmallFont());
+		FontMetrics afm = getFontMetrics(adjustBold ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeSmallFont());
+		boolean fits = fm.stringWidth(main) + afm.stringWidth(extra) <= getWidth() - 4;
+		return fits || main.isEmpty() ? null : main + extra;
 	}
 
 	/**
@@ -120,6 +137,12 @@ class TodayBar extends JComponent
 			main = shortText;
 			total = fm.stringWidth(main) + afm.stringWidth(extra);
 		}
+		if (total > w - 4)
+		{
+			// Still too long: cut it with "..." (hover shows the whole text).
+			main = cut(main, fm, w - 4 - afm.stringWidth(extra));
+			total = fm.stringWidth(main) + afm.stringWidth(extra);
+		}
 		int x = Math.max(2, (w - total) / 2);
 		int y = (h - fm.getHeight()) / 2 + fm.getAscent();
 
@@ -129,6 +152,21 @@ class TodayBar extends JComponent
 			drawShadowed(g, extra, x + fm.stringWidth(main), y, adjustFont, adjustColour);
 		}
 		g.dispose();
+	}
+
+	private static String cut(String s, FontMetrics fm, int width)
+	{
+		String dots = "...";
+		if (fm.stringWidth(s) <= width)
+		{
+			return s;
+		}
+		int end = s.length();
+		while (end > 0 && fm.stringWidth(s.substring(0, end).trim() + dots) > width)
+		{
+			end--;
+		}
+		return s.substring(0, end).trim() + dots;
 	}
 
 	private static void drawShadowed(Graphics2D g, String s, int x, int y, Font font, Color colour)

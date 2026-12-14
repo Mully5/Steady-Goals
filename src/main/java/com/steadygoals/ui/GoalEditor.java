@@ -47,10 +47,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -63,6 +66,7 @@ import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.ColorScheme;
 
 /**
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
@@ -93,9 +97,9 @@ final class GoalEditor
 	private final SearchableComboBox<String> bossBox = new SearchableComboBox<>(Arrays.asList(BOSSES), true);
 	private final SearchableComboBox<GameDaily> dailyBox = new SearchableComboBox<>(Arrays.asList(GameDaily.values()), false);
 	private final SearchableComboBox<PointSystem> pointsBox = new SearchableComboBox<>(Arrays.asList(PointSystem.values()), false);
-	private final SearchableComboBox<QuestData.Entry> questBox = new SearchableComboBox<>(QuestData.list(false), false);
-	private final SearchableComboBox<QuestData.Entry> diaryBox = new SearchableComboBox<>(QuestData.list(true), false);
-	private final JCheckBox addRequirements = new JCheckBox("Add missing requirements as goals", true);
+	private final SearchableComboBox<QuestData.Entry> questBox;
+	private final SearchableComboBox<QuestData.Entry> diaryBox;
+	private final JCheckBox addRequirements = new JCheckBox("Add missing requirements", true);
 	private final JComboBox<GoalKind> kindBox = new JComboBox<>(GoalKind.values());
 	private final JTextField targetField = new JTextField(10);
 	private final JTextField currentField = new JTextField(10);
@@ -172,6 +176,19 @@ final class GoalEditor
 		String questKey;
 	}
 
+	private static List<QuestData.Entry> unfinished(List<QuestData.Entry> all, Set<String> finished, String keep)
+	{
+		List<QuestData.Entry> list = new ArrayList<>();
+		for (QuestData.Entry e : all)
+		{
+			if (!finished.contains(e.key) || e.key.equals(keep))
+			{
+				list.add(e);
+			}
+		}
+		return list;
+	}
+
 	private GoalEditor(Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
 	{
 		this.existing = existing;
@@ -179,6 +196,12 @@ final class GoalEditor
 		this.fromTog = existing == null && preset != null && preset.tog;
 		this.icons = ctx == null ? null : ctx.icons;
 		this.itemManager = ctx == null ? null : ctx.itemManager;
+		// Finished quests and claimed diary tiers are left out of the lists (S19), except the one being edited or
+		// picked from the Quest list.
+		Set<String> finished = ctx == null || ctx.plugin == null ? Collections.emptySet() : ctx.plugin.finishedQuestKeys();
+		String keep = existing != null ? existing.sourceKey : preset != null ? preset.questKey : null;
+		questBox = new SearchableComboBox<>(unfinished(QuestData.list(false), finished, keep), false);
+		diaryBox = new SearchableComboBox<>(unfinished(QuestData.list(true), finished, keep), false, false);
 
 		JPanel dueWrap = new JPanel(new BorderLayout(4, 0));
 		dueWrap.add(dueButton, BorderLayout.CENTER);
@@ -262,10 +285,40 @@ final class GoalEditor
 	 *
 	 * @param rememberedKc KC RuneLite already knows for an existing boss goal, used to pre-fill; may be null
 	 */
-	static GoalDraft show(Component parent, Goal existing, Integer rememberedKc, CardContext ctx, Preset preset)
+	/**
+	 * Open the add/edit form. Inside the side panel when there is one (S18), otherwise as a pop-up window.
+	 * {@code onSave} gets the finished goal once it's valid; nothing happens on Cancel.
+	 */
+	static void open(Component parent, Goal existing, Integer rememberedKc, CardContext ctx, Preset preset,
+		Consumer<GoalDraft> onSave)
 	{
 		GoalEditor editor = new GoalEditor(existing, rememberedKc, ctx, preset);
 		String title = existing == null ? "Add goal" : "Edit goal";
+		if (ctx != null && ctx.formHost != null)
+		{
+			ctx.formHost.showForm(title, editor.form, () ->
+			{
+				String error = editor.validate();
+				if (error != null)
+				{
+					return error;
+				}
+				GoalDraft draft = editor.toDraft();
+				editor.futureNotice(parent, draft);
+				onSave.accept(draft);
+				return null;
+			});
+			return;
+		}
+		GoalDraft draft = showDialog(parent, editor, title);
+		if (draft != null)
+		{
+			onSave.accept(draft);
+		}
+	}
+
+	private static GoalDraft showDialog(Component parent, GoalEditor editor, String title)
+	{
 		while (true)
 		{
 			int result = JOptionPane.showConfirmDialog(parent, editor.form, title,
@@ -935,17 +988,29 @@ final class GoalEditor
 		return addRow(new JLabel(label), field);
 	}
 
+	/**
+	 * A label with its box underneath, full width, so the form fits the narrow side panel.
+	 */
 	private JComponent[] addRow(JLabel label, JComponent field)
 	{
 		GridBagConstraints c = new GridBagConstraints();
-		c.gridy = rowCount++;
-		c.insets = new Insets(3, 3, 3, 6);
-		c.anchor = GridBagConstraints.WEST;
 		c.gridx = 0;
-		form.add(label, c);
-		c.gridx = 1;
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.weightx = 1;
+		c.anchor = GridBagConstraints.WEST;
+		if (field instanceof JCheckBox)
+		{
+			field.setOpaque(false);
+		}
+		if (!label.getText().isEmpty())
+		{
+			label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			c.gridy = rowCount++;
+			c.insets = new Insets(6, 0, 1, 0);
+			form.add(label, c);
+		}
+		c.gridy = rowCount++;
+		c.insets = new Insets(0, 0, 2, 0);
 		form.add(field, c);
 		return new JComponent[]{label, field};
 	}

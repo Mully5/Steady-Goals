@@ -25,75 +25,17 @@
 package com.steadygoals.ui;
 
 import com.steadygoals.model.GoalGroup;
-import com.steadygoals.util.Search;
 import java.awt.Component;
 import java.util.List;
-import java.util.Locale;
-import java.util.function.Consumer;
-import javax.swing.BoxLayout;
-import javax.swing.JComponent;
-import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
-import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 
 /**
- * Group pop-ups: pick a group from a list (with a search box when there are many), or type a group name.
+ * Asks for a new group name.
  */
 final class GroupPicker
 {
-	private static final int SEARCH_FROM = 9;
-
 	private GroupPicker()
 	{
-	}
-
-	/**
-	 * @param groups the groups in the order to list them (A to Z)
-	 * @param onPick gets the picked group's id
-	 */
-	static void show(JComponent anchor, List<GoalGroup> groups, Consumer<String> onPick)
-	{
-		JPopupMenu menu = new JPopupMenu();
-		JPanel items = new JPanel();
-		items.setLayout(new BoxLayout(items, BoxLayout.Y_AXIS));
-		JTextField search = new HintTextField("Search groups");
-		Runnable fill = () ->
-		{
-			items.removeAll();
-			String text = search.getText().trim().toLowerCase(Locale.ROOT);
-			for (GoalGroup g : groups)
-			{
-				if (!Search.matches(g.name, text))
-				{
-					continue;
-				}
-				JMenuItem mi = new JMenuItem(g.name);
-				mi.addActionListener(e ->
-				{
-					menu.setVisible(false);
-					onPick.accept(g.id);
-				});
-				items.add(mi);
-			}
-			items.revalidate();
-			menu.pack();
-		};
-		boolean searchable = groups.size() >= SEARCH_FROM;
-		if (searchable)
-		{
-			Ui.onTextChange(search, fill);
-			menu.add(search);
-		}
-		menu.add(items);
-		fill.run();
-		menu.show(anchor, 0, anchor.getHeight());
-		if (searchable)
-		{
-			SwingUtilities.invokeLater(search::requestFocusInWindow);
-		}
 	}
 
 	/**

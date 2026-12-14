@@ -182,7 +182,8 @@ final class CardList extends JPanel
 			Rectangle r = s.wrap.getBounds();
 			if (y < r.y + r.height / 2)
 			{
-				return new Drop(s.id, null, r.y - 3);
+				// Above the top card the gap is small; keep the line inside the list so it still shows (B5).
+				return new Drop(s.id, null, Math.max(1, r.y - 3));
 			}
 		}
 		Slot last = same.get(same.size() - 1);

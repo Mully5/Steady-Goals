@@ -112,6 +112,21 @@ then **Reload All Gradle Projects**. If IntelliJ offers to upgrade Gradle, click
 6. Open IntelliJ: **File > Open**, choose the folder in its new place, click **Trust Project**, wait for the sync, then
    run **Tasks > other > run** from the Gradle panel. (You can remove the old entry from IntelliJ's recent projects.)
 
+**Working on a new version without touching the live one (dev branch)**
+
+The Plugin Hub only builds the exact commit RuneLite merged, so nothing you push changes the live plugin. To keep
+things tidy, the `main` branch always holds the live version and new versions go on a `dev` branch. A branch is not a
+separate folder: your one project folder shows whichever branch is picked in GitHub Desktop.
+
+1. In GitHub Desktop, **Current branch** > **dev** (create it once with **New branch** if it isn't there).
+2. Delete the **src** folder, then copy everything from the new zip into the project folder (replace when asked).
+3. Type a summary (e.g. `1.3.2`), click **Commit to dev**, then **Push origin**.
+4. Test in IntelliJ as usual. If a Gradle reload button appears, click it.
+5. To see the live version again, pick **main**: the folder switches back by itself. Always commit before switching;
+   if GitHub Desktop asks about changes, choose **Leave my changes on dev**.
+6. When a version is ready to release: on **main**, choose **Branch** > **Merge into current branch...** > **dev**,
+   click **Push origin**, then follow Part 4 with the new commit.
+
 ---
 
 ## Part 3. Run it on your PC to test
@@ -167,6 +182,33 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
 **1.2.1-fix1:** dragging a card by its title, icon or grey text now moves it (before, only the blue line moved).
 
+**1.3.2** (your notes from testing 1.3.1)
+
+Several files changed, so do the dev branch steps above and delete the old **src** folder first. Test in your
+"Steady Goals test" RuneLite profile.
+
+| # | Added in | Try this | You should see |
+|---|---|---|---|
+| T27 | 1.3.2 | **+ Add goal** | The form opens **inside the side panel** (labels above each box), with **Save** and **Cancel** at the bottom. Click the game: the form stays open and the game works normally |
+| T28 | 1.3.2 | In that form, click **Save** with no quest picked | A red message under the form says what's missing; nothing is lost |
+| T29 | 1.3.2 | Right-click a card > **Edit...** | The edit form opens in the panel too; **Cancel** goes back to your cards |
+| T30 | 1.3.2 | Tracks **Quest / miniquest**, open the Quest box | Quests you've finished aren't listed. Rag and Bone Man III, The Graveyard and the other new quests are there |
+| T31 | 1.3.2 | Pick **Rag and Bone Man III** with requirements ticked | Its missing requirements are added (Slayer 58 and its quests) |
+| T32 | 1.3.2 | Right-click Rag and Bone Man III in the Quest list | **Add a goal to Steady Goals** is there now |
+| T33 | 1.3.2 | Tracks **Achievement diary**, open the Diary box | Regions A to Z (Ardougne, Desert, Falador...), each Easy, Medium, Hard, Elite. Tiers you've claimed aren't listed |
+| T34 | 1.3.2 | In game, open the Achievement Diaries list (quest tab) and right-click a region | **Add a goal to Steady Goals** opens the form with that region's next unclaimed tier picked. If the option doesn't appear, tell me what the right-click menu says |
+| T35 | 1.3.2 | Add a **Combat level** goal above your level and click the card to open it | "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints..." |
+| T36 | 1.3.2 | Drag a card above the top card on Home | The blue line shows above the top card |
+| T37 | 1.3.2 | **Groups** tab, click the group box | The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it |
+| T38 | 1.3.2 | Hover over card descriptions and bars | Hover text only on text cut off with "..." (not on lines that fit) |
+| T39 | 1.3.2 | A Miscellania goal before visiting | The bar says "Visit Miscellania to check" (or the full text if it fits) |
+| T40 | 1.3.2 | **ToG** tab after making a task with **Create task?** | That skill's button now says **Edit task?** and opens the task's edit form |
+| T41 | 1.3.2 | Look at your cards | Outline and bar by type: daily grey, custom goals tan, quests blue, diaries green, ToG light grey with a green box around the bowl. Red shade when behind, green when ahead. Favorites: gold star and gold title, no gold outline |
+| T42 | 1.3.2 | Plugin settings > **Colours** | New Custom goals, Quests, Achievement diaries and Tears of Guthix colours; changing one recolours those cards |
+| T43 | 1.3.2 | **Filter ▾** | New **ToG tasks**, **Quests** and **Diaries** choices |
+
+**Still to test from 1.3.1:** T7, T8, T12, T15, T23 and T26 (see the 1.3.1 table below).
+
 **1.3.1** (quests, miniquests and achievement diaries, plus B1, B3, S2, S3, S5, S7, S11, S12)
 
 New files were added (a `quest` folder and a few more), so do step 2 above and delete the old **src** folder
@@ -179,7 +221,7 @@ game marks a finished tier.
 | # | Try this | You should see |
 |---|---|---|
 | T1 | **+ Add goal**, Tracks **Quest / miniquest**, click the Quest box | The whole A to Z list opens. Type `mm2`: Monkey Madness II is left |
-| T2 | Pick a quest you haven't done that needs other quests and skills (e.g. Monkey Madness II), leave **Add missing requirements as goals** ticked, save | The quest goal plus one goal for each requirement you don't have yet (e.g. "Agility level 55", "Monkey Madness I"). Requirements you already have are skipped. Items are never added |
+| T2 | Pick a quest you haven't done that needs other quests and skills (e.g. Monkey Madness II), leave **Add missing requirements** ticked, save | The quest goal plus one goal for each requirement you don't have yet (e.g. "Agility level 55", "Monkey Madness I"). Requirements you already have are skipped. Items are never added |
 | T3 | Look at the new quest card | It's in **Locked** with "Not started, X of Y requirements done" |
 | T4 | **Groups** tab | A group named after the quest holding all of it, and a group for each sub-quest that has its own missing requirements (e.g. "Monkey Madness I") |
 | T5 | Add a second quest that shares a requirement with the first (same skill level or same quest) | The shared requirement isn't added twice: the existing goal is used and joins the new group too |

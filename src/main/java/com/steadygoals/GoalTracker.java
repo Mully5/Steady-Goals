@@ -24,6 +24,7 @@
  */
 package com.steadygoals;
 
+import com.steadygoals.util.CombatLevels;
 import com.steadygoals.data.DataStatus;
 import com.steadygoals.data.GoalStore;
 import com.steadygoals.data.SaveCodec;
@@ -46,6 +47,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -115,6 +117,7 @@ public class GoalTracker
 	 * Goes up when an account's goals load and after the login check, so the panel doesn't celebrate tasks that
 	 * were already done.
 	 */
+	private volatile Set<String> finishedQuests = Collections.emptySet();
 	private int generation;
 
 	@Inject
@@ -144,6 +147,31 @@ public class GoalTracker
 		dirty = loaded.needsSave;
 		uiDirty = true;
 		generation++;
+	}
+
+	/**
+	 * Quests, miniquests and diary tiers this account has finished (empty when logged out or not read yet).
+	 * Used to hide them from the add-goal lists.
+	 */
+	public Set<String> finishedQuestKeys()
+	{
+		return finishedQuests;
+	}
+
+	/**
+	 * Re-read which quests, miniquests and diary tiers are finished. Client thread only.
+	 */
+	private void refreshFinishedQuests()
+	{
+		Set<String> finished = new HashSet<>();
+		for (QuestData.Entry e : QuestData.all())
+		{
+			if (QuestStates.read(client, e) == QuestStates.FINISHED)
+			{
+				finished.add(e.key);
+			}
+		}
+		finishedQuests = Collections.unmodifiableSet(finished);
 	}
 
 	public synchronized int generation()
@@ -962,8 +990,10 @@ public class GoalTracker
 	{
 		if (!loggedIn())
 		{
+			finishedQuests = Collections.emptySet();
 			return;
 		}
+		refreshFinishedQuests();
 		QuestData.Entry royalTrouble = QuestData.get("ROYAL_TROUBLE");
 		for (Goal g : goals)
 		{
@@ -988,7 +1018,28 @@ public class GoalTracker
 				{
 					applyValue(g, value);
 				}
+				if (g.source == SourceType.COMBAT_LEVEL)
+				{
+					updateCombatHint(g);
+				}
 			}
+		}
+	}
+
+	/**
+	 * Which single skill raises would reach a combat level goal, from the real (unboosted) levels.
+	 */
+	private void updateCombatHint(Goal g)
+	{
+		String hint = CombatLevels.needed((int) g.target,
+			client.getRealSkillLevel(Skill.ATTACK), client.getRealSkillLevel(Skill.STRENGTH),
+			client.getRealSkillLevel(Skill.DEFENCE), client.getRealSkillLevel(Skill.HITPOINTS),
+			client.getRealSkillLevel(Skill.PRAYER), client.getRealSkillLevel(Skill.RANGED),
+			client.getRealSkillLevel(Skill.MAGIC));
+		if (!hint.equals(g.combatHint))
+		{
+			g.combatHint = hint;
+			markUiDirty();
 		}
 	}
 
@@ -1054,6 +1105,7 @@ public class GoalTracker
 				{
 					applyValue(g, level);
 				}
+				updateCombatHint(g);
 			}
 		}
 	}

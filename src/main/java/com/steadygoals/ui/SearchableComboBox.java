@@ -43,6 +43,7 @@ class SearchableComboBox<T> extends JComboBox<Object>
 {
 	private final List<T> items;
 	private final boolean allowFreeText;
+	private final boolean sortAToZ;
 	private final JTextField editor;
 	private boolean updating;
 
@@ -51,8 +52,20 @@ class SearchableComboBox<T> extends JComboBox<Object>
 	 */
 	SearchableComboBox(List<T> values, boolean allowFreeText)
 	{
+		this(values, allowFreeText, true);
+	}
+
+	/**
+	 * @param sortAToZ false to keep the list in the order given (e.g. diary tiers Easy to Elite)
+	 */
+	SearchableComboBox(List<T> values, boolean allowFreeText, boolean sortAToZ)
+	{
 		this.items = new ArrayList<>(values);
-		this.items.sort(Comparator.comparing(v -> v.toString().toLowerCase(Locale.ROOT)));
+		this.sortAToZ = sortAToZ;
+		if (sortAToZ)
+		{
+			this.items.sort(Comparator.comparing(v -> v.toString().toLowerCase(Locale.ROOT)));
+		}
 		this.allowFreeText = allowFreeText;
 		setModel(new DefaultComboBoxModel<>(items.toArray()));
 		setEditable(true);
@@ -141,6 +154,35 @@ class SearchableComboBox<T> extends JComboBox<Object>
 		{
 			setPopupVisible(!matches.isEmpty());
 		}
+	}
+
+	/**
+	 * Replace the list (e.g. groups were added or renamed). Does nothing if it's unchanged, so a refresh doesn't
+	 * disturb someone typing.
+	 */
+	void setItems(List<T> values)
+	{
+		List<T> next = new ArrayList<>(values);
+		if (sortAToZ)
+		{
+			next.sort(Comparator.comparing(v -> v.toString().toLowerCase(Locale.ROOT)));
+		}
+		if (next.equals(items))
+		{
+			return;
+		}
+		T current = selectedValue();
+		items.clear();
+		items.addAll(next);
+		select(current != null && items.contains(current) ? current : null);
+	}
+
+	/**
+	 * True while the list or text is being changed by code rather than by the player.
+	 */
+	boolean isUpdating()
+	{
+		return updating;
 	}
 
 	/**

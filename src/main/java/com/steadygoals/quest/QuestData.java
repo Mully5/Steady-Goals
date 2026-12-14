@@ -25,10 +25,14 @@
 package com.steadygoals.quest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 
 /**
@@ -141,6 +145,14 @@ public final class QuestData
 	}
 
 	/**
+	 * Every quest, miniquest and diary tier.
+	 */
+	public static Collection<Entry> all()
+	{
+		return Collections.unmodifiableCollection(BY_KEY.values());
+	}
+
+	/**
 	 * Quests and miniquests (or diary tiers), A to Z.
 	 */
 	public static List<Entry> list(boolean diaries)
@@ -153,8 +165,61 @@ public final class QuestData
 				list.add(e);
 			}
 		}
-		list.sort((a, b) -> sortName(a.name).compareToIgnoreCase(sortName(b.name)));
+		if (diaries)
+		{
+			// Regions A to Z, each region's tiers Easy, Medium, Hard, Elite.
+			list.sort(Comparator.comparing((Entry e) -> region(e.name), String.CASE_INSENSITIVE_ORDER)
+				.thenComparingInt(e -> tier(e.name)));
+		}
+		else
+		{
+			list.sort((a, b) -> sortName(a.name).compareToIgnoreCase(sortName(b.name)));
+		}
 		return list;
+	}
+
+	/**
+	 * The first diary tier of the region named in {@code text} (e.g. "Ardougne" or "Lumbridge &amp; Draynor") that
+	 * isn't finished yet, or the Elite tier if all are; null if the text names no diary region.
+	 */
+	public static Entry nextDiaryTier(String text, Set<String> finished)
+	{
+		if (text == null)
+		{
+			return null;
+		}
+		String wanted = plain(text);
+		Entry last = null;
+		for (Entry e : list(true))
+		{
+			if (wanted.isEmpty() || !wanted.equals(plain(region(e.name))))
+			{
+				continue;
+			}
+			if (!finished.contains(e.key))
+			{
+				return e;
+			}
+			last = e;
+		}
+		return last;
+	}
+
+	private static final List<String> TIERS = Arrays.asList("easy", "medium", "hard", "elite");
+
+	/**
+	 * "Lumbridge & Draynor Hard" is region "Lumbridge & Draynor".
+	 */
+	static String region(String diaryName)
+	{
+		int space = diaryName.lastIndexOf(' ');
+		return space < 0 ? diaryName : diaryName.substring(0, space);
+	}
+
+	static int tier(String diaryName)
+	{
+		int t = TIERS.indexOf(diaryName.substring(diaryName.lastIndexOf(' ') + 1).toLowerCase(Locale.ROOT));
+		return t < 0 ? TIERS.size() : t;
 	}
 
 	/**

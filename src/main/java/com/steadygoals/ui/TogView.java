@@ -26,6 +26,7 @@ package com.steadygoals.ui;
 
 import com.steadygoals.SteadyGoalsConfig;
 import com.steadygoals.SteadyGoalsPlugin;
+import com.steadygoals.model.Goal;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.model.TogStatus;
@@ -71,13 +72,17 @@ final class TogView
 	private final SteadyGoalsPlugin plugin;
 	private final boolean canCreate;
 	private final Consumer<GoalEditor.Preset> openEditor;
+	private final List<Goal> goals;
+	private final Consumer<Goal> editGoal;
 	private final GoalIcons icons;
 	private final JPanel box = new JPanel();
 	private final long today = LocalDate.now().toEpochDay();
 
 	private TogView(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons, boolean canCreate,
-		Consumer<GoalEditor.Preset> openEditor)
+		Consumer<GoalEditor.Preset> openEditor, List<Goal> goals, Consumer<Goal> editGoal)
 	{
+		this.goals = goals;
+		this.editGoal = editGoal;
 		this.icons = icons;
 		this.tog = tog;
 		this.config = config;
@@ -89,11 +94,28 @@ final class TogView
 	/**
 	 * @param canCreate  whether "Create task?" is enabled (logged in and the data isn't read-only)
 	 * @param openEditor opens the add form with a preset
+	 * @param goals      every goal, to find ToG tasks already made
+	 * @param editGoal   opens the edit form for a goal
 	 */
 	static JComponent build(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons,
-		boolean canCreate, Consumer<GoalEditor.Preset> openEditor)
+		boolean canCreate, Consumer<GoalEditor.Preset> openEditor, List<Goal> goals, Consumer<Goal> editGoal)
 	{
-		return new TogView(tog, config, plugin, icons, canCreate, openEditor).build();
+		return new TogView(tog, config, plugin, icons, canCreate, openEditor, goals, editGoal).build();
+	}
+
+	/**
+	 * The open ToG task already made for this skill, or null.
+	 */
+	private Goal existingTask(String skill)
+	{
+		for (Goal g : goals)
+		{
+			if (g.tog && !g.archived && !g.isComplete() && g.source == SourceType.SKILL_XP && skill.equals(g.sourceKey))
+			{
+				return g;
+			}
+		}
+		return null;
 	}
 
 	private JComponent build()
@@ -220,9 +242,23 @@ final class TogView
 		add(small("These skills have less XP than " + tog.skillLabel + ". Get each one past it first:"));
 		for (TogStatus.Gap gap : tog.gaps)
 		{
-			JButton create = Ui.smallButton("Create task?", "Add a goal to gain this XP by the day before your next visit");
+			// Once its task exists, the button edits that task instead (S13).
+			Goal task = existingTask(gap.skill);
+			JButton create = task == null
+				? Ui.smallButton("Create task?", "Add a goal to gain this XP by the day before your next visit")
+				: Ui.smallButton("Edit task?", "Change the Tears of Guthix task you already made for this skill");
 			create.setEnabled(canCreate);
-			create.addActionListener(e -> createTask(gap));
+			create.addActionListener(e ->
+			{
+				if (task == null)
+				{
+					createTask(gap);
+				}
+				else
+				{
+					editGoal.accept(task);
+				}
+			});
 			JLabel label = plain(Search.shorten(gap.label) + " +" + OsrsFormat.amount(gap.xp, true));
 			try
 			{

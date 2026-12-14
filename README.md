@@ -15,8 +15,10 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Automatic progress.** XP, KC (from the kill count chat message), minigame points and dailies update on their own.
 - **Two reset times.** Game dailies reset at the game's daily reset (00:00 UTC); everything else at your local midnight.
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
-- **Colour coded.** Daily tasks light grey, due-date goals blue, red outline when behind, green when ahead,
-  gold for favorites, half grey once done (slight green if you finished ahead, slight red if overdue).
+- **Colour coded.** The outline and bar show the kind of task: daily tasks grey, custom goals tan, quests blue,
+  achievement diaries green, Tears of Guthix tasks light grey with a green box around the stone bowl (all can be
+  changed in the settings). Cards are shaded red when behind and green when ahead; favorites have a gold star and
+  title; done cards are half grey.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
@@ -30,7 +32,7 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
   are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
   each sub-quest in its own group. Also **quest point** and **combat level** goals.
-- **Skills tab and Quest list right-click:** "Add a goal to Steady Goals".
+- **Skills tab, Quest list and Achievement Diaries right-click:** "Add a goal to Steady Goals".
 - **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
