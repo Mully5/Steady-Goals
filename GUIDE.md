@@ -174,6 +174,8 @@ Everything still to test, newest first.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
+| T156 | 1.3.4 | — | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
+| T157 | 1.3.4 | — | **ToG** tab, after gaining 100k total XP or 1 quest point since your last visit | The "Condition met" line is green; before that, the "Not yet" line is red (S27) |
 | T138 | 1.3.2 | — (retest in 1.3.3) | In game, open the Achievement Diaries list (quest tab) and right-click a region | One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)* |
 | T139 | 1.3.2 | — (retest in 1.3.3) | Add a **Combat level** goal above your level (no need to open the card) | Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)* |
 | T148 | 1.3.3 | — | Drag a card above the top card on Home | A small gap between the blue line and the top card's border (the line no longer sits on it) |
@@ -183,7 +185,7 @@ Everything still to test, newest first.
 | T152 | 1.3.3 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | 3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4) |
 | T153 | 1.3.3 | — | Open a goal that has a due date and some days of progress | The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6) |
 | T154 | 1.3.3 | — | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
-| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. If nothing changes, send me the journal text (S8) |
+| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8) |
 | T141 | 1.3.2 | — | **Groups** tab, click the group box | The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it |
 | T142 | 1.3.2 | — | Hover over card descriptions and bars | Hover text only on text cut off with "..." (not on lines that fit) |
 | T143 | 1.3.2 | — | A Miscellania goal before visiting | The bar says "Visit Miscellania to check" (or the full text if it fits) |
@@ -212,9 +214,21 @@ Everything still to test, newest first.
 ### Tests by version (newest first)
 
 <details open>
+<summary><b>1.3.4</b> (2 tests, 2 open)</summary>
+
+Small updates S26 and S27. Do the dev branch steps above and replace the whole **src** folder as usual. If you haven't tested 1.3.3 yet, its tests are still open below; test them on 1.3.4.
+
+| # | Added in | Done in | Try this | You should see |
+|---|---|---|---|---|
+| T156 | 1.3.4 | — | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
+| T157 | 1.3.4 | — | **ToG** tab, after gaining 100k total XP or 1 quest point since your last visit | The "Condition met" line is green; before that, the "Not yet" line is red (S27) |
+
+</details>
+
+<details open>
 <summary><b>1.3.3</b> (10 tests, 10 open)</summary>
 
-Not built yet: fixes from your 1.3.2 test (B5 gap, B8, B9, diary right-click, requirement colors, combat hint). Test these once 1.3.3 is packaged.
+Fixes from your 1.3.2 test (B5 gap, B8, B9, B10 diary right-click, S25 requirement colors, S20 combat hint) plus S1, S4, S6 and S8. Several files changed, so do the dev branch steps above and delete the old **src** folder first. Test in your "Steady Goals test" RuneLite profile.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
@@ -225,13 +239,13 @@ Not built yet: fixes from your 1.3.2 test (B5 gap, B8, B9, diary right-click, re
 | T152 | 1.3.3 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | 3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4) |
 | T153 | 1.3.3 | — | Open a goal that has a due date and some days of progress | The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6) |
 | T154 | 1.3.3 | — | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
-| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. If nothing changes, send me the journal text (S8) |
+| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8) |
 | T138 | 1.3.2 | — | In game, open the Achievement Diaries list (quest tab) and right-click a region | One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)* |
 | T139 | 1.3.2 | — | Add a **Combat level** goal above your level (no need to open the card) | Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)* |
 
 </details>
 
-<details open>
+<details>
 <summary><b>1.3.2</b> (17 tests, 6 open)</summary>
 
 Your notes from testing 1.3.1. Several files changed, so do the dev branch steps above and delete the old **src** folder first. Test in your

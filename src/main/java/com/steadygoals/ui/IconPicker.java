@@ -31,6 +31,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -256,6 +258,8 @@ final class IconPicker
 		results.repaint();
 	}
 
+	private static final Color HOVER = new Color(70, 70, 70);
+
 	private JButton choice(String ref, String name)
 	{
 		JButton b = new JButton();
@@ -263,7 +267,25 @@ final class IconPicker
 		b.setFocusPainted(false);
 		b.setPreferredSize(new Dimension(GoalIcons.SIZE + 12, GoalIcons.SIZE + 12));
 		b.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		b.setBorder(BorderFactory.createLineBorder(ref.equals(current) ? Color.WHITE : ColorScheme.DARK_GRAY_COLOR));
+		Color border = ref.equals(current) ? Color.WHITE : ColorScheme.DARK_GRAY_COLOR;
+		b.setBorder(BorderFactory.createLineBorder(border));
+		// S26: a light highlight under the mouse.
+		b.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				b.setBackground(HOVER);
+				b.setBorder(BorderFactory.createLineBorder(ref.equals(current) ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR));
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				b.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+				b.setBorder(BorderFactory.createLineBorder(border));
+			}
+		});
 		JLabel holder = new JLabel();
 		icons.apply(holder, ref, false);
 		b.setIcon(holder.getIcon());

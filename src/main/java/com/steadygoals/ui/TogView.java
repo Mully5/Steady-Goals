@@ -213,10 +213,8 @@ final class TogView
 				? "✓ Condition met: 100k XP or 1 quest point since your last visit."
 				: "Not yet: you need " + OsrsFormat.amount(TogStatus.XP_NEEDED - tog.xpSince, true)
 				+ " more total XP, or 1 quest point, since your last visit.");
-			if (!tog.xpOrQpMet())
-			{
-				cond.setForeground(config.behindColour());
-			}
+			// Red until 100k XP or 1 quest point is reached, then green (S27). Same colors as behind/ahead.
+			cond.setForeground(tog.xpOrQpMet() ? config.aheadColour() : config.behindColour());
 			add(cond);
 		}
 		else
