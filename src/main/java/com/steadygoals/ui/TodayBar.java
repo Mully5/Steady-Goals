@@ -58,6 +58,11 @@ class TodayBar extends JComponent
 	private final String adjustText;
 	private final Color adjustColour;
 	private final boolean adjustBold;
+	/**
+	 * S21: where each earlier day ended (in the same units as progress), and where today began; null / -1 for none.
+	 */
+	private long[] dayEnds;
+	private long todayFrom = -1;
 
 	TodayBar(long progress, long full, long marker, Color fill, String text,
 		String adjustText, Color adjustColour, boolean adjustBold)
@@ -100,6 +105,16 @@ class TodayBar extends JComponent
 		return this;
 	}
 
+	/**
+	 * Show each day's progress as a tick, with today's part brighter and its tick larger (S21).
+	 */
+	TodayBar withDayMarks(long[] dayEnds, long todayFrom)
+	{
+		this.dayEnds = dayEnds;
+		this.todayFrom = todayFrom;
+		return this;
+	}
+
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
@@ -116,6 +131,28 @@ class TodayBar extends JComponent
 			int filled = (int) Math.min(w, Math.round((double) Math.max(0, progress) / full * w));
 			g.setColor(fill);
 			g.fillRect(0, 0, filled, h);
+
+			if (todayFrom >= 0)
+			{
+				int from = (int) Math.min(w, Math.round((double) Math.max(0, todayFrom) / full * w));
+				g.setColor(fill.brighter());
+				g.fillRect(from, 0, Math.max(0, filled - from), h);
+				g.setColor(new Color(0, 0, 0, 200));
+				for (long end : dayEnds)
+				{
+					int x = (int) Math.round((double) end / full * w);
+					if (x > 0 && x < filled)
+					{
+						g.fillRect(x, 0, 1, h);
+					}
+				}
+				if (filled > 0 && progress > todayFrom)
+				{
+					// Today's mark: wider and the full height of the bar.
+					g.setColor(Color.WHITE);
+					g.fillRect(Math.max(0, Math.min(w - 3, filled - 2)), 0, 3, h);
+				}
+			}
 
 			if (marker > 0 && marker < full)
 			{

@@ -61,6 +61,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -218,6 +219,11 @@ class GoalCard extends JPanel
 		{
 			addRow(column, todayBar(expanded));
 		}
+		else if (done && !expanded && showsDayMarks())
+		{
+			// S21: a multi-day goal done for today shows how far along the whole goal is, day by day.
+			addRow(column, dayMarksBar());
+		}
 		if (expanded)
 		{
 			addDetails(column);
@@ -279,7 +285,8 @@ class GoalCard extends JPanel
 		{
 			return config.togColour();
 		}
-		if (goal.source == SourceType.DIARY)
+		// Anything added as a diary's requirement (quests too) takes the diary's green.
+		if (goal.source == SourceType.DIARY || "DIARY".equals(goal.madeFor))
 		{
 			return config.diaryColour();
 		}
@@ -883,6 +890,54 @@ class GoalCard extends JPanel
 		row.setAlignmentX(Component.LEFT_ALIGNMENT);
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
 		body.add(row);
+	}
+
+	/**
+	 * Multi-day goals with a due date and a value, not finished yet (S21).
+	 */
+	private boolean showsDayMarks()
+	{
+		return goal.kind == GoalKind.DEADLINE && goal.hasValue() && !goal.archived && !plan.isComplete()
+			&& !plan.isFuture() && goal.source != SourceType.COMPLETION && !goal.source.isQuestLike()
+			&& goal.overallSpan() > 0;
+	}
+
+	/**
+	 * The overall bar with a tick where each earlier day ended, and today's part brighter with a larger tick.
+	 */
+	private JComponent dayMarksBar()
+	{
+		long span = goal.overallSpan();
+		long gained = goal.overallGained();
+		long today = goal.todayProgress();
+		long before = Math.max(0, Math.min(span, gained - today));
+		List<Long> ends = new ArrayList<>();
+		long sum = 0;
+		if (goal.history != null)
+		{
+			for (DayRecord r : goal.history)
+			{
+				if (r.day >= goal.startEpochDay && r.day < goal.dayEpochDay && r.gained > 0)
+				{
+					sum += r.gained;
+					if (sum < before)
+					{
+						ends.add(sum);
+					}
+				}
+			}
+		}
+		ends.add(before);
+		long[] marks = new long[ends.size()];
+		for (int i = 0; i < marks.length; i++)
+		{
+			marks[i] = ends.get(i);
+		}
+		int percent = (int) (gained * 100 / span);
+		String text = amount(gained) + " / " + amount(span) + unit() + " (" + percent + "%)";
+		return withMenu(new TodayBar(gained, span, -1, category, text, null, null, false)
+			.withShortText(percent + "% overall")
+			.withDayMarks(marks, before));
 	}
 
 	private ProgressBar overallBar()

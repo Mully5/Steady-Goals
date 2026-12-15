@@ -36,6 +36,11 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -55,6 +60,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.border.EmptyBorder;
 import net.runelite.api.Skill;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -257,18 +263,64 @@ final class TogView
 					editGoal.accept(task);
 				}
 			});
-			JLabel label = plain(Search.shorten(gap.label) + " +" + OsrsFormat.amount(gap.xp, true));
-			try
-			{
-				label.setIcon(skillIcon(Skill.valueOf(gap.skill)));
-				label.setIconTextGap(4);
-			}
-			catch (IllegalArgumentException ex)
-			{
-				// not a skill name: no icon
-			}
-			add(row(label, create, BorderLayout.EAST));
+			add(Box.createRigidArea(new Dimension(0, 4)));
+			add(gapCard(gap, create, task != null));
 		}
+	}
+
+	/**
+	 * S29: one small card per skill to catch up: icon, skill name, XP needed and the task button.
+	 * The outline is the ToG color once a task exists, otherwise a plain gray.
+	 */
+	private JPanel gapCard(TogStatus.Gap gap, JButton button, boolean hasTask)
+	{
+		Color outline = hasTask ? config.togColour() : ColorScheme.MEDIUM_GRAY_COLOR;
+		JPanel card = new JPanel(new BorderLayout(6, 0))
+		{
+			@Override
+			protected void paintComponent(Graphics g)
+			{
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(ColorScheme.DARKER_GRAY_COLOR);
+				g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+				g2.setColor(outline);
+				g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+				g2.dispose();
+			}
+		};
+		card.setOpaque(false);
+		card.setBorder(new EmptyBorder(5, 6, 5, 6));
+		card.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		JLabel icon = new JLabel();
+		try
+		{
+			icon.setIcon(skillIcon(Skill.valueOf(gap.skill)));
+		}
+		catch (IllegalArgumentException ex)
+		{
+			// not a skill name: no icon
+		}
+		card.add(icon, BorderLayout.WEST);
+
+		JPanel text = new JPanel(new GridLayout(2, 1, 0, 0));
+		text.setOpaque(false);
+		// Long names (Construction, Runecraft...) use the short form so the button still fits.
+		JLabel name = new JLabel(gap.label.length() > 10 ? Search.shorten(gap.label) : gap.label);
+		name.setToolTipText(gap.label);
+		name.setFont(FontManager.getRunescapeSmallFont());
+		name.setForeground(Color.WHITE);
+		text.add(name);
+		text.add(plain("+" + OsrsFormat.amount(gap.xp, true) + " XP"));
+		card.add(text, BorderLayout.CENTER);
+
+		JPanel buttonHolder = new JPanel(new GridBagLayout());
+		buttonHolder.setOpaque(false);
+		buttonHolder.add(button);
+		card.add(buttonHolder, BorderLayout.EAST);
+		card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+		return card;
 	}
 
 	private void createTask(TogStatus.Gap gap)

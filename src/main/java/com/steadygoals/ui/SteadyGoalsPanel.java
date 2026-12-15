@@ -31,6 +31,7 @@ import com.steadygoals.data.DataStatus;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalGroup;
+import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.HomeFilter;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.model.TaskOrder;
@@ -89,7 +90,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 {
 	private enum Tab
 	{
-		HOME, GROUPS, ARCHIVE, TOG
+		HOME, GROUPS, ARCHIVE, TOG, DAILIES, GOALS
 	}
 
 	private final SteadyGoalsConfig config;
@@ -106,6 +107,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 	private final JToggleButton groupsTab = new JToggleButton("Groups");
 	private final JToggleButton archiveTab = new JToggleButton("Archive");
 	private final JToggleButton togTab = new JToggleButton("ToG");
+	private final JToggleButton dailiesTab = new JToggleButton("Dailies");
+	private final JToggleButton goalsTab = new JToggleButton("Goals");
 	private final JPanel homeControls = new JPanel(new BorderLayout(4, 0));
 	private final JTextField searchField = new HintTextField("Search");
 	private final JButton filterButton = new JButton("All ▾");
@@ -156,6 +159,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		list = new CardList(() -> config.questColour());
 		collapsed.add(key(Tab.HOME, TaskOrder.Section.DONE.name()));
 		collapsed.add(key(Tab.GROUPS, TaskOrder.Section.DONE.name()));
+		collapsed.add(key(Tab.DAILIES, TaskOrder.Section.DONE.name()));
+		collapsed.add(key(Tab.GOALS, TaskOrder.Section.DONE.name()));
 
 		setLayout(new BorderLayout(0, 8));
 		setBorder(new EmptyBorder(10, 10, 10, 10));
@@ -216,8 +221,11 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 
 		JPanel tabs = new JPanel(new GridLayout(1, 4, 0, 0));
 		tabs.setOpaque(false);
+		// S23: a second row of tabs, Dailies and Goals, half as wide as the first row.
+		JPanel tabs2 = new JPanel(new GridLayout(1, 4, 0, 0));
+		tabs2.setOpaque(false);
 		ButtonGroup tabGroup = new ButtonGroup();
-		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab})
+		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab})
 		{
 			tabGroup.add(tab);
 			tab.addActionListener(e ->
@@ -227,10 +235,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 				redraw();
 			});
 			tab.addItemListener(e -> styleTab(tab));
-			tabs.add(tab);
+			(tab == dailiesTab || tab == goalsTab ? tabs2 : tabs).add(tab);
 		}
 		homeTab.setSelected(true);
-		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab})
+		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab})
 		{
 			styleTab(tab);
 		}
@@ -238,7 +246,13 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		groupsTab.setToolTipText("Your groups, one at a time");
 		archiveTab.setToolTipText("Finished and missed goals, and daily tasks you stopped");
 		togTab.setToolTipText("Tears of Guthix: which skill it will train, and when you can go next");
-		addTopRow(top, tabs);
+		dailiesTab.setToolTipText("Only the tasks you do every day");
+		goalsTab.setToolTipText("Only one-time goals");
+		JPanel tabRows = new JPanel(new GridLayout(2, 1, 0, 2));
+		tabRows.setOpaque(false);
+		tabRows.add(tabs);
+		tabRows.add(tabs2);
+		addTopRow(top, tabRows);
 
 		homeControls.setOpaque(false);
 		searchField.setToolTipText("Search by name or by what a task tracks (skill, boss, points...)");
@@ -459,6 +473,14 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		{
 			return Tab.ARCHIVE;
 		}
+		if (dailiesTab.isSelected())
+		{
+			return Tab.DAILIES;
+		}
+		if (goalsTab.isSelected())
+		{
+			return Tab.GOALS;
+		}
 		return togTab.isSelected() ? Tab.TOG : Tab.HOME;
 	}
 
@@ -499,7 +521,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			bannerButtons.setVisible(bannerButtons.getComponentCount() > 0);
 		}
 		Tab tab = currentTab();
-		homeControls.setVisible(tab == Tab.HOME && lastLoaded);
+		boolean byKind = tab == Tab.DAILIES || tab == Tab.GOALS;
+		homeControls.setVisible((tab == Tab.HOME || byKind) && lastLoaded);
+		// The Filter button belongs to Home; Dailies and Goals keep just the search box.
+		filterButton.setVisible(tab == Tab.HOME);
 		groupControls.setVisible(tab == Tab.GROUPS && lastLoaded);
 
 		updateCelebrationState(tab);
@@ -531,6 +556,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		else if (tab == Tab.GROUPS)
 		{
 			drawGroups(active);
+		}
+		else if (byKind)
+		{
+			drawByKind(tab, active);
 		}
 		else if (active.isEmpty())
 		{
@@ -565,7 +594,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 				doneNow.add(g.id);
 			}
 		}
-		boolean canCelebrate = active && isShowing() && (tab == Tab.HOME || tab == Tab.GROUPS);
+		boolean canCelebrate = active && isShowing() && tab != Tab.ARCHIVE && tab != Tab.TOG;
 		if (celebrations.update(doneNow, canCelebrate, System.currentTimeMillis()) && !celebrationTimer.isRunning())
 		{
 			celebrationTimer.start();
@@ -635,6 +664,33 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			return;
 		}
 		drawSections(Tab.HOME, all, shown);
+	}
+
+	/**
+	 * S23: the Dailies or Goals tab, the Home list with only one kind of task, in the same hand-arranged order.
+	 */
+	private void drawByKind(Tab tab, List<Goal> goals)
+	{
+		GoalKind kind = tab == Tab.DAILIES ? GoalKind.DAILY : GoalKind.DEADLINE;
+		List<TaskOrder.Entry> all = orderedEntries(goals);
+		List<TaskOrder.Entry> shown = new ArrayList<>();
+		long today = LocalDate.now().toEpochDay();
+		for (TaskOrder.Entry e : all)
+		{
+			if (e.goal.kind == kind
+				&& HomeFilter.matches(e.goal, HomeFilter.ALL, searchField.getText(), today, config.longTermDays()))
+			{
+				shown.add(e);
+			}
+		}
+		if (shown.isEmpty())
+		{
+			boolean searching = !searchField.getText().trim().isEmpty();
+			list.addMessage(searching ? "Nothing matches" : (kind == GoalKind.DAILY ? "No daily tasks yet" : "No goals yet"),
+				searching ? "Try another search." : "Click \"+ Add goal\" to add one.");
+			return;
+		}
+		drawSections(tab, all, shown);
 	}
 
 	/**

@@ -294,15 +294,12 @@ final class GoalEditor
 		Consumer<GoalDraft> onSave)
 	{
 		GoalEditor editor = new GoalEditor(existing, rememberedKc, ctx, preset);
-		Consumer<GoalDraft> save = draft ->
+		// S1 (B13): opened cards close when the add/edit form opens, so they're closed after Save or Cancel.
+		if (ctx != null && ctx.collapseAll != null)
 		{
-			// S1: opened cards close after adding or editing a goal.
-			if (ctx != null && ctx.collapseAll != null)
-			{
-				ctx.collapseAll.run();
-			}
-			onSave.accept(draft);
-		};
+			ctx.collapseAll.run();
+		}
+		Consumer<GoalDraft> save = onSave;
 		String title = existing == null ? "Add goal" : "Edit goal";
 		if (ctx != null && ctx.formHost != null)
 		{
@@ -549,8 +546,7 @@ final class GoalEditor
 		updateChooserText();
 		setRowVisible(resetRow, !gameDaily);
 
-		targetLabel.setText(existing != null && existing.source == SourceType.BOSS_KC && !existing.targetIsGain
-			? "KC goal (total)" : targetLabelFor(source, deadline));
+		targetLabel.setText(totalLabel(existing, source, deadline));
 		currentLabel.setText(source == SourceType.BOSS_KC ? "Current KC" : "Current amount");
 
 		// Only a pop-up form resizes its window; inside the side panel the window is RuneLite itself.
@@ -563,6 +559,25 @@ final class GoalEditor
 		{
 			form.revalidate();
 		}
+	}
+
+	/**
+	 * Goals made before KC (1.1.6) and points (1.3.5) became "to gain" keep their total target.
+	 */
+	private static String totalLabel(Goal existing, SourceType source, boolean deadline)
+	{
+		if (existing != null && existing.kind == GoalKind.DEADLINE && !existing.targetIsGain)
+		{
+			if (existing.source == SourceType.BOSS_KC)
+			{
+				return "KC goal (total)";
+			}
+			if (existing.source == SourceType.POINTS)
+			{
+				return "Points goal (total)";
+			}
+		}
+		return targetLabelFor(source, deadline);
 	}
 
 	private static String targetLabelFor(SourceType source, boolean deadline)
@@ -591,7 +606,7 @@ final class GoalEditor
 			case BOSS_KC:
 				return "Kills to get";
 			case POINTS:
-				return "Points goal";
+				return "Points to gain";
 			case QUEST_POINTS:
 				return "Quest points goal";
 			case COMBAT_LEVEL:
@@ -714,7 +729,8 @@ final class GoalEditor
 			d.kind = GoalKind.DEADLINE;
 		}
 		// XP and KC due-date goals are amounts to gain from now ("+50 KC by Friday"), not totals.
-		d.targetIsGain = (d.source == SourceType.SKILL_XP || d.source == SourceType.BOSS_KC) && d.kind == GoalKind.DEADLINE;
+		d.targetIsGain = (d.source == SourceType.SKILL_XP || d.source == SourceType.BOSS_KC
+			|| d.source == SourceType.POINTS) && d.kind == GoalKind.DEADLINE;
 
 		String current = currentField.getText().trim();
 		if (currentRow[1].isVisible() && !current.isEmpty())

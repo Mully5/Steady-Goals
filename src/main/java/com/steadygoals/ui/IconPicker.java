@@ -137,7 +137,9 @@ final class IconPicker
 		JPanel content = new JPanel(new BorderLayout(0, 8));
 		content.add(top, BorderLayout.NORTH);
 		content.add(tabs, BorderLayout.CENTER);
-		content.setPreferredSize(new Dimension(300, 330));
+		// Tall enough for all 8 rows of skills without scrolling (B11); about 48 px for the tab strip and borders.
+		int needed = top.getPreferredSize().height + 8 + 48 + skillsHolder.getPreferredSize().height;
+		content.setPreferredSize(new Dimension(300, Math.max(330, needed)));
 
 		Object[] options = {"OK", "Use default", "Cancel"};
 		int result = JOptionPane.showOptionDialog(parent, content, "Choose icon", JOptionPane.DEFAULT_OPTION,

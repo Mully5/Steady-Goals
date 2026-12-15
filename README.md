@@ -20,7 +20,8 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   changed in the settings). Cards are shaded red when behind and green when ahead; favorites have a gold star and
   title; done cards are half gray.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
-  (type, group, favorites, long-term) and a **search** box.
+  (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
+  tasks or just the one-time goals, in the same order.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
 - **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed.
 - **Groups and requirements:** put goals in your own groups (a goal can be in several), make a goal wait for others
@@ -38,10 +39,12 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
-  A KC goal is the number of kills to get by the due date, like an XP gain.
+  A KC goal is the number of kills to get by the due date, like an XP gain. Points goals work the same way
+  (points to gain from what you have now).
 - **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress. Combat level goals show
-  which single skill raises get you there.
+  which single skill raises get you there. A multi-day goal that's done for today still shows how far along the whole
+  goal is, with a mark for each day.
 - **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss, game icon or item (untradeable items too).
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
 - Goals are saved separately for each account, with automatic daily backups. **...** lets you export goals to a file,

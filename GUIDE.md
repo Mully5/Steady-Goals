@@ -174,22 +174,15 @@ Everything still to test, newest first.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T156 | 1.3.4 | — | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
-| T157 | 1.3.4 | — | **ToG** tab, after gaining 100k total XP or 1 quest point since your last visit | The "Condition met" line is green; before that, the "Not yet" line is red (S27) |
-| T138 | 1.3.2 | — (retest in 1.3.3) | In game, open the Achievement Diaries list (quest tab) and right-click a region | One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)* |
-| T139 | 1.3.2 | — (retest in 1.3.3) | Add a **Combat level** goal above your level (no need to open the card) | Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)* |
-| T148 | 1.3.3 | — | Drag a card above the top card on Home | A small gap between the blue line and the top card's border (the line no longer sits on it) |
-| T149 | 1.3.3 | — | Add a quest or diary tier you haven't done, with **Add missing requirements** ticked | Its skill, combat level and quest point requirement goals have a blue (quest) or green (diary) outline and bar, not tan. Goals made by 1.3.1 or 1.3.2 stay tan |
-| T150 | 1.3.3 | — | **+ Add goal**, Tracks **Boss KC** (then Skill XP and Points) | A label above every box, e.g. **Kills to get** and **Current KC** |
-| T151 | 1.3.3 | — | In the add form, change **Tracks** a few times | The RuneLite window keeps its size |
-| T152 | 1.3.3 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | 3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4) |
-| T153 | 1.3.3 | — | Open a goal that has a due date and some days of progress | The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6) |
-| T154 | 1.3.3 | — | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
-| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8) |
-| T141 | 1.3.2 | — | **Groups** tab, click the group box | The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it |
-| T142 | 1.3.2 | — | Hover over card descriptions and bars | Hover text only on text cut off with "..." (not on lines that fit) |
-| T143 | 1.3.2 | — | A Miscellania goal before visiting | The bar says "Visit Miscellania to check" (or the full text if it fits) |
-| T147 | 1.3.2 | — | **Filter ▾** | New **ToG tasks**, **Quests** and **Diaries** choices |
+| T154 | 1.3.3 | — (retest in 1.3.5) | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
+| T156 | 1.3.4 | — (retest in 1.3.5) | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
+| T158 | 1.3.5 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | All 24 skills fit without a scroll bar (B11) |
+| T159 | 1.3.5 | — | Add an achievement diary tier with **Add missing requirements** ticked, where a requirement is a quest | The quest requirement goals are green like the diary, not blue (B12). A quest you add yourself stays blue |
+| T160 | 1.3.5 | — | Open a few cards, then **+ Add goal** > **Cancel**; open some again, right-click > **Edit...** > **Cancel** | The opened cards are closed each time (B13) |
+| T161 | 1.3.5 | — | **+ Add goal** > Tracks **Minigame / reward points** > Slayer, **Points to gain** `100`, with a due date | If you have 250 points, the card shows 250 / 350 pts and isn't done; it completes when you reach 350 (S30). Points goals made before 1.3.5 keep their total target ("Points goal (total)" when edited) |
+| T162 | 1.3.5 | — | **ToG** tab when you have skills to catch up before the next visit | Each skill is its own small card: icon, name and XP needed, with **Create task?** on the right. The outline is your ToG color once a task exists for it (S29) |
+| T163 | 1.3.5 | — | Make a goal over several days (e.g. Woodcutting +300k XP, due in 5 days), train past today's amount, then open **Completed today** | The closed card shows the whole goal's bar, e.g. 190k / 300k XP (63%). Thin dark lines mark where each earlier day ended, today's part is brighter, and a thicker white mark shows where you are now (S21) |
+| T164 | 1.3.5 | — | Click the **Dailies** tab, then the **Goals** tab (second row of tabs) | Dailies shows only every-day tasks, Goals only one-time goals, each with the search box but no Filter button. Dragging cards changes the same order as Home (S23) |
 | T111 | 1.3.1 | — | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
 | T112 | 1.3.1 | — | A quest that needs another quest only **started** | The requirement goal is named "Start (quest name)" and completes when you start it |
 | T116 | 1.3.1 | — | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
@@ -207,46 +200,78 @@ Everything still to test, newest first.
 | T32 | 1.1.5 | — | Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses | The KC is picked up from kill messages, `!kc` and the Boss Kill Log |
 | T18 | 1.1.1 | — | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on) |
 | T19 | 1.1.1 | — | Kill a boss on mobile, then log in with the plugin | The KC updates on your next kill, or when you open the Boss Kill Log or type `!kc` (the game doesn't send KC at login) |
-| T15 | 1.1 | — | A goal running over several days | The daily amount changes as you fall behind "(+x)" or get ahead "(-x)", and the history chart fills in |
 | T16 | 1.1 | — | Gain XP on mobile or another computer, then log in with the plugin | Skill goals catch up straight away and count it for that day |
 | T17 | 1.1 | — | Earn Slayer, NMZ or Tithe Farm points on mobile, then log in with the plugin | Points goals catch up straight away |
 
 ### Tests by version (newest first)
 
 <details open>
-<summary><b>1.3.4</b> (2 tests, 2 open)</summary>
+<summary><b>1.3.5</b> (9 tests, 9 open)</summary>
+
+Fixes from your 1.3.4 test (B11, B12, B13), points goals as points to gain (S30), ToG catch-up skills as small cards (S29), day marks on multi-day goals done for today (S21) and the Dailies and Goals tabs (S23). Do the dev branch steps above and replace the whole **src** folder as usual.
+
+| # | Added in | Done in | Try this | You should see |
+|---|---|---|---|---|
+| T158 | 1.3.5 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | All 24 skills fit without a scroll bar (B11) |
+| T159 | 1.3.5 | — | Add an achievement diary tier with **Add missing requirements** ticked, where a requirement is a quest | The quest requirement goals are green like the diary, not blue (B12). A quest you add yourself stays blue |
+| T160 | 1.3.5 | — | Open a few cards, then **+ Add goal** > **Cancel**; open some again, right-click > **Edit...** > **Cancel** | The opened cards are closed each time (B13) |
+| T161 | 1.3.5 | — | **+ Add goal** > Tracks **Minigame / reward points** > Slayer, **Points to gain** `100`, with a due date | If you have 250 points, the card shows 250 / 350 pts and isn't done; it completes when you reach 350 (S30). Points goals made before 1.3.5 keep their total target ("Points goal (total)" when edited) |
+| T162 | 1.3.5 | — | **ToG** tab when you have skills to catch up before the next visit | Each skill is its own small card: icon, name and XP needed, with **Create task?** on the right. The outline is your ToG color once a task exists for it (S29) |
+| T163 | 1.3.5 | — | Make a goal over several days (e.g. Woodcutting +300k XP, due in 5 days), train past today's amount, then open **Completed today** | The closed card shows the whole goal's bar, e.g. 190k / 300k XP (63%). Thin dark lines mark where each earlier day ended, today's part is brighter, and a thicker white mark shows where you are now (S21) |
+| T164 | 1.3.5 | — | Click the **Dailies** tab, then the **Goals** tab (second row of tabs) | Dailies shows only every-day tasks, Goals only one-time goals, each with the search box but no Filter button. Dragging cards changes the same order as Home (S23) |
+| T154 | 1.3.3 | — | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
+| T156 | 1.3.4 | — | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
+
+</details>
+
+<details open>
+<summary><b>1.3.4</b> (16 tests, 1 open)</summary>
 
 Small updates S26 and S27. Do the dev branch steps above and replace the whole **src** folder as usual. If you haven't tested 1.3.3 yet, its tests are still open below; test them on 1.3.4.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
 | T156 | 1.3.4 | — | **+ Add goal** > **Change...** (icon), move the mouse over icons on each tab (Skills, Bosses, Items, Icons) | The icon under the mouse gets a lighter background and border (S26) |
-| T157 | 1.3.4 | — | **ToG** tab, after gaining 100k total XP or 1 quest point since your last visit | The "Condition met" line is green; before that, the "Not yet" line is red (S27) |
+| ~~T157~~ | ~~1.3.4~~ | ~~1.3.4~~ | ~~**ToG** tab, after gaining 100k total XP or 1 quest point since your last visit~~ | ~~The "Condition met" line is green; before that, the "Not yet" line is red (S27)~~ |
+| ~~T15~~ | ~~1.1~~ | ~~1.3.4~~ | ~~A goal running over several days~~ | ~~The daily amount changes as you fall behind "(+x)" or get ahead "(-x)", and the history chart fills in~~ |
+| ~~T138~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~In game, open the Achievement Diaries list (quest tab) and right-click a region~~ | ~~One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)*~~ |
+| ~~T139~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~Add a **Combat level** goal above your level (no need to open the card)~~ | ~~Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)*~~ |
+| ~~T141~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~**Groups** tab, click the group box~~ | ~~The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it~~ |
+| ~~T142~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~Hover over card descriptions and bars~~ | ~~Hover text only on text cut off with "..." (not on lines that fit)~~ |
+| ~~T143~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~A Miscellania goal before visiting~~ | ~~The bar says "Visit Miscellania to check" (or the full text if it fits)~~ |
+| ~~T147~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~**Filter ▾**~~ | ~~New **ToG tasks**, **Quests** and **Diaries** choices~~ |
+| ~~T148~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Drag a card above the top card on Home~~ | ~~A small gap between the blue line and the top card's border (the line no longer sits on it)~~ |
+| ~~T149~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Add a quest or diary tier you haven't done, with **Add missing requirements** ticked~~ | ~~Its skill, combat level and quest point requirement goals have a blue (quest) or green (diary) outline and bar, not tan. Goals made by 1.3.1 or 1.3.2 stay tan~~ |
+| ~~T150~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~**+ Add goal**, Tracks **Boss KC** (then Skill XP and Points)~~ | ~~A label above every box, e.g. **Kills to get** and **Current KC**~~ |
+| ~~T151~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~In the add form, change **Tracks** a few times~~ | ~~The RuneLite window keeps its size~~ |
+| ~~T152~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~**+ Add goal** > **Change...** (icon) > **Skills** tab~~ | ~~3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4)~~ |
+| ~~T153~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Open a goal that has a due date and some days of progress~~ | ~~The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6)~~ |
+| ~~T155~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Open the Tears of Guthix quest journal (quest list > Tears of Guthix)~~ | ~~The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8)~~ |
 
 </details>
 
-<details open>
-<summary><b>1.3.3</b> (10 tests, 10 open)</summary>
+<details>
+<summary><b>1.3.3</b> (10 tests, 1 open)</summary>
 
 Fixes from your 1.3.2 test (B5 gap, B8, B9, B10 diary right-click, S25 requirement colors, S20 combat hint) plus S1, S4, S6 and S8. Several files changed, so do the dev branch steps above and delete the old **src** folder first. Test in your "Steady Goals test" RuneLite profile.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T148 | 1.3.3 | — | Drag a card above the top card on Home | A small gap between the blue line and the top card's border (the line no longer sits on it) |
-| T149 | 1.3.3 | — | Add a quest or diary tier you haven't done, with **Add missing requirements** ticked | Its skill, combat level and quest point requirement goals have a blue (quest) or green (diary) outline and bar, not tan. Goals made by 1.3.1 or 1.3.2 stay tan |
-| T150 | 1.3.3 | — | **+ Add goal**, Tracks **Boss KC** (then Skill XP and Points) | A label above every box, e.g. **Kills to get** and **Current KC** |
-| T151 | 1.3.3 | — | In the add form, change **Tracks** a few times | The RuneLite window keeps its size |
-| T152 | 1.3.3 | — | **+ Add goal** > **Change...** (icon) > **Skills** tab | 3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4) |
-| T153 | 1.3.3 | — | Open a goal that has a due date and some days of progress | The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6) |
+| ~~T148~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Drag a card above the top card on Home~~ | ~~A small gap between the blue line and the top card's border (the line no longer sits on it)~~ |
+| ~~T149~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Add a quest or diary tier you haven't done, with **Add missing requirements** ticked~~ | ~~Its skill, combat level and quest point requirement goals have a blue (quest) or green (diary) outline and bar, not tan. Goals made by 1.3.1 or 1.3.2 stay tan~~ |
+| ~~T150~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~**+ Add goal**, Tracks **Boss KC** (then Skill XP and Points)~~ | ~~A label above every box, e.g. **Kills to get** and **Current KC**~~ |
+| ~~T151~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~In the add form, change **Tracks** a few times~~ | ~~The RuneLite window keeps its size~~ |
+| ~~T152~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~**+ Add goal** > **Change...** (icon) > **Skills** tab~~ | ~~3 columns in the same order as the in-game skills tab: Attack, Hitpoints, Mining across the top, Sailing bottom right (S4)~~ |
+| ~~T153~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Open a goal that has a due date and some days of progress~~ | ~~The daily amount sits in a small rounded tag at the left end of the dashed line on the chart (S6)~~ |
 | T154 | 1.3.3 | — | Open a few cards, then switch tabs; open some again and add or edit a goal; open some again and drag a card (or Move to top) | Each time, every opened card closes. Closing and reopening the side panel keeps them open (S1) |
-| T155 | 1.3.3 | — | Open the Tears of Guthix quest journal (quest list > Tears of Guthix) | The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8) |
-| T138 | 1.3.2 | — | In game, open the Achievement Diaries list (quest tab) and right-click a region | One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)* |
-| T139 | 1.3.2 | — | Add a **Combat level** goal above your level (no need to open the card) | Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)* |
+| ~~T155~~ | ~~1.3.3~~ | ~~1.3.4~~ | ~~Open the Tears of Guthix quest journal (quest list > Tears of Guthix)~~ | ~~The ToG tab's Last visit / Next visit match the days the journal gives. **Either way, write down the journal's exact wording about when you can play again and send it to me**, so the plugin can be matched to it (S8)~~ |
+| ~~T138~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~In game, open the Achievement Diaries list (quest tab) and right-click a region~~ | ~~One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)*~~ |
+| ~~T139~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~Add a **Combat level** goal above your level (no need to open the card)~~ | ~~Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)*~~ |
 
 </details>
 
 <details>
-<summary><b>1.3.2</b> (17 tests, 6 open)</summary>
+<summary><b>1.3.2</b> (17 tests, 0 open)</summary>
 
 Your notes from testing 1.3.1. Several files changed, so do the dev branch steps above and delete the old **src** folder first. Test in your
 "Steady Goals test" RuneLite profile.
@@ -260,16 +285,16 @@ Your notes from testing 1.3.1. Several files changed, so do the dev branch steps
 | ~~T135~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Pick **Rag and Bone Man III** with requirements ticked~~ | ~~Its missing requirements are added (Slayer 58 and its quests)~~ |
 | ~~T136~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Right-click Rag and Bone Man III in the Quest list~~ | ~~**Add a goal to Steady Goals** is there now~~ |
 | ~~T137~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Tracks **Achievement diary**, open the Diary box~~ | ~~Regions A to Z (Ardougne, Desert, Falador...), each Easy, Medium, Hard, Elite. Tiers you've claimed aren't listed~~ |
-| T138 | 1.3.2 | — | In game, open the Achievement Diaries list (quest tab) and right-click a region | One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)* |
-| T139 | 1.3.2 | — | Add a **Combat level** goal above your level (no need to open the card) | Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)* |
+| ~~T138~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~In game, open the Achievement Diaries list (quest tab) and right-click a region~~ | ~~One **Add a goal to Steady Goals** for each tier you haven't claimed (e.g. Ardougne Easy, Medium, Hard, Elite), Easy at the top. Each one opens the form with that tier picked. *(Failed in 1.3.2, reworked in 1.3.3.)*~~ |
+| ~~T139~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~Add a **Combat level** goal above your level (no need to open the card)~~ | ~~Right away, a second gray line on the card: "To get there: +3 Attack or Strength, or +5 Defence or Hitpoints...". Hover shows the whole line; open the card to see it wrapped. *(Not seen in 1.3.2, reworked in 1.3.3.)*~~ |
 | ~~T140~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Drag a card above the top card on Home~~ | ~~The blue line shows above the top card~~ |
-| T141 | 1.3.2 | — | **Groups** tab, click the group box | The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it |
-| T142 | 1.3.2 | — | Hover over card descriptions and bars | Hover text only on text cut off with "..." (not on lines that fit) |
-| T143 | 1.3.2 | — | A Miscellania goal before visiting | The bar says "Visit Miscellania to check" (or the full text if it fits) |
+| ~~T141~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~**Groups** tab, click the group box~~ | ~~The whole list opens and stays open while you move the mouse; typing narrows it; picking one shows it~~ |
+| ~~T142~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~Hover over card descriptions and bars~~ | ~~Hover text only on text cut off with "..." (not on lines that fit)~~ |
+| ~~T143~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~A Miscellania goal before visiting~~ | ~~The bar says "Visit Miscellania to check" (or the full text if it fits)~~ |
 | ~~T144~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~**ToG** tab after making a task with **Create task?**~~ | ~~That skill's button now says **Edit task?** and opens the task's edit form~~ |
 | ~~T145~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Look at your cards~~ | ~~Outline and bar by type: daily gray, custom goals tan, quests blue, diaries green, ToG light gray with a green box around the bowl. Red shade when behind, green when ahead. Favorites: gold star and gold title, no gold outline~~ |
 | ~~T146~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~Plugin settings > **Colors**~~ | ~~New Custom goals, Quests, Achievement diaries and Tears of Guthix colors; changing one recolors those cards~~ |
-| T147 | 1.3.2 | — | **Filter ▾** | New **ToG tasks**, **Quests** and **Diaries** choices |
+| ~~T147~~ | ~~1.3.2~~ | ~~1.3.4~~ | ~~**Filter ▾**~~ | ~~New **ToG tasks**, **Quests** and **Diaries** choices~~ |
 
 </details>
 
@@ -533,7 +558,7 @@ Boss KC from RuneLite (needs RuneLite's Chat Commands plugin on).
 </details>
 
 <details>
-<summary><b>1.1</b> (17 tests, 3 open)</summary>
+<summary><b>1.1</b> (17 tests, 2 open)</summary>
 
 The basics.
 
@@ -553,7 +578,7 @@ The basics.
 | ~~T12~~ | ~~1.1~~ | ~~1.1~~ | ~~Add **Game daily task**: Zaff's battlestaves~~ | ~~Shows done/not done for today~~ |
 | ~~T13~~ | ~~1.1~~ | ~~1.1~~ | ~~Log out and back in, or switch account~~ | ~~Each account keeps its own goals~~ |
 | ~~T14~~ | ~~1.1~~ | ~~1.1~~ | ~~Turn the plugin off and on (Configuration panel)~~ | ~~Sidebar button disappears and comes back; goals kept~~ |
-| T15 | 1.1 | — | A goal running over several days | The daily amount changes as you fall behind "(+x)" or get ahead "(-x)", and the history chart fills in |
+| ~~T15~~ | ~~1.1~~ | ~~1.3.4~~ | ~~A goal running over several days~~ | ~~The daily amount changes as you fall behind "(+x)" or get ahead "(-x)", and the history chart fills in~~ |
 | T16 | 1.1 | — | Gain XP on mobile or another computer, then log in with the plugin | Skill goals catch up straight away and count it for that day |
 | T17 | 1.1 | — | Earn Slayer, NMZ or Tithe Farm points on mobile, then log in with the plugin | Points goals catch up straight away |
 
