@@ -21,7 +21,7 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   title; done cards are half gray.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
-  tasks or just the one-time goals, in the same order.
+  tasks or just the one-time goals, in the same order. A **Notes** tab holds your own notes for each account.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
 - **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed.
 - **Groups and requirements:** put goals in your own groups (a goal can be in several), make a goal wait for others

@@ -202,8 +202,16 @@ final class TogView
 		long next = tog.nextVisit();
 		if (next > 0)
 		{
-			add(small(next <= today ? "You can go again now (if the condition below is met)."
-				: "Next visit: " + DAY_FORMAT.format(LocalDate.ofEpochDay(next)) + " (" + (next - today) + " d)"));
+			// S32: only the "(2 d)" part is colored: red while there are days left to wait, "(now!)" in green once
+			// Juna will let you in (the condition below still has to be met).
+			boolean ready = next <= today;
+			String date = DAY_FORMAT.format(LocalDate.ofEpochDay(Math.max(next, today)));
+			Color colour = ready ? config.aheadColour() : config.behindColour();
+			String hex = String.format("#%02x%02x%02x", colour.getRed(), colour.getGreen(), colour.getBlue());
+			JLabel when = small("Next visit: " + date);
+			when.setText("<html><body style='width:155px'>" + Ui.escape("Next visit: " + date) + " <font color='" + hex
+				+ "'>" + (ready ? "(now!)" : "(" + (next - today) + " d)") + "</font></body></html>");
+			add(when);
 		}
 	}
 

@@ -44,6 +44,8 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -69,6 +71,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.Timer;
@@ -90,7 +94,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 {
 	private enum Tab
 	{
-		HOME, GROUPS, ARCHIVE, TOG, DAILIES, GOALS
+		HOME, GROUPS, ARCHIVE, TOG, DAILIES, GOALS, NOTES
 	}
 
 	private final SteadyGoalsConfig config;
@@ -109,6 +113,16 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 	private final JToggleButton togTab = new JToggleButton("ToG");
 	private final JToggleButton dailiesTab = new JToggleButton("Dailies");
 	private final JToggleButton goalsTab = new JToggleButton("Goals");
+	private final JToggleButton notesTab = new JToggleButton("Notes");
+	/**
+	 * Notes tab (S31): one text box kept between redraws so typing isn't interrupted, saved a second after you
+	 * stop typing. notesAccount is the account the shown text belongs to.
+	 */
+	private final JTextArea notesArea = new JTextArea();
+	private final JScrollPane notesScroll = new JScrollPane(notesArea);
+	private final Timer notesSaveTimer = new Timer(1000, e -> saveNotes());
+	private String notesAccount;
+	private boolean loadingNotes;
 	private final JPanel homeControls = new JPanel(new BorderLayout(4, 0));
 	private final JTextField searchField = new HintTextField("Search");
 	private final JButton filterButton = new JButton("All ▾");
@@ -225,7 +239,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		JPanel tabs2 = new JPanel(new GridLayout(1, 4, 0, 0));
 		tabs2.setOpaque(false);
 		ButtonGroup tabGroup = new ButtonGroup();
-		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab})
+		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab, notesTab})
 		{
 			tabGroup.add(tab);
 			tab.addActionListener(e ->
@@ -235,10 +249,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 				redraw();
 			});
 			tab.addItemListener(e -> styleTab(tab));
-			(tab == dailiesTab || tab == goalsTab ? tabs2 : tabs).add(tab);
+			(tab == dailiesTab || tab == goalsTab || tab == notesTab ? tabs2 : tabs).add(tab);
 		}
 		homeTab.setSelected(true);
-		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab})
+		for (JToggleButton tab : new JToggleButton[]{homeTab, groupsTab, archiveTab, togTab, dailiesTab, goalsTab, notesTab})
 		{
 			styleTab(tab);
 		}
@@ -248,6 +262,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		togTab.setToolTipText("Tears of Guthix: which skill it will train, and when you can go next");
 		dailiesTab.setToolTipText("Only the tasks you do every day");
 		goalsTab.setToolTipText("Only one-time goals");
+		notesTab.setToolTipText("Your own notes, saved for each account");
+		setUpNotes();
 		JPanel tabRows = new JPanel(new GridLayout(2, 1, 0, 2));
 		tabRows.setOpaque(false);
 		tabRows.add(tabs);
@@ -481,6 +497,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		{
 			return Tab.GOALS;
 		}
+		if (notesTab.isSelected())
+		{
+			return Tab.NOTES;
+		}
 		return togTab.isSelected() ? Tab.TOG : Tab.HOME;
 	}
 
@@ -498,6 +518,12 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 
 	private void redraw()
 	{
+		if (currentTab() == Tab.NOTES && lastLoaded && notesScroll.getParent() != null && plugin != null
+			&& Objects.equals(notesAccount, plugin.notesAccount()))
+		{
+			// Notes are already showing for this account: leave the text box alone while you type.
+			return;
+		}
 		ctx = null;
 		list.clear();
 		cardsById.clear();
@@ -560,6 +586,10 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		else if (byKind)
 		{
 			drawByKind(tab, active);
+		}
+		else if (tab == Tab.NOTES)
+		{
+			drawNotes();
 		}
 		else if (active.isEmpty())
 		{
@@ -664,6 +694,68 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			return;
 		}
 		drawSections(Tab.HOME, all, shown);
+	}
+
+	// ---------------------------------------------------------------- notes tab (S31)
+
+	private void setUpNotes()
+	{
+		notesArea.setLineWrap(true);
+		notesArea.setWrapStyleWord(true);
+		notesArea.setFont(FontManager.getRunescapeSmallFont());
+		notesArea.setForeground(Color.WHITE);
+		notesArea.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		notesArea.setCaretColor(Color.WHITE);
+		notesArea.setBorder(new EmptyBorder(6, 6, 6, 6));
+		notesScroll.setBorder(BorderFactory.createLineBorder(ColorScheme.MEDIUM_GRAY_COLOR));
+		notesScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		notesScroll.setPreferredSize(new Dimension(PANEL_WIDTH, 420));
+		notesSaveTimer.setRepeats(false);
+		Ui.onTextChange(notesArea, () ->
+		{
+			if (!loadingNotes)
+			{
+				notesSaveTimer.restart();
+			}
+		});
+		notesArea.addFocusListener(new FocusAdapter()
+		{
+			@Override
+			public void focusLost(FocusEvent e)
+			{
+				saveNotes();
+			}
+		});
+	}
+
+	private void drawNotes()
+	{
+		if (plugin == null)
+		{
+			return;
+		}
+		String account = plugin.notesAccount();
+		if (!Objects.equals(account, notesAccount))
+		{
+			// Another account (or first time): save what was typed for the old one, then show this one's notes.
+			saveNotes();
+			notesAccount = account;
+			loadingNotes = true;
+			notesArea.setText(plugin.notes());
+			notesArea.setCaretPosition(0);
+			loadingNotes = false;
+		}
+		notesArea.setEditable(!lastStatus.readOnly);
+		list.add(notesScroll);
+	}
+
+	private void saveNotes()
+	{
+		notesSaveTimer.stop();
+		if (plugin != null && notesAccount != null)
+		{
+			plugin.saveNotes(notesAccount, notesArea.getText());
+		}
 	}
 
 	/**

@@ -61,6 +61,11 @@ public class GoalStore
 	 */
 	static final String VERSION_KEY = "dataVersion";
 	static final String BACKUP_DAILY_KEY = "backupDaily";
+	static final String NOTES_KEY = "notes";
+	/**
+	 * Longest note kept (S31), so one typed-in essay can't bloat RuneLite's settings file.
+	 */
+	public static final int MAX_NOTES = 20_000;
 	static final String BACKUP_DAILY_DAY_KEY = "backupDailyDay";
 	static final String BACKUP_IMPORT_KEY = "backupBeforeImport";
 	static final String BACKUP_UPGRADE_KEY = "backupBeforeUpgrade";
@@ -267,6 +272,29 @@ public class GoalStore
 			// Treat as newer than us, so nothing gets overwritten.
 			return Integer.MAX_VALUE;
 		}
+	}
+
+	/**
+	 * The Notes tab's text for this account (S31), or "" when logged out or empty.
+	 */
+	public String loadNotes()
+	{
+		if (profileKey == null)
+		{
+			return "";
+		}
+		String notes = get(NOTES_KEY);
+		return notes == null ? "" : notes;
+	}
+
+	public void saveNotes(String notes)
+	{
+		if (profileKey == null || readOnly)
+		{
+			return;
+		}
+		String text = notes == null ? "" : notes;
+		set(NOTES_KEY, text.length() > MAX_NOTES ? text.substring(0, MAX_NOTES) : text);
 	}
 
 	private String get(String key)

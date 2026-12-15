@@ -53,6 +53,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.ChatMessageType;
@@ -120,6 +121,15 @@ public class GoalTracker
 	private volatile Set<String> finishedQuests = Collections.emptySet();
 	private int generation;
 
+	/**
+	 * B16: RuneLite only writes settings to disk every few minutes and when it closes normally, so a crash or a
+	 * forced stop lost new goals. After your own changes (and at logout) the settings are written right away,
+	 * at most every 10 seconds, off the client thread. Null in tests.
+	 */
+	@Inject
+	private ScheduledExecutorService executor;
+	private long lastFlush;
+
 	@Inject
 	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
 		SteadyGoalsConfig config, GoalStore store)
@@ -172,6 +182,32 @@ public class GoalTracker
 			}
 		}
 		finishedQuests = Collections.unmodifiableSet(finished);
+	}
+
+	/**
+	 * The account the notes belong to (S31), or null when logged out.
+	 */
+	public synchronized String notesAccount()
+	{
+		return profileKey;
+	}
+
+	public synchronized String notes()
+	{
+		return profileKey == null ? "" : store.loadNotes();
+	}
+
+	/**
+	 * Save the Notes tab's text, only if it was typed for the account that is loaded now.
+	 */
+	public synchronized void setNotes(String account, String text)
+	{
+		if (profileKey == null || !profileKey.equals(account))
+		{
+			return;
+		}
+		store.saveNotes(text);
+		flushToDisk();
 	}
 
 	public synchronized int generation()
@@ -1067,6 +1103,26 @@ public class GoalTracker
 		return GameDaily.KINGDOM_APPROVAL.isDone(g.seenValue) && g.seenEpochDay == today;
 	}
 
+	/**
+	 * B14: standing in the kingdom confirms today's approval even when it hasn't changed (already 100% on arrival),
+	 * since no varbit change is sent then. Called every minute.
+	 */
+	public synchronized void checkKingdom()
+	{
+		if (!loggedIn() || !inKingdom())
+		{
+			return;
+		}
+		int raw = client.getVarbitValue(VarbitID.MISC_APPROVAL);
+		for (Goal g : goals)
+		{
+			if (!g.archived && isKingdom(g) && g.seenEpochDay != todayFor(g))
+			{
+				applyValue(g, kingdomDone(g, raw) ? 1 : 0);
+			}
+		}
+	}
+
 	private boolean inKingdom()
 	{
 		Player player = client.getLocalPlayer();
@@ -1507,6 +1563,21 @@ public class GoalTracker
 	{
 		changed();
 		save();
+		flushToDisk();
+	}
+
+	/**
+	 * Write RuneLite's settings file now (B16), so your changes survive a crash. Throttled; never on the client thread.
+	 */
+	public synchronized void flushToDisk()
+	{
+		long now = System.currentTimeMillis();
+		if (executor == null || now - lastFlush < 10_000)
+		{
+			return;
+		}
+		lastFlush = now;
+		executor.execute(configManager::sendConfig);
 	}
 
 	private void changed()

@@ -193,6 +193,7 @@ public class SteadyGoalsPlugin extends Plugin
 		else if (state == GameState.LOGIN_SCREEN)
 		{
 			tracker.save();
+			tracker.flushToDisk();
 		}
 		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
 		{
@@ -472,6 +473,24 @@ public class SteadyGoalsPlugin extends Plugin
 	/**
 	 * Quests, miniquests and diary tiers already finished on this account, hidden from the add-goal lists.
 	 */
+	/**
+	 * Notes tab (S31): the account they belong to, its text, and saving. Safe from the Swing thread.
+	 */
+	public String notesAccount()
+	{
+		return tracker.notesAccount();
+	}
+
+	public String notes()
+	{
+		return tracker.notes();
+	}
+
+	public void saveNotes(String account, String text)
+	{
+		tracker.setNotes(account, text);
+	}
+
 	public Set<String> finishedQuestKeys()
 	{
 		GoalTracker t = tracker;
@@ -484,6 +503,7 @@ public class SteadyGoalsPlugin extends Plugin
 		clientThread.invokeLater(() ->
 		{
 			tracker.rolloverAll();
+			tracker.checkKingdom();
 			tracker.refreshQuests();
 			tracker.sendReminders();
 			tracker.save();
