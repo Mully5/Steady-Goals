@@ -68,6 +68,16 @@ public enum SourceType
 	}
 
 	/**
+	 * Amounts that grow as you play (XP, levels, KC, points, quest points, combat level): these get a
+	 * progress bar under the XP drops when they go up (1.4.3).
+	 */
+	public boolean countsUp()
+	{
+		return this == SKILL_XP || this == SKILL_LEVEL || this == BOSS_KC || this == POINTS || this == QUEST_POINTS
+			|| this == COMBAT_LEVEL;
+	}
+
+	/**
 	 * Quests and diaries: done or not done (quests also "started"), read from the game.
 	 */
 	public boolean isQuestLike()

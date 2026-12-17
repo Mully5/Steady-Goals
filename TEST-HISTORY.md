@@ -2,22 +2,40 @@
 
 Every test, under the version it was added in (and the version it was done in). Open tests are listed in GUIDE.md.
 
-## 1.4.2 (10 tests, 10 open)
+## 1.4.3 (5 tests, 5 open)
+
+From the 1.4.2 test: **Pop-up size** setting, **Overlay box size** (renamed), all four skill level quick picks, progress bars for KC and points too (stacked, the goal closest to done for today first), and a choice between **Change goal amount** and **Reset goal** when you edit a goal you've made progress on. Replace the whole **src** folder as usual (XpGoalOverlay.java is gone: it's now ProgressBarsOverlay.java).
+
+| # | Added in | Done in | Try this | You should see |
+|---|---|---|---|---|
+| T195 | 1.4.3 | — | Edit a goal you've made progress on (e.g. 100k into 500k XP): change the amount to 200k and Save, pick **Change goal amount**. Edit it again and pick **Reset goal** | You're asked which you want. Change goal amount keeps your progress (100k / 200k); Reset goal starts again from today (0 / 200k). Cancel goes back to the form. Changing only the name or icon doesn't ask |
+| T194 | 1.4.3 | — | Get a kill on a boss you have a KC goal for (or earn points for a points goal), and gain XP in a skill with a goal soon after | A bar shows for each, stacked below each other (up to 3). The setting is now called **Progress bars**. Logging in doesn't pop up bars for progress made elsewhere |
+| T193 | 1.4.3 | — | Have two goals for the same skill (e.g. two Woodcutting goals), then gain XP in it | The bar shows the goal closest to done for today; if they are level, the one due sooner. Goals already done for today come last |
+| T192 | 1.4.3 | — | RuneLite settings > Steady Goals > Overlay and pop-ups: set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The pop-up gets smaller with each step (Large is the 1.4.2 size). The box setting is now called **Overlay box size** |
+| T187 | 1.4.2 | — | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
+
+
+## 1.4.2 (15 tests, 3 open)
 
 Fixes from the 1.4.1 test: pop-ups now show (B19), done goals hide from the overlay unless you tick **Keep on overlay once done**, smaller shaded overlay boxes, a thinner bar under the XP drops, smoother card edges, skill level quick picks, the ToG countdown on the game reset, and new settings **Overlay size** and **Pop-up time** plus the due date in the overlay hover. Replace the whole **src** folder as usual.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T191 | 1.4.2 | — | Hover an overlay box of a goal with a due date, and one that is overdue (e.g. a favorite) | The hover shows "Due Sat Dec 19" or "Overdue since ..." under the progress line. Dailies and goals without a due date show no date |
-| T190 | 1.4.2 | — | Set **Pop-up time** to 8 seconds, then finish a goal for today | The pop-up stays about 8 seconds before sliding back (2 to 10 seconds allowed) |
-| T189 | 1.4.2 | — | RuneLite settings > Steady Goals > **Overlay size**: try Large, Medium and Small | Large is the new 1.4.2 size; Medium and Small make the boxes, icons and bars smaller |
-| T188 | 1.4.2 | — | Open the **ToG** tab after a visit | "Next visit" shows the day and time in your own time zone when the game resets (00:00 UTC, e.g. 6 PM Central), with "(N d)" in red; in the last 24 hours it counts hours "(N h)", then "(now!)" in green |
-| T187 | 1.4.2 | — | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 level**, **+3 levels**, **+5 levels**, **+10 levels** | The target level becomes your current level plus that many (never above 99) |
-| T186 | 1.4.2 | — | Look closely at the cards' rounded corners, the colored stripe and the bars (S9) | Smooth edges, no jagged steps along the curves |
-| T185 | 1.4.2 | — | Gain XP in a skill that has a goal (S28) | The bar under the XP drops is one thin row: the bar with "goal name: today's amount" written on it |
-| T184 | 1.4.2 | — | Look at the overlay boxes with a goal behind, one ahead and one overdue (e.g. make the overdue one a favorite) | Boxes are about a third smaller. Each box takes the card's shade: slight red when behind, stronger red when overdue, slight green when ahead |
+| ~~T191~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Hover an overlay box of a goal with a due date, and one that is overdue (e.g. a favorite)~~ | ~~The hover shows "Due Sat Dec 19" or "Overdue since ..." under the progress line. Dailies and goals without a due date show no date~~ |
+| ~~T190~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Set **Pop-up time** to 8 seconds, then finish a goal for today~~ | ~~The pop-up stays about 8 seconds before sliding back (2 to 10 seconds allowed)~~ |
+| ~~T189~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~RuneLite settings > Steady Goals > **Overlay size**: try Large, Medium and Small~~ | ~~Large is the new 1.4.2 size; Medium and Small make the boxes, icons and bars smaller~~ |
+| ~~T188~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Open the **ToG** tab after a visit~~ | ~~"Next visit" shows the day and time in your own time zone when the game resets (00:00 UTC, e.g. 6 PM Central), with "(N d)" in red; in the last 24 hours it counts hours "(N h)", then "(now!)" in green~~ |
+| T187 | 1.4.2 | — | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
+| ~~T186~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Look closely at the cards' rounded corners, the colored stripe and the bars (S9)~~ | ~~Smooth edges, no jagged steps along the curves~~ |
+| ~~T185~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Gain XP in a skill that has a goal (S28)~~ | ~~The bar under the XP drops is one thin row: the bar with "goal name: today's amount" written on it~~ |
+| ~~T184~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Look at the overlay boxes with a goal behind, one ahead and one overdue (e.g. make the overdue one a favorite)~~ | ~~Boxes are about a third smaller. Each box takes the card's shade: slight red when behind, stronger red when overdue, slight green when ahead~~ |
 | T183 | 1.4.2 | — | Finish today's amount on a daily (or right-click it > **Mark complete for today**) while the overlay shows it | Its box disappears from the overlay once it's done. Right-click a card > **Keep on overlay once done** keeps that goal's box (with a green check) after it's done (replaces "Hide on overlay once done") |
 | T173 | 1.4.1 | — | Finish today's amount on a goal, then finish a whole goal (Mark complete works too) | A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show |
+| ~~T169~~ | ~~1.3.6~~ | ~~1.4.2~~ | ~~Right-click an overdue goal that has had progress in the last 7 days and pick **Suggested extension (due ...)**~~ | ~~The goal starts again from today: what's left becomes the goal, due on the date the menu showed (what's left divided by your average per day over the last 7 days, rounded up). The red overdue shade is gone and the card's bar starts from 0~~ |
+| ~~T85~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Switch to another account~~ | ~~Its Last visit isn't set to today by mistake~~ |
+| ~~T84~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Walk into Juna's cave and out without playing~~ | ~~Last visit doesn't change~~ |
+| ~~T83~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Type a ToG last visit with **Set...**, then play Tears of Guthix~~ | ~~When Juna's XP arrives, Last visit changes to today~~ |
+| ~~T65~~ | ~~1.2.1~~ | ~~1.4.2~~ | ~~Visit the Tears of Guthix cave~~ | ~~Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed~~ |
 
 
 ## 1.4.1 (15 tests, 3 open)
@@ -43,13 +61,13 @@ Version 1.4 starts here: the in-game overlay (style A boxes), the ring pop-up, t
 | ~~T19~~ | ~~1.1.1~~ | ~~1.4.1~~ | ~~Kill a boss on mobile, then log in with the plugin~~ | ~~The KC updates on your next kill, or when you open the Boss Kill Log or type `!kc` (the game doesn't send KC at login)~~ |
 
 
-## 1.3.6 (10 tests, 2 open)
+## 1.3.6 (10 tests, 1 open)
 
 Miscellania fix (B14), saving right away so a crash doesn't lose goals (B16), the Notes tab (S31) and the colored ToG visit days (S32). T163 (day marks) carries over. Close RuneLite with the window's X, not IntelliJ's Stop button. Do the dev branch steps in GUIDE.md and replace the whole **src** folder as usual.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T169 | 1.3.6 | — | Right-click an overdue goal that has had progress in the last 7 days and pick **Suggested extension (due ...)** | The goal starts again from today: what's left becomes the goal, due on the date the menu showed (what's left divided by your average per day over the last 7 days, rounded up). The red overdue shade is gone and the card's bar starts from 0 |
+| ~~T169~~ | ~~1.3.6~~ | ~~1.4.2~~ | ~~Right-click an overdue goal that has had progress in the last 7 days and pick **Suggested extension (due ...)**~~ | ~~The goal starts again from today: what's left becomes the goal, due on the date the menu showed (what's left divided by your average per day over the last 7 days, rounded up). The red overdue shade is gone and the card's bar starts from 0~~ |
 | ~~T168~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~Click the **Notes** tab (second row, next to Goals), type a few lines, switch tabs, then log out and back in~~ | ~~Your text is still there. Another account has its own notes. Gaining XP while typing doesn't interrupt you (S31)~~ |
 | ~~T167~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~Add a test goal, wait about 15 seconds, then close RuneLite with IntelliJ's red Stop button (a forced close) and start it again~~ | ~~The new goal is still there (B16). Normally close RuneLite with the window's X~~ |
 | ~~T166~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~**ToG** tab, before and after the day you can go again~~ | ~~Only the "(2 d)" part of "Next visit: ..." is colored: red while you still have to wait, and "(now!)" in green once you can go (S32)~~ |
@@ -224,15 +242,15 @@ A quick check of the parts that moved:
 | ~~T86~~ | ~~1.2.2~~ | ~~1.2.2~~ | ~~Switch between Home, Groups, Archive and ToG~~ | ~~Each tab looks the same as in fix3~~ |
 
 
-## 1.2.1-fix3 (9 tests, 3 open)
+## 1.2.1-fix3 (9 tests, 0 open)
 
 Your notes from testing fix2.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T85 | 1.2.1-fix3 | — | Switch to another account | Its Last visit isn't set to today by mistake |
-| T84 | 1.2.1-fix3 | — | Walk into Juna's cave and out without playing | Last visit doesn't change |
-| T83 | 1.2.1-fix3 | — | Type a ToG last visit with **Set...**, then play Tears of Guthix | When Juna's XP arrives, Last visit changes to today |
+| ~~T85~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Switch to another account~~ | ~~Its Last visit isn't set to today by mistake~~ |
+| ~~T84~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Walk into Juna's cave and out without playing~~ | ~~Last visit doesn't change~~ |
+| ~~T83~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Type a ToG last visit with **Set...**, then play Tears of Guthix~~ | ~~When Juna's XP arrives, Last visit changes to today~~ |
 | ~~T82~~ | ~~1.2.1-fix3~~ | ~~1.2.1-fix3~~ | ~~Expand a goal with a due date~~ | ~~The dashed line on the chart has its amount (e.g. "23.4k XP") on the left~~ |
 | ~~T81~~ | ~~1.2.1-fix3~~ | ~~1.2.1-fix3~~ | ~~ToG > **Create task?**~~ | ~~The name has no "(ToG)"; a small stone bowl sits under the skill icon (hover: "Tears of Guthix goal"). Goals made before fix3 keep their old names~~ |
 | ~~T80~~ | ~~1.2.1-fix3~~ | ~~1.2.1-fix3~~ | ~~First goal form after starting RuneLite, Tracks = Boss KC with no boss picked~~ | ~~The plain plugin icon, not Abyssal Sire~~ |
@@ -280,7 +298,7 @@ Your notes from testing 1.2.1. Also lists the 1.2.1 tests you confirmed while te
 | ~~T41~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~**+ Add goal**, Skill XP~~ | ~~No days or due date filled in, and **Day resets at** says **Local midnight**~~ |
 
 
-## 1.2.1 (27 tests, 1 open)
+## 1.2.1 (27 tests, 0 open)
 
 The 1.2 list you accepted. Before you start: export your goals (**...** > **Export goals to file...**). 1.2.1 reads 1.1.6 goals as they are,
 but it's a big update. The old **view box** and **Sort** button are gone; your goals keep the order they had.
@@ -291,7 +309,7 @@ but it's a big update. The old **view box** and **Sort** button are gone; your g
 |---|---|---|---|---|
 | ~~T67~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~Finish a task with the panel closed, then open it~~ | ~~It's still where it was, sparkles, then moves~~ |
 | ~~T66~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~Finish a task with the panel open~~ | ~~A short gold sparkle on the card, then it moves to Completed today~~ |
-| T65 | 1.2.1 | — | Visit the Tears of Guthix cave | Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed |
+| ~~T65~~ | ~~1.2.1~~ | ~~1.4.2~~ | ~~Visit the Tears of Guthix cave~~ | ~~Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed~~ |
 | ~~T64~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~ToG tab before going~~ | ~~A red line if you haven't gained 100k total XP or 1 quest point since your last visit~~ |
 | ~~T63~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~**ToG** tab, pick the skill you want Tears of Guthix to train~~ | ~~Skills with less XP are listed with the XP each needs (+1). **Create task?** makes a goal due at your next visit~~ |
 | ~~T62~~ | ~~1.2.1~~ | ~~1.2.1-fix2~~ | ~~In game, open the **Skills** tab and right-click a skill~~ | ~~**Add a goal to Steady Goals** opens the add form with that skill picked~~ |

@@ -150,8 +150,14 @@ public class PopupOverlay extends Overlay
 		{
 			out = 0;
 		}
+		// The "Pop-up size" setting (1.4.3) scales the whole card.
+		double scale = config.popupSize().scale;
+		if (scale != 1.0)
+		{
+			g.scale(scale, scale);
+		}
 		int x = (int) Math.round(-WIDTH * out);
-		int y = (int) (client.getCanvasHeight() * 0.35);
+		int y = (int) (client.getCanvasHeight() * 0.35 / scale);
 		double fill = Math.max(0, Math.min(1, (t - SLIDE_MS) / (double) FILL_MS));
 		Color colour = popup.complete ? config.favoriteColour() : config.aheadColour();
 
@@ -185,7 +191,7 @@ public class PopupOverlay extends Overlay
 		shadowed(g, popup.complete ? "Goal complete!" : "Done for today", tx, y + 20, colour);
 		g.setFont(small);
 		shadowed(g, fit(g.getFontMetrics(), popup.name, room), tx, y + 38, Color.WHITE);
-		return new Dimension(WIDTH, HEIGHT);
+		return new Dimension((int) Math.ceil(WIDTH * scale), (int) Math.ceil(HEIGHT * scale));
 	}
 
 	private static double ease(double v)

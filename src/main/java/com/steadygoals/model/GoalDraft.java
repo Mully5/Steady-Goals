@@ -69,6 +69,12 @@ public class GoalDraft
 	public String icon;
 
 	/**
+	 * Editing a goal that already has progress, with a new amount or due date (1.4.3): true keeps the progress
+	 * made so far ("Change goal amount"), false starts over from today ("Reset goal"). Null = not asked.
+	 */
+	public Boolean keepProgress;
+
+	/**
 	 * Made from the Tears of Guthix tab (new goals only).
 	 */
 	public boolean tog;

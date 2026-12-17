@@ -23,9 +23,10 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   (Dailies, Favorites, Dailies & Favorites, or Goals with due dates), or pick per goal with right-click > Show on
   overlay. Done goals leave the overlay unless you tick Keep on overlay once done. Three sizes; hover a box for
   its numbers and due date.
-- **Pop-ups:** a small ring card slides out from the left edge when a goal is done for today or complete (2 to 10
-  seconds, your choice).
-- **Skill goal under the XP drops:** when you gain XP in a skill with a goal, its bar for today shows for a few seconds.
+- **Pop-ups:** a small ring card slides out from the left edge when a goal is done for today or complete (three sizes,
+  2 to 10 seconds).
+- **Progress bars:** when a goal goes up (XP, KC, points), its bar for today shows under the XP drops for a few
+  seconds; several stack, and the goal closest to done for today shows first.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
   tasks or just the one-time goals, in the same order. A **Notes** tab holds your own notes for each account.

@@ -82,7 +82,7 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(
 		keyName = "overlaySize",
-		name = "Overlay size",
+		name = "Overlay box size",
 		description = "How big the overlay's boxes are",
 		section = overlaySection,
 		position = 1
@@ -104,6 +104,18 @@ public interface SteadyGoalsConfig extends Config
 		return PopupMode.BOTH;
 	}
 
+	@ConfigItem(
+		keyName = "popupSize",
+		name = "Pop-up size",
+		description = "How big the pop-up is",
+		section = overlaySection,
+		position = 3
+	)
+	default OverlaySize popupSize()
+	{
+		return OverlaySize.LARGE;
+	}
+
 	@Range(min = 2, max = 10)
 	@Units(Units.SECONDS)
 	@ConfigItem(
@@ -111,7 +123,7 @@ public interface SteadyGoalsConfig extends Config
 		name = "Pop-up time",
 		description = "How long each pop-up stays on screen",
 		section = overlaySection,
-		position = 3
+		position = 4
 	)
 	default int popupSeconds()
 	{
@@ -120,10 +132,10 @@ public interface SteadyGoalsConfig extends Config
 
 	@ConfigItem(
 		keyName = "xpDropBar",
-		name = "Skill goal under XP drops",
-		description = "When you gain XP in a skill with a goal, briefly show that goal's bar for today",
+		name = "Progress bars",
+		description = "When a goal goes up (XP, KC, points...), briefly show its bar for today under the XP drops",
 		section = overlaySection,
-		position = 4
+		position = 5
 	)
 	default boolean xpDropBar()
 	{

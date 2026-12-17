@@ -25,21 +25,26 @@
 package com.steadygoals.model;
 
 /**
- * How big the overlay's boxes are (1.4.2). Large is the 1.4.2 size; the others step down from it.
+ * How big the overlay's boxes (1.4.2) and the pop-up (1.4.3) are. Large is the 1.4.2 size; the others step down.
  */
 public enum OverlaySize
 {
-	LARGE("Large", 24, 20, 4),
-	MEDIUM("Medium", 20, 16, 3),
-	SMALL("Small", 16, 13, 3);
+	LARGE("Large", 24, 20, 4, 1.0),
+	MEDIUM("Medium", 20, 16, 3, 0.82),
+	SMALL("Small", 16, 13, 3, 0.66);
 
 	private final String label;
 	public final int box;
 	public final int icon;
 	public final int bar;
+	/**
+	 * The pop-up's scale.
+	 */
+	public final double scale;
 
-	OverlaySize(String label, int box, int icon, int bar)
+	OverlaySize(String label, int box, int icon, int bar, double scale)
 	{
+		this.scale = scale;
 		this.label = label;
 		this.box = box;
 		this.icon = icon;

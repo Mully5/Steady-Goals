@@ -34,7 +34,7 @@ import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.TogStatus;
 import com.steadygoals.overlay.GoalsOverlay;
 import com.steadygoals.overlay.PopupOverlay;
-import com.steadygoals.overlay.XpGoalOverlay;
+import com.steadygoals.overlay.ProgressBarsOverlay;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.ui.SteadyGoalsPanel;
 import com.steadygoals.util.CollectionLogKc;
@@ -118,14 +118,16 @@ public class SteadyGoalsPlugin extends Plugin
 	private PopupOverlay popupOverlay;
 
 	@Inject
-	private XpGoalOverlay xpGoalOverlay;
+	private ProgressBarsOverlay progressBars;
 
 	@Inject
 	private SteadyGoalsConfig config;
 
 	/**
-	 * Last known XP per skill, to tell real XP gains from the values sent at login.
+	 * True on the tick the login refresh ran: its catch-up doesn't pop up progress bars.
 	 */
+	private boolean justLoggedIn;
+
 	/**
 	 * Each skill's XP as last seen (also read from Swing for the form's level quick picks).
 	 */
@@ -178,7 +180,7 @@ public class SteadyGoalsPlugin extends Plugin
 		clientToolbar.addNavigation(navButton);
 		overlayManager.add(goalsOverlay);
 		overlayManager.add(popupOverlay);
-		overlayManager.add(xpGoalOverlay);
+		overlayManager.add(progressBars);
 
 		tracker.load();
 		clientThread.invokeLater(() ->
@@ -198,10 +200,10 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		overlayManager.remove(goalsOverlay);
 		overlayManager.remove(popupOverlay);
-		overlayManager.remove(xpGoalOverlay);
+		overlayManager.remove(progressBars);
 		goalsOverlay.clear();
 		popupOverlay.clear();
-		xpGoalOverlay.clear();
+		progressBars.clear();
 		lastXp.clear();
 		tracker.unload();
 		clientToolbar.removeNavigation(navButton);
@@ -242,7 +244,7 @@ public class SteadyGoalsPlugin extends Plugin
 		{
 			tears.reset();
 			lastXp.clear();
-			xpGoalOverlay.clear();
+			progressBars.clear();
 			popupOverlay.clear();
 			goalsOverlay.clear();
 		}
@@ -254,6 +256,7 @@ public class SteadyGoalsPlugin extends Plugin
 		if (refreshOnNextTick)
 		{
 			refreshOnNextTick = false;
+			justLoggedIn = true;
 			tracker.refreshFromClient(freshLogin);
 			tracker.sendReminders();
 			freshLogin = false;
@@ -271,6 +274,13 @@ public class SteadyGoalsPlugin extends Plugin
 		{
 			popupOverlay.show(popup);
 		}
+		// Progress bars (1.4.3) for goals that went up while playing; the login catch-up doesn't count.
+		List<String> progressed = tracker.takeProgressed();
+		if (!progressed.isEmpty() && !justLoggedIn && config.xpDropBar())
+		{
+			progressBars.onProgress(progressed, tracker.snapshot());
+		}
+		justLoggedIn = false;
 		boolean visited = tears.onGameTick();
 		if (journalOpened)
 		{
@@ -299,11 +309,7 @@ public class SteadyGoalsPlugin extends Plugin
 	public void onStatChanged(StatChanged event)
 	{
 		tracker.onSkillXp(event.getSkill(), event.getXp());
-		Integer before = lastXp.put(event.getSkill(), event.getXp());
-		if (before != null && event.getXp() > before && config.xpDropBar())
-		{
-			xpGoalOverlay.onXpGained(event.getSkill(), tracker.snapshot());
-		}
+		lastXp.put(event.getSkill(), event.getXp());
 	}
 
 	@Subscribe

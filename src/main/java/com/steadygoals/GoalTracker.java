@@ -53,6 +53,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -115,6 +116,10 @@ public class GoalTracker
 	 * Pop-ups waiting to be shown (v1.4), taken by the plugin each tick.
 	 */
 	private final List<PopupOverlay.Popup> popups = new ArrayList<>();
+	/**
+	 * Ids of goals whose amount went up from the game since the last call (for the progress bars, 1.4.3).
+	 */
+	private final Set<String> progressed = new LinkedHashSet<>();
 
 	/**
 	 * The hand-arranged order of tasks and the custom groups.
@@ -160,6 +165,7 @@ public class GoalTracker
 	{
 		profileKey = configManager.getRSProfileKey();
 		popups.clear();
+		progressed.clear();
 		GoalStore.Loaded loaded = store.load(profileKey, now());
 		goals.clear();
 		goals.addAll(loaded.goals);
@@ -392,6 +398,20 @@ public class GoalTracker
 		return out;
 	}
 
+	/**
+	 * Goals whose amount went up from the game since the last call, oldest first.
+	 */
+	public synchronized List<String> takeProgressed()
+	{
+		if (progressed.isEmpty())
+		{
+			return Collections.emptyList();
+		}
+		List<String> out = new ArrayList<>(progressed);
+		progressed.clear();
+		return out;
+	}
+
 	public synchronized List<Goal> snapshot()
 	{
 		List<Goal> copy = new ArrayList<>(goals.size());
@@ -590,7 +610,23 @@ public class GoalTracker
 		if (g.kind == GoalKind.DEADLINE)
 		{
 			long newEnd = draft.endEpochDay <= 0 ? 0 : Math.max(g.startEpochDay, draft.endEpochDay);
-			if (newEnd != g.endEpochDay)
+			if (Boolean.FALSE.equals(draft.keepProgress))
+			{
+				// "Reset goal" (1.4.3): start again from today with the new amount, e.g. 0 / 200k.
+				rebuildFromToday(g, newEnd);
+				if (g.targetIsGain && g.hasValue())
+				{
+					applyGain(g, draft.target);
+				}
+			}
+			else if (Boolean.TRUE.equals(draft.keepProgress))
+			{
+				// "Change goal amount" (1.4.3): keep the start and the progress, only the amount and due date change.
+				g.endEpochDay = newEnd;
+				g.remindedOverdue = false;
+				g.remindedDueDay = 0;
+			}
+			else if (newEnd != g.endEpochDay)
 			{
 				// A new or removed due date makes what's left the new goal, counted from today.
 				rebuildFromToday(g, newEnd);
@@ -1441,6 +1477,11 @@ public class GoalTracker
 		if (g.currentValue == value)
 		{
 			return;
+		}
+		if (!firstRead && value > g.currentValue && g.source.countsUp())
+		{
+			progressed.remove(g.id);
+			progressed.add(g.id);
 		}
 		g.currentValue = value;
 		if (value < g.dayStartValue)

@@ -39,7 +39,7 @@ import com.steadygoals.util.OsrsFormat;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -123,7 +123,10 @@ final class GoalEditor
 	/**
 	 * S10: quick picks under the amount box, e.g. +100k.
 	 */
-	private final JPanel quickPicks = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+	/**
+	 * Quick picks share the row's width equally, so all of them fit in the side panel (1.4.3: +10 lvls was cut off).
+	 */
+	private final JPanel quickPicks = new JPanel(new GridLayout(1, 0, 4, 0));
 	/**
 	 * S10: "= 100k XP a day" under the due date.
 	 */
@@ -338,6 +341,10 @@ final class GoalEditor
 					return error;
 				}
 				GoalDraft draft = editor.toDraft();
+				if (!editor.askProgress(parent, draft))
+				{
+					return "Pick Change goal amount or Reset goal to save.";
+				}
 				editor.futureNotice(parent, draft);
 				save.accept(draft);
 				return null;
@@ -363,11 +370,65 @@ final class GoalEditor
 			if (error == null)
 			{
 				GoalDraft draft = editor.toDraft();
-				editor.futureNotice(parent, draft);
-				return draft;
+				if (editor.askProgress(parent, draft))
+				{
+					editor.futureNotice(parent, draft);
+					return draft;
+				}
+				continue;
 			}
 			Modern.message(parent, title, error);
 		}
+	}
+
+	/**
+	 * 1.4.3: editing the amount or due date of a goal you've already made progress on asks whether to keep that
+	 * progress (100k / 200k) or start over from today (0 / 200k). Returns false if the player cancels.
+	 */
+	boolean askProgress(Component parent, GoalDraft d)
+	{
+		Goal g = existing;
+		if (g == null || g.kind != GoalKind.DEADLINE || !g.hasValue() || g.isComplete()
+			|| !(g.targetIsGain || g.source == SourceType.SKILL_LEVEL))
+		{
+			return true;
+		}
+		long made = g.currentValue - g.startValue;
+		if (made <= 0)
+		{
+			return true;
+		}
+		boolean level = g.source == SourceType.SKILL_LEVEL;
+		long oldAmount = level ? g.targetLevel : g.target - g.startValue;
+		boolean amountChanged = d.target != oldAmount;
+		boolean dueChanged = d.endEpochDay != g.endEpochDay;
+		if (!amountChanged && !dueChanged)
+		{
+			return true;
+		}
+		String unit = GoalText.unit(g.source);
+		String sofar = GoalText.amount(g.source, made, true) + unit;
+		String message;
+		if (level)
+		{
+			message = "You've gained " + sofar + " toward this goal.\n\nChange goal amount keeps counting from where the goal "
+				+ "started. Reset goal starts it again from today.";
+		}
+		else
+		{
+			String amount = GoalText.amount(g.source, d.target, true);
+			message = "You're " + sofar + " into this goal.\n\nChange goal amount keeps that progress: "
+				+ GoalText.amount(g.source, Math.min(made, d.target), true) + " / " + amount + unit
+				+ ". Reset goal starts again from today: 0 / " + amount + unit + ".";
+		}
+		int pick = Modern.show(parent, "Change goal", Modern.text(message),
+			new String[]{"Cancel", "Reset goal", "Change goal amount"}, false);
+		if (pick <= 0)
+		{
+			return false;
+		}
+		d.keepProgress = pick == 2;
+		return true;
 	}
 
 	// ---------------------------------------------------------------- days <-> due date
@@ -616,7 +677,7 @@ final class GoalEditor
 			// 1.4.2: levels to gain, added to the skill's current level.
 			for (int n : new int[]{1, 3, 5, 10})
 			{
-				quickPicks.add(Modern.chip("+" + n + (n == 1 ? " level" : " levels"), () -> addLevels(n)));
+				quickPicks.add(Modern.chip("+" + n + (n == 1 ? " lvl" : " lvls"), () -> addLevels(n)));
 			}
 			quickPicks.setVisible(true);
 			return;
