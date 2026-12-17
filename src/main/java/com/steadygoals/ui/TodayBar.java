@@ -125,39 +125,40 @@ class TodayBar extends JComponent
 		int w = getWidth();
 		int h = getHeight();
 
-		// S9 A: a rounded bar. Everything below is clipped to its shape.
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		// S9 A: a rounded bar. The fill and marks are cut to its shape with smooth edges (1.4.2: no clip,
+		// which Java draws with jagged edges).
+		Smooth.on(g);
+		RoundRectangle2D shape = new RoundRectangle2D.Float(0, 0, w, h, h, h);
 		g.setColor(ColorScheme.DARKER_GRAY_COLOR.darker());
-		g.fillRoundRect(0, 0, w, h, h, h);
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-		g.clip(new RoundRectangle2D.Float(0, 0, w, h, h, h));
+		g.fill(shape);
 
 		if (full > 0)
 		{
-			int filled = (int) Math.min(w, Math.round((double) Math.max(0, progress) / full * w));
+			double filled = Math.min(w, (double) Math.max(0, progress) / full * w);
 			g.setColor(fill);
-			g.fillRect(0, 0, filled, h);
+			Smooth.fillInside(g, shape, 0, filled);
 
 			if (sections > 1)
 			{
 				for (int i = 1; i < sections; i++)
 				{
-					int x = (int) Math.round((double) i / sections * w);
+					double x = (double) i / sections * w;
 					g.setColor(x < filled ? new Color(0, 0, 0, 200) : new Color(255, 255, 255, 60));
-					g.fillRect(x, 0, 1, h);
+					Smooth.fillInside(g, shape, x - 0.5, 1);
 				}
-				int today = (int) Math.round((double) Math.min(sections, Math.max(1, todaySection)) / sections * w);
+				double today = (double) Math.min(sections, Math.max(1, todaySection)) / sections * w;
 				g.setColor(Color.WHITE);
-				g.fillRect(Math.max(0, Math.min(w - 3, today - 1)), 0, 3, h);
+				Smooth.fillInside(g, shape, Math.max(0, Math.min(w - 3, today - 1.5)), 3);
 			}
 
 			if (marker > 0 && marker < full)
 			{
-				int x = (int) Math.round((double) marker / full * w);
+				double x = (double) marker / full * w;
 				g.setColor(Color.WHITE);
-				g.fillRect(Math.max(0, x - 1), 0, 2, h);
+				Smooth.fillInside(g, shape, Math.max(0, x - 1), 2);
 			}
 		}
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
 
 		Font normal = FontManager.getRunescapeSmallFont();
 		Font adjustFont = adjustBold ? FontManager.getRunescapeBoldFont() : normal;

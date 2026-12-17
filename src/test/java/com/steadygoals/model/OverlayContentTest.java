@@ -65,10 +65,14 @@ public class OverlayContentTest
 		Goal g = TaskOrderTest.deadline("a", TODAY + 3, 100);
 		g.kind = GoalKind.DAILY;
 		g.target = 100;
-		g.overlayHideDone = true;
 		DailyPlan plan = DailyPlan.of(g, TODAY);
 		assertTrue(plan.isDoneToday());
+		// Done goals hide by default (1.4.2), even when the card says "Show on overlay".
 		assertFalse(OverlayContent.DAILIES.shows(g, plan));
+		g.overlayShow = true;
+		assertFalse(OverlayContent.DAILIES.shows(g, plan));
+		g.overlayKeepDone = true;
+		assertTrue(OverlayContent.DAILIES.shows(g, plan));
 		TodayStatus s = TodayStatus.of(g, plan, true);
 		assertEquals(TodayStatus.Tone.DONE, s.tone);
 		assertEquals(1.0, s.fraction, 0.0001);

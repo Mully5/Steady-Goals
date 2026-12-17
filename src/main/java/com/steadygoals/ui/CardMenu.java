@@ -125,7 +125,7 @@ final class CardMenu
 
 	/**
 	 * v1.4: "Show on overlay" (ticked when the goal shows now; unticking or ticking makes it the card's own
-	 * choice) and "Hide on overlay once done".
+	 * choice) and "Keep on overlay once done" (done goals hide by default).
 	 */
 	private void addOverlayItems()
 	{
@@ -136,17 +136,17 @@ final class CardMenu
 		JMenuItem show = Modern.item("Show on overlay", Modern.Glyph.NONE, false, showing);
 		show.setToolTipText(followsSetting ? "Follows the 'Overlay shows' setting until you change it here."
 			: "Your choice for this goal. The 'Overlay shows' setting no longer decides it.");
-		show.addActionListener(e -> plugin.setOverlay(goal.id, !showing, goal.overlayHideDone));
+		show.addActionListener(e -> plugin.setOverlay(goal.id, !showing, goal.overlayKeepDone));
 		m.add(show);
-		JMenuItem hide = Modern.item("Hide on overlay once done", Modern.Glyph.NONE, false, goal.overlayHideDone);
-		hide.addActionListener(e -> plugin.setOverlay(goal.id, goal.overlayShow, !goal.overlayHideDone));
-		m.add(hide);
+		JMenuItem keep = Modern.item("Keep on overlay once done", Modern.Glyph.NONE, false, goal.overlayKeepDone);
+		keep.addActionListener(e -> plugin.setOverlay(goal.id, goal.overlayShow, !goal.overlayKeepDone));
+		m.add(keep);
 	}
 
 	private Goal withoutHide()
 	{
 		Goal copy = goal.copy();
-		copy.overlayHideDone = false;
+		copy.overlayKeepDone = true;
 		return copy;
 	}
 

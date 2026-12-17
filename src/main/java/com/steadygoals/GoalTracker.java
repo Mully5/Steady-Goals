@@ -645,9 +645,14 @@ public class GoalTracker
 			return;
 		}
 		rollover(g, loggedIn());
+		boolean wasComplete = g.isComplete();
 		g.manualComplete = complete;
 		if (complete)
 		{
+			if (!wasComplete && config.popups().complete())
+			{
+				popups.add(new PopupOverlay.Popup(GoalIcons.iconFor(g), g.name, true));
+			}
 			g.notifiedComplete = true;
 			g.notifiedToday = true;
 		}
@@ -790,15 +795,15 @@ public class GoalTracker
 	}
 
 	/**
-	 * The card's own overlay choices (v1.4): show (null = follow the setting) and hide once done.
+	 * The card's own overlay choices (v1.4): show (null = follow the setting) and keep once done.
 	 */
-	public synchronized void setOverlay(String id, Boolean show, boolean hideDone)
+	public synchronized void setOverlay(String id, Boolean show, boolean keepDone)
 	{
 		Goal g = find(id);
 		if (g != null)
 		{
 			g.overlayShow = show;
-			g.overlayHideDone = hideDone;
+			g.overlayKeepDone = keepDone;
 			saveChange();
 		}
 	}
@@ -815,6 +820,10 @@ public class GoalTracker
 		}
 		rollover(g, loggedIn());
 		g.manualDoneDay = done ? todayFor(g) : 0;
+		if (done && !g.notifiedToday && config.popups().doneToday())
+		{
+			popups.add(new PopupOverlay.Popup(GoalIcons.iconFor(g), g.name, false));
+		}
 		g.notifiedToday = g.notifiedToday || done;
 		saveChange();
 	}

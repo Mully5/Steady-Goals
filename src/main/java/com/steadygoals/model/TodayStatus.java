@@ -36,6 +36,7 @@ public final class TodayStatus
 	{
 		NEUTRAL,
 		BEHIND,
+		OVERDUE,
 		AHEAD,
 		DONE
 	}
@@ -81,7 +82,7 @@ public final class TodayStatus
 		String unit = GoalText.unit(source);
 		if (plan.isOverdue())
 		{
-			return new TodayStatus(1, Tone.BEHIND, "Overdue: " + GoalText.amount(source, plan.getRemaining(), compact) + unit + " left");
+			return new TodayStatus(1, Tone.OVERDUE, "Overdue: " + GoalText.amount(source, plan.getRemaining(), compact) + unit + " left");
 		}
 		if (plan.isFuture())
 		{

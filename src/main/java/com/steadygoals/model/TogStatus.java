@@ -60,7 +60,7 @@ public class TogStatus
 	public String skill;
 	public String skillLabel;
 	/**
-	 * Local day of the last visit, or 0 if unknown.
+	 * Game day (UTC, the game's daily reset) of the last visit, or 0 if unknown.
 	 */
 	public long lastVisit;
 	/**
@@ -72,6 +72,56 @@ public class TogStatus
 	 * Skills with less XP than the chosen one, lowest first: Tears of Guthix would train these instead.
 	 */
 	public List<Gap> gaps = new ArrayList<>();
+
+	/**
+	 * When this status was made (ms since 1970), for the countdown.
+	 */
+	public long nowMillis = System.currentTimeMillis();
+
+	private static final long HOUR = 3_600_000L;
+	private static final long DAY = 24 * HOUR;
+
+	/**
+	 * Today's game day: days since 1970 counted at the game reset (00:00 UTC).
+	 */
+	public static long gameDay(long millis)
+	{
+		return Math.floorDiv(millis, DAY);
+	}
+
+	/**
+	 * When you can play again (ms since 1970): the game reset that starts the 7th day after the last visit, or 0.
+	 */
+	public long nextVisitMillis()
+	{
+		return lastVisit <= 0 ? 0 : nextVisit() * DAY;
+	}
+
+	/**
+	 * Time left until the next visit (1.4.2): "now!" once it's open, hours in the last day, else days.
+	 * Empty if the last visit is unknown.
+	 */
+	public String countdown()
+	{
+		if (lastVisit <= 0)
+		{
+			return "";
+		}
+		long left = nextVisitMillis() - nowMillis;
+		if (left <= 0)
+		{
+			return "now!";
+		}
+		if (left < HOUR)
+		{
+			return "<1 h";
+		}
+		if (left < DAY)
+		{
+			return (left + HOUR - 1) / HOUR + " h";
+		}
+		return (left + DAY - 1) / DAY + " d";
+	}
 
 	public long nextVisit()
 	{
@@ -94,7 +144,8 @@ public class TogStatus
 	public boolean sameAs(TogStatus o)
 	{
 		if (loggedIn != o.loggedIn || lastVisit != o.lastVisit || xpSince != o.xpSince || qpSince != o.qpSince
-			|| gaps.size() != o.gaps.size() || !Objects.equals(skill, o.skill))
+			|| gaps.size() != o.gaps.size() || !Objects.equals(skill, o.skill)
+			|| !countdown().equals(o.countdown()))
 		{
 			return false;
 		}

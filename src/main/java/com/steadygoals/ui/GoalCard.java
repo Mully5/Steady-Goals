@@ -311,7 +311,7 @@ class GoalCard extends JPanel
 	protected void paintComponent(Graphics g)
 	{
 		Graphics2D g2 = (Graphics2D) g.create();
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		Smooth.on(g2);
 		int w = getWidth();
 		int h = getHeight();
 		Color base = dim ? mix(ColorScheme.DARKER_GRAY_COLOR, ColorScheme.DARK_GRAY_COLOR, 0.5f) : ColorScheme.DARKER_GRAY_COLOR;
@@ -324,11 +324,12 @@ class GoalCard extends JPanel
 			base = mix(base, Color.WHITE, 0.05f);
 		}
 		// S9 A: a flat rounded card with the kind of goal as a stripe down the left edge, no outline.
+		// The stripe is cut to the card's shape with smooth edges (1.4.2: a clip drew them jagged).
+		RoundRectangle2D shape = new RoundRectangle2D.Float(0, 0, w, h, ARC, ARC);
 		g2.setColor(base);
-		g2.fillRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
-		g2.setClip(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, ARC, ARC));
+		g2.fill(shape);
 		g2.setColor(outline);
-		g2.fillRect(0, 0, STRIPE, h);
+		Smooth.fillInside(g2, shape, 0, STRIPE);
 		g2.dispose();
 	}
 

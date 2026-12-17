@@ -172,9 +172,9 @@ public class Goal
 	public Boolean overlayShow;
 
 	/**
-	 * Hide this goal from the overlay once it's done for today or complete (v1.4).
+	 * Keep this goal on the overlay once it's done for today or complete. Off (the default) hides it then (1.4.2).
 	 */
-	public boolean overlayHideDone;
+	public boolean overlayKeepDone;
 
 	/**
 	 * Ids of the goals that must be done before this one unlocks.
@@ -343,7 +343,7 @@ public class Goal
 		g.manualComplete = manualComplete;
 		g.missed = missed;
 		g.overlayShow = overlayShow;
-		g.overlayHideDone = overlayHideDone;
+		g.overlayKeepDone = overlayKeepDone;
 		g.groups = new ArrayList<>(groupIds());
 		g.requires = new ArrayList<>(requiredIds());
 		g.remindedDueDay = remindedDueDay;

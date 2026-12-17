@@ -29,6 +29,8 @@ import com.steadygoals.model.TodayStatus;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 
 /**
  * Drawing shared by the overlay, the pop-up ring and the bar under the XP drops.
@@ -52,12 +54,55 @@ final class Draw
 		switch (status.tone)
 		{
 			case BEHIND:
+			case OVERDUE:
 				return config.behindColour();
 			case AHEAD:
 			case DONE:
 				return config.aheadColour();
 			default:
 				return type;
+		}
+	}
+
+	/**
+	 * The card's schedule shade on a dark box: slight green ahead or done, slight red behind, stronger red overdue.
+	 */
+	static Color shade(Color base, TodayStatus.Tone tone, SteadyGoalsConfig config)
+	{
+		switch (tone)
+		{
+			case AHEAD:
+			case DONE:
+				return mix(base, config.aheadColour(), 0.22f);
+			case BEHIND:
+				return mix(base, config.behindColour(), 0.24f);
+			case OVERDUE:
+				return mix(base, config.behindColour(), 0.45f);
+			default:
+				return base;
+		}
+	}
+
+	static Color mix(Color a, Color b, float t)
+	{
+		return new Color(
+			Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+			Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+			Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t),
+			a.getAlpha());
+	}
+
+	/**
+	 * Draw an icon scaled smoothly into a size x size square.
+	 */
+	static void icon(Graphics2D g, BufferedImage img, int x, int y, int size)
+	{
+		Object before = g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.drawImage(img, x, y, size, size, null);
+		if (before != null)
+		{
+			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, before);
 		}
 	}
 
@@ -88,8 +133,8 @@ final class Draw
 	{
 		g.setColor(colour);
 		g.setStroke(new BasicStroke(2f));
-		g.drawLine(right - 10, top + 6, right - 7, top + 9);
-		g.drawLine(right - 7, top + 9, right - 2, top + 2);
+		g.drawLine(right - 8, top + 5, right - 6, top + 7);
+		g.drawLine(right - 6, top + 7, right - 2, top + 2);
 		g.setStroke(new BasicStroke(1f));
 	}
 

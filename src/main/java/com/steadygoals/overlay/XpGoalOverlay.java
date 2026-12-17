@@ -54,8 +54,8 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 @Singleton
 public class XpGoalOverlay extends Overlay
 {
-	static final int WIDTH = 150;
-	static final int HEIGHT = 42;
+	static final int WIDTH = 180;
+	static final int HEIGHT = 16;
 	static final long SHOW_MS = 8000;
 	static final long FADE_MS = 1000;
 
@@ -129,21 +129,19 @@ public class XpGoalOverlay extends Overlay
 		{
 			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, left / (float) FADE_MS));
 		}
+		// One thin row (1.4.2): the bar with the goal's name and today's amount written on it.
 		Draw.panel(g, 0, 0, WIDTH, HEIGHT);
+		Color fill = Draw.toneColour(s, type, config);
+		Draw.bar(g, 2, 2, WIDTH - 4, HEIGHT - 4, s.fraction, fill);
 		g.setFont(FontManager.getRunescapeSmallFont());
 		FontMetrics fm = g.getFontMetrics();
-		String title = PopupOverlay.fit(fm, name, WIDTH - 8);
+		String text = PopupOverlay.fit(fm, name + ": " + s.text, WIDTH - 10);
+		int tx = (WIDTH - fm.stringWidth(text)) / 2;
+		int ty = (HEIGHT + fm.getAscent() - fm.getDescent()) / 2;
 		g.setColor(Color.BLACK);
-		g.drawString(title, (WIDTH - fm.stringWidth(title)) / 2 + 1, 15);
+		g.drawString(text, tx + 1, ty + 1);
 		g.setColor(Color.WHITE);
-		g.drawString(title, (WIDTH - fm.stringWidth(title)) / 2, 14);
-		Color fill = Draw.toneColour(s, type, config);
-		Draw.bar(g, 5, 20, WIDTH - 10, 16, s.fraction, fill);
-		String text = PopupOverlay.fit(fm, s.text, WIDTH - 14);
-		g.setColor(Color.BLACK);
-		g.drawString(text, (WIDTH - fm.stringWidth(text)) / 2 + 1, 33);
-		g.setColor(Color.WHITE);
-		g.drawString(text, (WIDTH - fm.stringWidth(text)) / 2, 32);
+		g.drawString(text, tx, ty);
 		g.setComposite(before);
 		return new Dimension(WIDTH, HEIGHT);
 	}

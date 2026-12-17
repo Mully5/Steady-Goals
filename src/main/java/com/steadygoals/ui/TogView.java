@@ -41,7 +41,9 @@ import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -71,6 +73,7 @@ import net.runelite.client.ui.FontManager;
 final class TogView
 {
 	private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
+	private static final DateTimeFormatter WHEN_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d, h a", Locale.US);
 
 	private final TogStatus tog;
 	private final SteadyGoalsConfig config;
@@ -81,7 +84,7 @@ final class TogView
 	private final Consumer<Goal> editGoal;
 	private final GoalIcons icons;
 	private final JPanel box = new JPanel();
-	private final long today = LocalDate.now().toEpochDay();
+	private final long today = TogStatus.gameDay(System.currentTimeMillis());
 
 	private TogView(TogStatus tog, SteadyGoalsConfig config, SteadyGoalsPlugin plugin, GoalIcons icons, boolean canCreate,
 		Consumer<GoalEditor.Preset> openEditor, List<Goal> goals, Consumer<Goal> editGoal)
@@ -200,15 +203,17 @@ final class TogView
 		long next = tog.nextVisit();
 		if (next > 0)
 		{
-			// S32: only the "(2 d)" part is colored: red while there are days left to wait, "(now!)" in green once
-			// Juna will let you in (the condition below still has to be met).
-			boolean ready = next <= today;
-			String date = DAY_FORMAT.format(LocalDate.ofEpochDay(Math.max(next, today)));
+			// S32: only the "(2 d)" part is colored: red while there's time left to wait, "(now!)" in green once
+			// Juna will let you in (the condition below still has to be met). 1.4.2: it opens at the game reset
+			// (00:00 UTC), shown in your own time, with hours left in the last day.
+			String countdown = tog.countdown();
+			boolean ready = countdown.equals("now!");
+			String date = ready ? "now" : WHEN_FORMAT.format(Instant.ofEpochMilli(tog.nextVisitMillis()).atZone(ZoneId.systemDefault()));
 			Color colour = ready ? config.aheadColour() : config.behindColour();
 			String hex = String.format("#%02x%02x%02x", colour.getRed(), colour.getGreen(), colour.getBlue());
 			JLabel when = small("Next visit: " + date);
 			when.setText("<html><body style='width:155px'>" + Ui.escape("Next visit: " + date) + " <font color='" + hex
-				+ "'>" + (ready ? "(now!)" : "(" + (next - today) + " d)") + "</font></body></html>");
+				+ "'>" + ("(" + countdown + ")") + "</font></body></html>");
 			add(when);
 		}
 	}

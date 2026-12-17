@@ -56,7 +56,6 @@ public class PopupOverlay extends Overlay
 	static final int HEIGHT = 52;
 	static final long SLIDE_MS = 300;
 	static final long FILL_MS = 1000;
-	static final long SHOW_MS = 4000;
 	/**
 	 * At most this many pop-ups wait their turn; older ones are dropped (e.g. many dailies done at once at login).
 	 */
@@ -115,10 +114,12 @@ public class PopupOverlay extends Overlay
 	{
 		Popup popup;
 		long t;
+		// How long each pop-up stays, from the "Pop-up time" setting (1.4.2).
+		long showMs = Math.max(2, Math.min(10, config.popupSeconds())) * 1000L;
 		synchronized (this)
 		{
 			long now = System.currentTimeMillis();
-			if (current != null && now - started >= SHOW_MS)
+			if (current != null && now - started >= showMs)
 			{
 				current = null;
 			}
@@ -141,9 +142,9 @@ public class PopupOverlay extends Overlay
 		{
 			out = 1 - ease(t / (double) SLIDE_MS);
 		}
-		else if (t > SHOW_MS - SLIDE_MS)
+		else if (t > showMs - SLIDE_MS)
 		{
-			out = ease((t - (SHOW_MS - SLIDE_MS)) / (double) SLIDE_MS);
+			out = ease((t - (showMs - SLIDE_MS)) / (double) SLIDE_MS);
 		}
 		else
 		{

@@ -50,7 +50,7 @@ public enum OverlayContent
 
 	/**
 	 * Whether a goal is on the overlay: its own "Show on overlay" choice wins, then this setting.
-	 * Archived, locked and not-yet-started goals never show; "Hide once done" hides it when done for today.
+	 * Archived, locked and not-yet-started goals never show; a goal done for today or complete hides unless its "Keep on overlay once done" is ticked.
 	 */
 	public boolean shows(Goal g, DailyPlan plan)
 	{
@@ -58,7 +58,7 @@ public enum OverlayContent
 		{
 			return false;
 		}
-		if (g.overlayHideDone && (plan.isDoneToday() || plan.isComplete()))
+		if (!g.overlayKeepDone && (plan.isDoneToday() || plan.isComplete()))
 		{
 			return false;
 		}

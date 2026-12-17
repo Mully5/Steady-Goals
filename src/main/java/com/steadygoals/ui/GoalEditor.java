@@ -611,6 +611,16 @@ final class GoalEditor
 		{
 			picks = deadline ? new String[]{"250", "500", "1000"} : new String[]{"50", "100", "250"};
 		}
+		if (source == SourceType.SKILL_LEVEL && deadline)
+		{
+			// 1.4.2: levels to gain, added to the skill's current level.
+			for (int n : new int[]{1, 3, 5, 10})
+			{
+				quickPicks.add(Modern.chip("+" + n + (n == 1 ? " level" : " levels"), () -> addLevels(n)));
+			}
+			quickPicks.setVisible(true);
+			return;
+		}
 		if (picks != null)
 		{
 			for (String p : picks)
@@ -619,6 +629,22 @@ final class GoalEditor
 			}
 		}
 		quickPicks.setVisible(picks != null);
+	}
+
+	/**
+	 * Set the target level to the chosen skill's current level plus n (at most 99). Before the level is
+	 * known (logged out), it adds to the level typed in the box.
+	 */
+	private void addLevels(int n)
+	{
+		SkillItem item = skillBox.selectedValue();
+		int now = item == null || ctx == null || ctx.plugin == null ? 0 : ctx.plugin.realLevel(item.skill);
+		if (now <= 0)
+		{
+			Long typed = OsrsFormat.parse(targetField.getText());
+			now = typed == null ? 1 : (int) Math.min(Experience.MAX_REAL_LEVEL, typed);
+		}
+		targetField.setText(String.valueOf(Math.min(Experience.MAX_REAL_LEVEL, now + n)));
 	}
 
 	/**

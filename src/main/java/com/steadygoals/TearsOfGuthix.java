@@ -25,7 +25,6 @@
 package com.steadygoals;
 
 import com.steadygoals.model.TogStatus;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -130,7 +129,7 @@ public class TearsOfGuthix
 	private void recordVisit(long xp)
 	{
 		// Remember the day and the XP / quest points, to measure the next 100k XP or 1 quest point from here.
-		set(VISIT_KEY, Long.toString(LocalDate.now().toEpochDay()));
+		set(VISIT_KEY, Long.toString(TogStatus.gameDay(System.currentTimeMillis())));
 		set(XP_KEY, Long.toString(xp));
 		set(QP_KEY, Integer.toString(client.getVarpValue(VarPlayerID.QP)));
 	}
@@ -153,7 +152,7 @@ public class TearsOfGuthix
 	 */
 	public boolean readJournal(String text)
 	{
-		long today = LocalDate.now().toEpochDay();
+		long today = TogStatus.gameDay(System.currentTimeMillis());
 		long current = parseLong(get(VISIT_KEY), 0);
 		Long visit = lastVisitFromJournal(text, today, current);
 		if (visit == null || visit == current)

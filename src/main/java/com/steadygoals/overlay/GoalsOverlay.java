@@ -28,7 +28,9 @@ import com.steadygoals.GoalTracker;
 import com.steadygoals.SteadyGoalsConfig;
 import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
+import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.OverlayContent;
+import com.steadygoals.model.OverlaySize;
 import com.steadygoals.model.TaskOrder;
 import com.steadygoals.model.TodayStatus;
 import com.steadygoals.ui.CardColours;
@@ -38,9 +40,12 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
@@ -58,10 +63,9 @@ import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 @Singleton
 public class GoalsOverlay extends Overlay
 {
-	static final int BOX = 34;
-	static final int GAP = 4;
-	static final int BAR = 6;
-	static final int PAD = 4;
+	static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
+	static final int GAP = 3;
+	static final int PAD = 3;
 
 	private final Client client;
 	private final SteadyGoalsConfig config;
@@ -76,9 +80,14 @@ public class GoalsOverlay extends Overlay
 		final String name;
 		final TodayStatus status;
 		final Color type;
+		/**
+		 * "Due Sat Dec 19" or "Overdue since Fri Dec 18" for goals with a due date, else null (1.4.2).
+		 */
+		final String due;
 
-		Item(String ref, String name, TodayStatus status, Color type)
+		Item(String ref, String name, TodayStatus status, Color type, String due)
 		{
+			this.due = due;
 			this.ref = ref;
 			this.name = name;
 			this.status = status;
@@ -120,10 +129,21 @@ public class GoalsOverlay extends Overlay
 			if (content.shows(e.goal, e.plan))
 			{
 				shown.add(new Item(GoalIcons.iconFor(e.goal), e.goal.name,
-					TodayStatus.of(e.goal, e.plan, config.compactNumbers()), CardColours.typeColour(e.goal, config)));
+					TodayStatus.of(e.goal, e.plan, config.compactNumbers()), CardColours.typeColour(e.goal, config),
+					dueText(e.goal, e.plan)));
 			}
 		}
 		items = shown;
+	}
+
+	static String dueText(Goal g, DailyPlan plan)
+	{
+		if (g.kind != GoalKind.DEADLINE || g.endEpochDay <= 0 || plan.isComplete())
+		{
+			return null;
+		}
+		String date = DUE_FORMAT.format(LocalDate.ofEpochDay(g.endEpochDay));
+		return plan.isOverdue() ? "Overdue since " + date : "Due " + date;
 	}
 
 	public void clear()
@@ -139,8 +159,13 @@ public class GoalsOverlay extends Overlay
 		{
 			return null;
 		}
-		int w = PAD * 2 + list.size() * BOX + (list.size() - 1) * GAP;
-		int h = PAD * 2 + BOX + 3 + BAR;
+		// Box, icon and bar sizes follow the "Overlay size" setting (1.4.2).
+		OverlaySize size = config.overlaySize();
+		int box = size.box;
+		int icon = size.icon;
+		int bar = size.bar;
+		int w = PAD * 2 + list.size() * box + (list.size() - 1) * GAP;
+		int h = PAD * 2 + box + 2 + bar;
 		Draw.panel(g, 0, 0, w, h);
 
 		Point mouse = client.getMouseCanvasPosition();
@@ -151,24 +176,27 @@ public class GoalsOverlay extends Overlay
 		for (int i = 0; i < list.size(); i++)
 		{
 			Item item = list.get(i);
-			int x = PAD + i * (BOX + GAP);
-			g.setColor(Draw.SLOT);
-			g.fillRect(x, PAD, BOX, BOX);
+			int x = PAD + i * (box + GAP);
+			// The box takes the card's shade (1.4.2): slight green when ahead or done, slight red when behind,
+			// a stronger red when overdue.
+			g.setColor(Draw.shade(Draw.SLOT, item.status.tone, config));
+			g.fillRect(x, PAD, box, box);
 			BufferedImage img = icons.image(item.ref);
 			if (img != null)
 			{
-				g.drawImage(img, x + (BOX - img.getWidth()) / 2, PAD + (BOX - img.getHeight()) / 2, null);
+				Draw.icon(g, img, x + (box - icon) / 2, PAD + (box - icon) / 2, icon);
 			}
 			Color fill = Draw.toneColour(item.status, item.type, config);
 			if (item.status.tone == TodayStatus.Tone.DONE)
 			{
-				Draw.check(g, x + BOX - 1, PAD + 1, config.aheadColour());
+				Draw.check(g, x + box, PAD, config.aheadColour());
 			}
-			Draw.bar(g, x, PAD + BOX + 3, BOX, BAR, item.status.fraction, fill);
+			Draw.bar(g, x, PAD + box + 2, box, bar, item.status.fraction, fill);
 
-			if (mx >= x && mx < x + BOX && my >= PAD && my < PAD + BOX + 3 + BAR)
+			if (mx >= x && mx < x + box && my >= PAD && my < PAD + box + 2 + bar)
 			{
-				tooltips.add(new Tooltip(item.name + "</br><col=" + Draw.hex(fill) + ">" + item.status.text + "</col>"));
+				String due = item.due == null ? "" : "</br>" + item.due;
+				tooltips.add(new Tooltip(item.name + "</br><col=" + Draw.hex(fill) + ">" + item.status.text + "</col>" + due));
 			}
 		}
 		return new Dimension(w, h);

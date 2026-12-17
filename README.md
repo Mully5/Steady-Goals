@@ -19,9 +19,12 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   goals tan, quests blue, achievement diaries green, Tears of Guthix tasks light gray with a green box around the stone
   bowl (all can be changed in the settings). Cards are shaded red when behind and green when ahead; overdue goals get a
   red OVERDUE tag; favorites have a gold star and title; done cards are half gray.
-- **In-game overlay:** a small box per goal with its icon and today's bar. Choose what it shows (Dailies, Favorites,
-  Dailies & Favorites, or Goals with due dates), or pick per goal with right-click > Show on overlay.
-- **Pop-ups:** a small ring card slides out from the left edge when a goal is done for today or complete.
+- **In-game overlay:** a small box per goal with its icon and today's bar, shaded like its card. Choose what it shows
+  (Dailies, Favorites, Dailies & Favorites, or Goals with due dates), or pick per goal with right-click > Show on
+  overlay. Done goals leave the overlay unless you tick Keep on overlay once done. Three sizes; hover a box for
+  its numbers and due date.
+- **Pop-ups:** a small ring card slides out from the left edge when a goal is done for today or complete (2 to 10
+  seconds, your choice).
 - **Skill goal under the XP drops:** when you gain XP in a skill with a goal, its bar for today shows for a few seconds.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
@@ -35,7 +38,7 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Mark complete** on any goal, with Undo.
 - **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
 - **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next
-  (it also reads the Tears of Guthix quest journal).
+  (counted to the game reset, with hours in the last day; it also reads the Tears of Guthix quest journal).
 - **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
   are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
   each sub-quest in its own group, in the quest's or diary's color. Also **quest point** and **combat level** goals.

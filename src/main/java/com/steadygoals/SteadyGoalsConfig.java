@@ -25,12 +25,15 @@
 package com.steadygoals;
 
 import com.steadygoals.model.OverlayContent;
+import com.steadygoals.model.OverlaySize;
 import com.steadygoals.model.PopupMode;
 import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(SteadyGoalsConfig.GROUP)
 public interface SteadyGoalsConfig extends Config
@@ -78,15 +81,41 @@ public interface SteadyGoalsConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "overlaySize",
+		name = "Overlay size",
+		description = "How big the overlay's boxes are",
+		section = overlaySection,
+		position = 1
+	)
+	default OverlaySize overlaySize()
+	{
+		return OverlaySize.LARGE;
+	}
+
+	@ConfigItem(
 		keyName = "popups",
 		name = "Pop-ups",
 		description = "A small ring that slides out from the left edge when a goal is done for today or complete",
 		section = overlaySection,
-		position = 1
+		position = 2
 	)
 	default PopupMode popups()
 	{
 		return PopupMode.BOTH;
+	}
+
+	@Range(min = 2, max = 10)
+	@Units(Units.SECONDS)
+	@ConfigItem(
+		keyName = "popupSeconds",
+		name = "Pop-up time",
+		description = "How long each pop-up stays on screen",
+		section = overlaySection,
+		position = 3
+	)
+	default int popupSeconds()
+	{
+		return 4;
 	}
 
 	@ConfigItem(
@@ -94,7 +123,7 @@ public interface SteadyGoalsConfig extends Config
 		name = "Skill goal under XP drops",
 		description = "When you gain XP in a skill with a goal, briefly show that goal's bar for today",
 		section = overlaySection,
-		position = 2
+		position = 4
 	)
 	default boolean xpDropBar()
 	{

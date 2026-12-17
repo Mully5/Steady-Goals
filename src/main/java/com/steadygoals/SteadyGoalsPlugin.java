@@ -43,15 +43,16 @@ import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
+import net.runelite.api.Experience;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
@@ -125,7 +126,10 @@ public class SteadyGoalsPlugin extends Plugin
 	/**
 	 * Last known XP per skill, to tell real XP gains from the values sent at login.
 	 */
-	private final Map<Skill, Integer> lastXp = new EnumMap<>(Skill.class);
+	/**
+	 * Each skill's XP as last seen (also read from Swing for the form's level quick picks).
+	 */
+	private final Map<Skill, Integer> lastXp = new ConcurrentHashMap<>();
 
 	@Inject
 	private TearsOfGuthix tears;
@@ -263,6 +267,10 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.refreshQuests();
 		}
 		readCollectionLog();
+		for (PopupOverlay.Popup popup : tracker.takePopups())
+		{
+			popupOverlay.show(popup);
+		}
 		boolean visited = tears.onGameTick();
 		if (journalOpened)
 		{
@@ -590,6 +598,15 @@ public class SteadyGoalsPlugin extends Plugin
 		tracker.setNotes(account, text);
 	}
 
+	/**
+	 * A skill's real level as last seen, or 0 if not known yet (form quick picks, 1.4.2).
+	 */
+	public int realLevel(Skill skill)
+	{
+		Integer xp = skill == null ? null : lastXp.get(skill);
+		return xp == null ? 0 : Experience.getLevelForXp(xp);
+	}
+
 	public Set<String> finishedQuestKeys()
 	{
 		GoalTracker t = tracker;
@@ -652,9 +669,9 @@ public class SteadyGoalsPlugin extends Plugin
 		edit(t -> t.remove(id));
 	}
 
-	public void setOverlay(String id, Boolean show, boolean hideDone)
+	public void setOverlay(String id, Boolean show, boolean keepDone)
 	{
-		edit(t -> t.setOverlay(id, show, hideDone));
+		edit(t -> t.setOverlay(id, show, keepDone));
 	}
 
 	public void setFavorite(String id, boolean favorite)
