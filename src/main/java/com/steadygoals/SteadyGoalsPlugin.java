@@ -32,13 +32,20 @@ import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.TogStatus;
+import com.steadygoals.overlay.GoalsOverlay;
+import com.steadygoals.overlay.PopupOverlay;
+import com.steadygoals.overlay.XpGoalOverlay;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.ui.SteadyGoalsPanel;
+import com.steadygoals.util.CollectionLogKc;
 import com.steadygoals.util.KillCountParser;
 import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.inject.Inject;
@@ -70,6 +77,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
 import net.runelite.client.util.Text;
 
@@ -100,6 +108,26 @@ public class SteadyGoalsPlugin extends Plugin
 	private GoalTracker tracker;
 
 	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private GoalsOverlay goalsOverlay;
+
+	@Inject
+	private PopupOverlay popupOverlay;
+
+	@Inject
+	private XpGoalOverlay xpGoalOverlay;
+
+	@Inject
+	private SteadyGoalsConfig config;
+
+	/**
+	 * Last known XP per skill, to tell real XP gains from the values sent at login.
+	 */
+	private final Map<Skill, Integer> lastXp = new EnumMap<>(Skill.class);
+
+	@Inject
 	private TearsOfGuthix tears;
 
 	private static final String ADD_GOAL_OPTION = "Add a goal to Steady Goals";
@@ -122,6 +150,7 @@ public class SteadyGoalsPlugin extends Plugin
 	 * A quest journal opened: read it on the next tick, once its text is filled in (S8, Tears of Guthix).
 	 */
 	private boolean journalOpened;
+	private String lastCollectionPage = "";
 
 	@Provides
 	SteadyGoalsConfig provideConfig(ConfigManager configManager)
@@ -143,6 +172,9 @@ public class SteadyGoalsPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
+		overlayManager.add(goalsOverlay);
+		overlayManager.add(popupOverlay);
+		overlayManager.add(xpGoalOverlay);
 
 		tracker.load();
 		clientThread.invokeLater(() ->
@@ -160,6 +192,13 @@ public class SteadyGoalsPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		overlayManager.remove(goalsOverlay);
+		overlayManager.remove(popupOverlay);
+		overlayManager.remove(xpGoalOverlay);
+		goalsOverlay.clear();
+		popupOverlay.clear();
+		xpGoalOverlay.clear();
+		lastXp.clear();
 		tracker.unload();
 		clientToolbar.removeNavigation(navButton);
 		navButton = null;
@@ -198,6 +237,10 @@ public class SteadyGoalsPlugin extends Plugin
 		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
 		{
 			tears.reset();
+			lastXp.clear();
+			xpGoalOverlay.clear();
+			popupOverlay.clear();
+			goalsOverlay.clear();
 		}
 	}
 
@@ -219,6 +262,7 @@ public class SteadyGoalsPlugin extends Plugin
 			questsChanged = false;
 			tracker.refreshQuests();
 		}
+		readCollectionLog();
 		boolean visited = tears.onGameTick();
 		if (journalOpened)
 		{
@@ -247,6 +291,11 @@ public class SteadyGoalsPlugin extends Plugin
 	public void onStatChanged(StatChanged event)
 	{
 		tracker.onSkillXp(event.getSkill(), event.getXp());
+		Integer before = lastXp.put(event.getSkill(), event.getXp());
+		if (before != null && event.getXp() > before && config.xpDropBar())
+		{
+			xpGoalOverlay.onXpGained(event.getSkill(), tracker.snapshot());
+		}
 	}
 
 	@Subscribe
@@ -279,6 +328,56 @@ public class SteadyGoalsPlugin extends Plugin
 		if (event.getGroupId() == InterfaceID.QUESTJOURNAL)
 		{
 			journalOpened = true;
+		}
+	}
+
+	/**
+	 * When a collection log page is open, use the KC it shows for matching boss goals (S33).
+	 */
+	private void readCollectionLog()
+	{
+		Widget header = client.getWidget(InterfaceID.Collection.HEADER);
+		if (header == null || header.isHidden())
+		{
+			lastCollectionPage = "";
+			return;
+		}
+		List<String> lines = new ArrayList<>();
+		addLines(lines, header, 0);
+		if (lines.size() < 2)
+		{
+			return;
+		}
+		String title = CollectionLogKc.title(lines.get(0));
+		Integer kc = CollectionLogKc.kc(lines.subList(1, lines.size()));
+		String page = title + "|" + kc;
+		if (kc == null || title.isEmpty() || page.equals(lastCollectionPage))
+		{
+			return;
+		}
+		lastCollectionPage = page;
+		tracker.onCollectionLogKc(title, kc);
+	}
+
+	private static void addLines(List<String> lines, Widget widget, int depth)
+	{
+		if (widget == null || depth > 2)
+		{
+			return;
+		}
+		if (widget.getText() != null && !widget.getText().isEmpty())
+		{
+			lines.add(widget.getText());
+		}
+		for (Widget[] children : new Widget[][]{widget.getStaticChildren(), widget.getDynamicChildren()})
+		{
+			if (children != null)
+			{
+				for (Widget c : children)
+				{
+					addLines(lines, c, depth + 1);
+				}
+			}
 		}
 	}
 
@@ -553,6 +652,11 @@ public class SteadyGoalsPlugin extends Plugin
 		edit(t -> t.remove(id));
 	}
 
+	public void setOverlay(String id, Boolean show, boolean hideDone)
+	{
+		edit(t -> t.setOverlay(id, show, hideDone));
+	}
+
 	public void setFavorite(String id, boolean favorite)
 	{
 		edit(t -> t.setFavorite(id, favorite));
@@ -653,6 +757,14 @@ public class SteadyGoalsPlugin extends Plugin
 		boolean loaded = tracker.isLoaded();
 		List<Goal> goals = tracker.snapshot();
 		List<String> order = tracker.getOrder();
+		if (loaded && client.getGameState() == GameState.LOGGED_IN)
+		{
+			goalsOverlay.update(goals, order);
+		}
+		else
+		{
+			goalsOverlay.clear();
+		}
 		List<GoalGroup> groups = tracker.getGroups();
 		DataStatus status = tracker.dataStatus();
 		TogStatus tog = togStatus;

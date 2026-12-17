@@ -1,0 +1,217 @@
+/*
+ * Copyright (c) 2026, Mully
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.steadygoals.overlay;
+
+import com.steadygoals.SteadyGoalsConfig;
+import com.steadygoals.ui.GoalIcons;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import javax.inject.Inject;
+import javax.inject.Singleton;
+import net.runelite.api.Client;
+import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
+import net.runelite.client.ui.overlay.OverlayPosition;
+
+/**
+ * The pop-up (v1.4): a small card with a ring around the goal's icon that slides out from the left edge of
+ * the game, fills its ring, then slides back. Green for done for today, gold for a finished goal.
+ * It sits at the middle of the left edge, away from the chat box and split private chat.
+ */
+@Singleton
+public class PopupOverlay extends Overlay
+{
+	static final int WIDTH = 200;
+	static final int HEIGHT = 52;
+	static final long SLIDE_MS = 300;
+	static final long FILL_MS = 1000;
+	static final long SHOW_MS = 4000;
+	/**
+	 * At most this many pop-ups wait their turn; older ones are dropped (e.g. many dailies done at once at login).
+	 */
+	static final int MAX_QUEUED = 5;
+
+	private final Client client;
+	private final SteadyGoalsConfig config;
+	private final GoalIcons icons;
+
+	private final Deque<Popup> queue = new ArrayDeque<>();
+	private Popup current;
+	private long started;
+
+	public static final class Popup
+	{
+		final String ref;
+		final String name;
+		final boolean complete;
+
+		public Popup(String ref, String name, boolean complete)
+		{
+			this.ref = ref;
+			this.name = name;
+			this.complete = complete;
+		}
+	}
+
+	@Inject
+	PopupOverlay(Client client, SteadyGoalsConfig config, GoalIcons icons)
+	{
+		this.client = client;
+		this.config = config;
+		this.icons = icons;
+		setPosition(OverlayPosition.DYNAMIC);
+		setLayer(OverlayLayer.ABOVE_WIDGETS);
+		setPriority(PRIORITY_HIGH);
+	}
+
+	public synchronized void show(Popup popup)
+	{
+		if (queue.size() >= MAX_QUEUED)
+		{
+			queue.pollFirst();
+		}
+		queue.addLast(popup);
+	}
+
+	public synchronized void clear()
+	{
+		queue.clear();
+		current = null;
+	}
+
+	@Override
+	public Dimension render(Graphics2D g)
+	{
+		Popup popup;
+		long t;
+		synchronized (this)
+		{
+			long now = System.currentTimeMillis();
+			if (current != null && now - started >= SHOW_MS)
+			{
+				current = null;
+			}
+			if (current == null)
+			{
+				current = queue.pollFirst();
+				started = now;
+			}
+			popup = current;
+			t = now - started;
+		}
+		if (popup == null)
+		{
+			return null;
+		}
+
+		// Slide in, hold, slide out.
+		double out;
+		if (t < SLIDE_MS)
+		{
+			out = 1 - ease(t / (double) SLIDE_MS);
+		}
+		else if (t > SHOW_MS - SLIDE_MS)
+		{
+			out = ease((t - (SHOW_MS - SLIDE_MS)) / (double) SLIDE_MS);
+		}
+		else
+		{
+			out = 0;
+		}
+		int x = (int) Math.round(-WIDTH * out);
+		int y = (int) (client.getCanvasHeight() * 0.35);
+		double fill = Math.max(0, Math.min(1, (t - SLIDE_MS) / (double) FILL_MS));
+		Color colour = popup.complete ? config.favoriteColour() : config.aheadColour();
+
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		Draw.panel(g, x, y, WIDTH, HEIGHT);
+		g.setColor(colour);
+		g.fillRect(x + WIDTH - 3, y, 3, HEIGHT);
+
+		// The ring around the icon.
+		int r = 19;
+		int cx = x + 28;
+		int cy = y + HEIGHT / 2;
+		g.setStroke(new BasicStroke(4f));
+		g.setColor(Draw.TRACK);
+		g.drawOval(cx - r, cy - r, r * 2, r * 2);
+		g.setColor(colour);
+		g.drawArc(cx - r, cy - r, r * 2, r * 2, 90, -(int) Math.round(360 * fill));
+		g.setStroke(new BasicStroke(1f));
+		BufferedImage img = icons.image(popup.ref);
+		if (img != null)
+		{
+			g.drawImage(img, cx - img.getWidth() / 2, cy - img.getHeight() / 2, null);
+		}
+
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+		Font bold = FontManager.getRunescapeBoldFont();
+		Font small = FontManager.getRunescapeSmallFont();
+		int tx = x + 56;
+		int room = WIDTH - 56 - 8;
+		g.setFont(bold);
+		shadowed(g, popup.complete ? "Goal complete!" : "Done for today", tx, y + 20, colour);
+		g.setFont(small);
+		shadowed(g, fit(g.getFontMetrics(), popup.name, room), tx, y + 38, Color.WHITE);
+		return new Dimension(WIDTH, HEIGHT);
+	}
+
+	private static double ease(double v)
+	{
+		double c = Math.max(0, Math.min(1, v));
+		return c * c * (3 - 2 * c);
+	}
+
+	private static void shadowed(Graphics2D g, String text, int x, int y, Color colour)
+	{
+		g.setColor(Color.BLACK);
+		g.drawString(text, x + 1, y + 1);
+		g.setColor(colour);
+		g.drawString(text, x, y);
+	}
+
+	static String fit(FontMetrics fm, String text, int room)
+	{
+		if (fm.stringWidth(text) <= room)
+		{
+			return text;
+		}
+		String cut = text;
+		while (cut.length() > 1 && fm.stringWidth(cut + "...") > room)
+		{
+			cut = cut.substring(0, cut.length() - 1);
+		}
+		return cut + "...";
+	}
+}

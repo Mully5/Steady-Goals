@@ -40,7 +40,6 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
@@ -141,10 +140,9 @@ final class IconPicker
 		int needed = top.getPreferredSize().height + 8 + 48 + skillsHolder.getPreferredSize().height;
 		content.setPreferredSize(new Dimension(300, Math.max(330, needed)));
 
-		Object[] options = {"OK", "Use default", "Cancel"};
-		int result = JOptionPane.showOptionDialog(parent, content, "Choose icon", JOptionPane.DEFAULT_OPTION,
-			JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
-		if (result == 0)
+		String[] options = {"Cancel", "Use default", "Choose"};
+		int result = Modern.show(parent, "Choose icon", content, options, false);
+		if (result == 2)
 		{
 			return chosen;
 		}

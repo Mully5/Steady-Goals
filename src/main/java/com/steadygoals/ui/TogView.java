@@ -58,7 +58,6 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import net.runelite.api.Skill;
@@ -189,8 +188,7 @@ final class TogView
 			{
 				if (date.isAfter(LocalDate.now()))
 				{
-					JOptionPane.showMessageDialog(box, "The last visit can't be in the future.", "Tears of Guthix",
-						JOptionPane.WARNING_MESSAGE);
+					Modern.message(box, "Tears of Guthix", "The last visit can't be in the future.");
 				}
 				else if (plugin != null)
 				{

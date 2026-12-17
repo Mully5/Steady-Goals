@@ -40,7 +40,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -104,7 +103,7 @@ final class ChecklistDialog
 							if (error != null)
 							{
 								b.setSelected(false);
-								JOptionPane.showMessageDialog(list, error, title, JOptionPane.WARNING_MESSAGE);
+								Modern.message(list, title, error);
 							}
 						}
 					});
@@ -153,8 +152,7 @@ final class ChecklistDialog
 			panel.add(newButton, BorderLayout.SOUTH);
 		}
 
-		int answer = JOptionPane.showConfirmDialog(parent, panel, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-		return answer == JOptionPane.OK_OPTION ? tickedIds(boxes) : null;
+		return Modern.ask(parent, title, panel, "Save") ? tickedIds(boxes) : null;
 	}
 
 	private static List<String> tickedIds(Map<String, JCheckBox> boxes)

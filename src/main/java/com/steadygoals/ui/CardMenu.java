@@ -29,6 +29,7 @@ import com.steadygoals.model.DailyPlan;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Overdue;
+import com.steadygoals.model.OverlayContent;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.OsrsFormat;
@@ -40,11 +41,12 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSpinner;
+import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 
 /**
  * A goal card's right-click menu: Edit, favorites, moving, Mark complete, the overdue options, Archive, Restore and
@@ -60,7 +62,7 @@ final class CardMenu
 	private final CardContext ctx;
 	private final SteadyGoalsPlugin plugin;
 	private final Consumer<Boolean> moveToEdge;
-	private final JPopupMenu m = new JPopupMenu();
+	private final JPopupMenu m = Modern.menu();
 
 	private CardMenu(Component parent, Goal goal, DailyPlan plan, CardContext ctx, Consumer<Boolean> moveToEdge)
 	{
@@ -88,7 +90,7 @@ final class CardMenu
 			item(goal.kind == GoalKind.DAILY ? "Restore (repeat daily again)"
 				: goal.missed ? "Restore (try again)" : "Restore (mark not complete)", null,
 				() -> plugin.restoreGoal(goal.id));
-			m.addSeparator();
+			Modern.separator(m);
 			addDelete();
 			return m;
 		}
@@ -100,13 +102,14 @@ final class CardMenu
 		}
 		item(goal.favorite ? "Remove from favorites" : "Add to favorites", null,
 			() -> plugin.setFavorite(goal.id, !goal.favorite));
+		addOverlayItems();
 		if (moveToEdge != null)
 		{
 			item("Move to top", null, () -> moveToEdge.accept(true));
 			item("Move to bottom", null, () -> moveToEdge.accept(false));
 		}
 
-		m.addSeparator();
+		Modern.separator(m);
 		if (goal.kind == GoalKind.DAILY)
 		{
 			addDailyItems();
@@ -115,9 +118,36 @@ final class CardMenu
 		{
 			addDeadlineItems();
 		}
-		m.addSeparator();
+		Modern.separator(m);
 		addDelete();
 		return m;
+	}
+
+	/**
+	 * v1.4: "Show on overlay" (ticked when the goal shows now; unticking or ticking makes it the card's own
+	 * choice) and "Hide on overlay once done".
+	 */
+	private void addOverlayItems()
+	{
+		boolean followsSetting = goal.overlayShow == null;
+		boolean showing = followsSetting
+			? ctx.config.overlayContent() != OverlayContent.OFF && ctx.config.overlayContent().shows(withoutHide(), plan)
+			: goal.overlayShow;
+		JMenuItem show = Modern.item("Show on overlay", Modern.Glyph.NONE, false, showing);
+		show.setToolTipText(followsSetting ? "Follows the 'Overlay shows' setting until you change it here."
+			: "Your choice for this goal. The 'Overlay shows' setting no longer decides it.");
+		show.addActionListener(e -> plugin.setOverlay(goal.id, !showing, goal.overlayHideDone));
+		m.add(show);
+		JMenuItem hide = Modern.item("Hide on overlay once done", Modern.Glyph.NONE, false, goal.overlayHideDone);
+		hide.addActionListener(e -> plugin.setOverlay(goal.id, goal.overlayShow, !goal.overlayHideDone));
+		m.add(hide);
+	}
+
+	private Goal withoutHide()
+	{
+		Goal copy = goal.copy();
+		copy.overlayHideDone = false;
+		return copy;
 	}
 
 	private void addDailyItems()
@@ -134,8 +164,8 @@ final class CardMenu
 		}
 		item("Archive (stop repeating)...", null, () ->
 		{
-			if (confirm("Stop \"" + goal.name + "\" from repeating?\nIt moves to the Archive with its history, and can be "
-				+ "restored.", "Archive", JOptionPane.QUESTION_MESSAGE))
+			if (Modern.confirm(parent, "Stop repeating?", "\"" + goal.name + "\" moves to the Archive with its history, "
+				+ "and can be restored.", "Archive", false))
 			{
 				plugin.archiveGoal(goal.id);
 			}
@@ -165,7 +195,7 @@ final class CardMenu
 
 	private void addOverdueItems()
 	{
-		m.addSeparator();
+		Modern.separator(m);
 		long today = goal.dayEpochDay;
 		item("Due tomorrow", "What's left becomes the goal, due tomorrow.", () -> plugin.rebuildGoal(goal.id, today + 1));
 
@@ -186,8 +216,8 @@ final class CardMenu
 		item("Rebuild...", "What's left becomes a new goal with a due date you choose.", () -> promptRebuild(today));
 		item("Mark as missed...", null, () ->
 		{
-			if (confirm("Mark \"" + goal.name + "\" as missed?\nIt moves to the Archive's Missed section, and can be "
-				+ "restored.", "Mark as missed", JOptionPane.QUESTION_MESSAGE))
+			if (Modern.confirm(parent, "Mark as missed?", "\"" + goal.name + "\" moves to the Archive's Missed section. "
+				+ "Restore it there to try again with the same amount and length.", "Mark as missed", false))
 			{
 				plugin.markMissed(goal.id);
 			}
@@ -198,7 +228,7 @@ final class CardMenu
 	{
 		item("Delete...", null, () ->
 		{
-			if (confirm("Delete \"" + goal.name + "\" and its history?", "Delete goal", JOptionPane.WARNING_MESSAGE))
+			if (Modern.confirm(parent, "Delete goal?", "\"" + goal.name + "\" and its history will be removed.", "Delete", true))
 			{
 				plugin.removeGoal(goal.id);
 			}
@@ -226,9 +256,7 @@ final class CardMenu
 		row.add(days, BorderLayout.CENTER);
 		panel.add(row, BorderLayout.NORTH);
 		panel.add(due, BorderLayout.CENTER);
-		int answer = JOptionPane.showConfirmDialog(parent, panel, "Rebuild " + goal.name,
-			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-		if (answer == JOptionPane.OK_OPTION)
+		if (Modern.ask(parent, "Rebuild " + goal.name, panel, "Rebuild"))
 		{
 			plugin.rebuildGoal(goal.id, today + (Integer) days.getValue() - 1);
 		}
@@ -240,15 +268,21 @@ final class CardMenu
 		Integer known = goal.source == SourceType.BOSS_KC ? plugin.rememberedKc(goal.sourceKey) : null;
 		long best = Math.max(goal.hasValue() ? goal.currentValue : -1, known != null ? known : -1);
 		String initial = best >= 0 ? Long.toString(best) : "";
-		Object input = JOptionPane.showInputDialog(parent, label, goal.name, JOptionPane.PLAIN_MESSAGE, null, null, initial);
-		if (input == null)
+		JTextField field = new JTextField(initial, 10);
+		JPanel panel = new JPanel(new BorderLayout(0, 4));
+		JLabel caption = new JLabel(label);
+		caption.setForeground(Modern.DIM_TEXT);
+		panel.add(caption, BorderLayout.NORTH);
+		panel.add(field, BorderLayout.CENTER);
+		SwingUtilities.invokeLater(field::requestFocusInWindow);
+		if (!Modern.ask(parent, goal.name, panel, "Save"))
 		{
 			return;
 		}
-		Long value = OsrsFormat.parse(input.toString());
+		Long value = OsrsFormat.parse(field.getText());
 		if (value == null)
 		{
-			JOptionPane.showMessageDialog(parent, "That isn't a number.", goal.name, JOptionPane.WARNING_MESSAGE);
+			Modern.message(parent, goal.name, "That isn't a number.");
 			return;
 		}
 		plugin.setManualValue(goal.id, value);
@@ -259,7 +293,7 @@ final class CardMenu
 	 */
 	private JMenuItem item(String text, String tooltip, Runnable action)
 	{
-		JMenuItem item = new JMenuItem(text);
+		JMenuItem item = Modern.item(text, Modern.glyphFor(text), text.startsWith("Delete"), null);
 		item.setToolTipText(tooltip);
 		if (action != null)
 		{
@@ -267,11 +301,5 @@ final class CardMenu
 		}
 		m.add(item);
 		return item;
-	}
-
-	private boolean confirm(String message, String title, int messageType)
-	{
-		return JOptionPane.showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION, messageType)
-			== JOptionPane.YES_OPTION;
 	}
 }

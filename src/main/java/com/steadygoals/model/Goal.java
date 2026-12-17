@@ -167,6 +167,16 @@ public class Goal
 	public List<String> groups = new ArrayList<>();
 
 	/**
+	 * The card's own "Show on overlay" choice: null follows the overlay setting (v1.4).
+	 */
+	public Boolean overlayShow;
+
+	/**
+	 * Hide this goal from the overlay once it's done for today or complete (v1.4).
+	 */
+	public boolean overlayHideDone;
+
+	/**
 	 * Ids of the goals that must be done before this one unlocks.
 	 */
 	public List<String> requires = new ArrayList<>();
@@ -332,6 +342,8 @@ public class Goal
 		g.manualDoneDay = manualDoneDay;
 		g.manualComplete = manualComplete;
 		g.missed = missed;
+		g.overlayShow = overlayShow;
+		g.overlayHideDone = overlayHideDone;
 		g.groups = new ArrayList<>(groupIds());
 		g.requires = new ArrayList<>(requiredIds());
 		g.remindedDueDay = remindedDueDay;

@@ -162,7 +162,7 @@ text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
 **Things to check**
 
-Every test has its own number (T1, T2...) so you can reply by number. Tests that are done are ~~crossed out~~.
+Every test has its own number (T1, T2...) so you can reply by number. Tests that are done are ~~crossed out~~. Newest tests are at the top of each table.
 
 - **Added in**: the version the test first appeared in.
 - **Done in**: the version you confirmed it working in ("—" means still open).
@@ -174,29 +174,35 @@ Everything still to test, newest first.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T163 | 1.3.5 | — (retest in 1.3.6) | Make a goal over several days (e.g. Woodcutting +300k XP, due in 5 days), train past today's amount, then open **Completed today** | The closed card shows the whole goal's bar, e.g. 190k / 300k XP (63%). Thin dark lines mark where each earlier day ended, today's part is brighter, and a thicker white mark shows where you are now (S21) |
+| T182 | 1.4.1 | — | Add a goal, move cards around within a few seconds, wait 15 seconds, then close RuneLite with IntelliJ's red Stop button and start it again (B17) | The new card order is kept |
+| T181 | 1.4.1 | — | **+ Add goal**: pick Skill XP, click **Daily** and **One-time**, click a quick pick (+100k), type 5 days (S10) | Labels in small capitals, Daily / One-time buttons, quick picks fill the amount, "= 100k XP a day" shows under the due date. Buttons: Cancel (gray) and Add goal (green) |
+| T180 | 1.4.1 | — | Delete a test goal, archive a daily, and set a KC (S10) | Dark pop-up windows with a bold title and buttons that say what they do (Cancel / Delete in red, Cancel / Archive in green). Escape closes them |
+| T179 | 1.4.1 | — | Right-click a card, the **Filter** button, the Groups tab's **...** menu and the top **...** menu (S10) | Dark rounded menus with small icons, the row under the mouse in blue, Delete in red |
+| T178 | 1.4.1 | — | Look at the cards on Home (S9 A) | Rounded cards with no outline and a colored stripe down the left edge for the kind of goal. Rounded bars. Behind = slight red shade, ahead = slight green, overdue = stronger red with a red OVERDUE tag and "since <date>" |
+| T177 | 1.4.1 | — | A multi-day goal that is done for today, card closed (S34) | The bar is split into the planned days with evenly spaced black ticks (a 3-day goal has 2), and a white mark on the tick for the end of today. The fill shows how far past today's mark you are |
+| T176 | 1.4.1 | — | Mark an overdue goal as missed, then in **Archive** > Missed right-click it > **Restore (try again)** (B18) | It comes back starting today with the same amount and number of days it had (e.g. 5 KC in 1 day again), not overdue |
+| T175 | 1.4.1 | — | Open the collection log page of a boss you have a KC goal for (e.g. Wintertodt) after killing it on mobile (S33) | The goal's KC updates to the number shown on the page |
+| T174 | 1.4.1 | — | With a skill XP goal, gain XP in that skill (S28) | A small bar with the goal's name and today's progress shows at the top right (under the XP drops area) for about 8 seconds, then fades. Setting **Skill goal under XP drops** turns it off |
+| T173 | 1.4.1 | — | Finish today's amount on a goal, then finish a whole goal (Mark complete works too) | A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show |
+| T172 | 1.4.1 | — | Right-click a card: tick **Show on overlay** on a goal that isn't showing, and untick it on one that is. Then tick **Hide on overlay once done** on a daily you finish | The card's own choice wins over the setting. The daily's box disappears once it's done for today |
+| T171 | 1.4.1 | — | Change **Overlay shows** to Dailies, then Favorites, then Goals with due dates, then Off | The boxes change to match each setting; Off hides the overlay. Alt+drag moves it |
+| T170 | 1.4.1 | — | Make sure **Overlay shows** (RuneLite settings > Steady Goals > Overlay and pop-ups) is "Dailies & Favorites", then log in | A small box per daily task and favorite at the top left of the game: the goal's icon with today's bar under it, red when behind, green when ahead or done (with a green check). Hover a box for its name and numbers |
+| T169 | 1.3.6 | — | Right-click an overdue goal that has had progress in the last 7 days and pick **Suggested extension (due ...)** | The goal starts again from today: what's left becomes the goal, due on the date the menu showed (what's left divided by your average per day over the last 7 days, rounded up). The red overdue shade is gone and the card's bar starts from 0 |
 | T165 | 1.3.6 | — | With a Miscellania approval goal, after the game reset (00:00 UTC) go to Miscellania when approval is already 100% and stay a minute | The goal is done for today even though the approval didn't change (B14) |
-| T166 | 1.3.6 | — | **ToG** tab, before and after the day you can go again | Only the "(2 d)" part of "Next visit: ..." is colored: red while you still have to wait, and "(now!)" in green once you can go (S32) |
-| T167 | 1.3.6 | — | Add a test goal, wait about 15 seconds, then close RuneLite with IntelliJ's red Stop button (a forced close) and start it again | The new goal is still there (B16). Normally close RuneLite with the window's X |
-| T168 | 1.3.6 | — | Click the **Notes** tab (second row, next to Goals), type a few lines, switch tabs, then log out and back in | Your text is still there. Another account has its own notes. Gaining XP while typing doesn't interrupt you (S31) |
-| T111 | 1.3.1 | — | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
-| T112 | 1.3.1 | — | A quest that needs another quest only **started** | The requirement goal is named "Start (quest name)" and completes when you start it |
-| T116 | 1.3.1 | — | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
-| T119 | 1.3.1 | — | Add a quest goal while logged out | It's saved; its requirement goals appear when you log in |
-| T127 | 1.3.1 | — | **B1**: finish a daily task, switch to another account and back | The finished task stays finished (it doesn't flash back to not done) |
 | T130 | 1.3.1 | — | Add **Recipe for Disaster** (if not done) | Each subquest you haven't finished is its own goal (e.g. "Recipe for Disaster - Pirate Pete"), shown as "RFD - Pirate Pete" on collapsed cards |
-| T83 | 1.2.1-fix3 | — | Type a ToG last visit with **Set...**, then play Tears of Guthix | When Juna's XP arrives, Last visit changes to today |
-| T84 | 1.2.1-fix3 | — | Walk into Juna's cave and out without playing | Last visit doesn't change |
+| T127 | 1.3.1 | — | **B1**: finish a daily task, switch to another account and back | The finished task stays finished (it doesn't flash back to not done) |
+| T119 | 1.3.1 | — | Add a quest goal while logged out | It's saved; its requirement goals appear when you log in |
+| T116 | 1.3.1 | — | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
+| T112 | 1.3.1 | — | A quest that needs another quest only **started** | The requirement goal is named "Start (quest name)" and completes when you start it |
+| T111 | 1.3.1 | — | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
 | T85 | 1.2.1-fix3 | — | Switch to another account | Its Last visit isn't set to today by mistake |
-| T45 | 1.2.1 | — | A goal past its due date (or set one to 1 day and wait a day) | Slight red shade, "overdue". Right-click: **Due tomorrow**, **Suggested extension**, **Rebuild...**, **Mark as missed...** |
-| T46 | 1.2.1 | — | **Suggested extension** on a goal with no progress in the last 7 days | Grayed out; hover says "Average daily rate unknown" |
-| T47 | 1.2.1 | — | **Rebuild...**, 3 days | What's left spread over 3 days (300k left = 100k a day) |
-| T48 | 1.2.1 | — | **Mark as missed...** | Asks first, then moves it to **Archive > Missed** (right-click > **Restore (try again)** brings it back) |
+| T84 | 1.2.1-fix3 | — | Walk into Juna's cave and out without playing | Last visit doesn't change |
+| T83 | 1.2.1-fix3 | — | Type a ToG last visit with **Set...**, then play Tears of Guthix | When Juna's XP arrives, Last visit changes to today |
 | T65 | 1.2.1 | — | Visit the Tears of Guthix cave | Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed |
+| T48 | 1.2.1 | — | **Mark as missed...** | Asks first, then moves it to **Archive > Missed** (right-click > **Restore (try again)** brings it back) |
 | T32 | 1.1.5 | — | Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses | The KC is picked up from kill messages, `!kc` and the Boss Kill Log |
-| T18 | 1.1.1 | — | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on) |
 | T19 | 1.1.1 | — | Kill a boss on mobile, then log in with the plugin | The KC updates on your next kill, or when you open the Boss Kill Log or type `!kc` (the game doesn't send KC at login) |
-| T16 | 1.1 | — | Gain XP on mobile or another computer, then log in with the plugin | Skill goals catch up straight away and count it for that day |
+| T18 | 1.1.1 | — | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on) |
 | T17 | 1.1 | — | Earn Slayer, NMZ or Tithe Farm points on mobile, then log in with the plugin | Points goals catch up straight away |
 
 ### Tests by version

@@ -39,9 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import net.runelite.client.util.Filepath;
@@ -72,12 +70,12 @@ final class DataMenu
 	static void show(JComponent button, Component parent, SteadyGoalsPlugin plugin)
 	{
 		DataMenu d = new DataMenu(parent, plugin);
-		JPopupMenu menu = new JPopupMenu();
-		JMenuItem export = new JMenuItem("Export goals to file...");
+		JPopupMenu menu = Modern.menu();
+		JMenuItem export = Modern.item("Export goals to file...", Modern.Glyph.FILE, false, null);
 		export.addActionListener(e -> d.exportToFile());
-		JMenuItem importItem = new JMenuItem("Import goals from file...");
+		JMenuItem importItem = Modern.item("Import goals from file...", Modern.Glyph.FILE, false, null);
 		importItem.addActionListener(e -> d.importFromFile());
-		JMenuItem restore = new JMenuItem("Restore a backup...");
+		JMenuItem restore = Modern.item("Restore a backup...", Modern.Glyph.RESTORE, false, null);
 		restore.addActionListener(e -> d.chooseBackup());
 		menu.add(export);
 		menu.add(importItem);
@@ -95,21 +93,19 @@ final class DataMenu
 		{
 			return;
 		}
-		if (file.exists() && JOptionPane.showConfirmDialog(parent, file.getFileName() + " already exists. Replace it?",
-			"Export goals", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+		if (file.exists() && !Modern.confirm(parent, "Export goals", file.getFileName() + " already exists. Replace it?",
+			"Replace", false))
 		{
 			return;
 		}
 		try
 		{
 			file.write(plugin.exportJson());
-			JOptionPane.showMessageDialog(parent, "Saved your goals to " + file.getFileName() + ".",
-				"Export goals", JOptionPane.INFORMATION_MESSAGE);
+			Modern.message(parent, "Export goals", "Saved your goals to " + file.getFileName() + ".");
 		}
 		catch (IOException ex)
 		{
-			JOptionPane.showMessageDialog(parent, "Couldn't save the file: " + ex.getMessage(),
-				"Export goals", JOptionPane.ERROR_MESSAGE);
+			Modern.message(parent, "Export goals", "Couldn't save the file: " + ex.getMessage());
 		}
 	}
 
@@ -161,36 +157,32 @@ final class DataMenu
 		}
 		catch (IOException | IllegalArgumentException ex)
 		{
-			JOptionPane.showMessageDialog(parent, ex.getMessage(), "Import goals", JOptionPane.ERROR_MESSAGE);
+			Modern.message(parent, "Import goals", ex.getMessage());
 			return;
 		}
 		if (data.goals.isEmpty())
 		{
-			JOptionPane.showMessageDialog(parent, "That file has no goals in it.", "Import goals",
-				JOptionPane.INFORMATION_MESSAGE);
+			Modern.message(parent, "Import goals", "That file has no goals in it.");
 			return;
 		}
 
 		boolean replace = true;
 		if (plugin.hasGoals())
 		{
-			Object[] options = {"Add to my goals", "Replace my goals", "Cancel"};
-			int choice = JOptionPane.showOptionDialog(parent,
-				"<html><body style='width:220px'>The file has " + data.goals.size() + " goals.<br><br>"
-					+ "<b>Add</b> keeps your goals and adds any from the file you don't already have.<br>"
-					+ "<b>Replace</b> swaps your goals for the file's. Your current goals are backed up first "
-					+ "(... &gt; Restore a backup).</body></html>",
-				"Import goals", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
-			if (choice != 0 && choice != 1)
+			String[] options = {"Cancel", "Replace my goals", "Add to my goals"};
+			int choice = Modern.show(parent, "Import goals", Modern.text("The file has " + data.goals.size() + " goals.\n\n"
+				+ "Add keeps your goals and adds any from the file you don't already have.\n"
+				+ "Replace swaps your goals for the file's. Your current goals are backed up first "
+				+ "(... > Restore a backup)."), options, false);
+			if (choice != 1 && choice != 2)
 			{
 				return;
 			}
 			replace = choice == 1;
 		}
 		plugin.importData(data, replace, added ->
-			JOptionPane.showMessageDialog(parent, added == 0 ? "No new goals: you already had all of them."
-				: "Imported " + added + (added == 1 ? " goal." : " goals."), "Import goals",
-				JOptionPane.INFORMATION_MESSAGE));
+			Modern.message(parent, "Import goals", added == 0 ? "No new goals: you already had all of them."
+				: "Imported " + added + (added == 1 ? " goal." : " goals.")));
 	}
 
 	private void chooseBackup()
@@ -198,10 +190,8 @@ final class DataMenu
 		List<GoalStore.BackupInfo> backups = plugin.listBackups();
 		if (backups.isEmpty())
 		{
-			JOptionPane.showMessageDialog(parent,
-				"<html><body style='width:220px'>No backups yet. A backup is made automatically each day "
-					+ "you use the plugin, before updates and before imports.</body></html>",
-				"Restore a backup", JOptionPane.INFORMATION_MESSAGE);
+			Modern.message(parent, "Restore a backup", "No backups yet. A backup is made automatically each day "
+				+ "you use the plugin, before updates and before imports.");
 			return;
 		}
 		String[] labels = new String[backups.size()];
@@ -215,12 +205,10 @@ final class DataMenu
 		}
 		JComboBox<String> box = new JComboBox<>(labels);
 		JPanel content = new JPanel(new BorderLayout(0, 8));
-		content.add(new JLabel("<html><body style='width:240px'>Restoring replaces your current goals. "
-			+ "Your current goals are backed up first, so you can switch back with "
-			+ "\"Before last import/restore\".</body></html>"), BorderLayout.NORTH);
+		content.add(Modern.text("Restoring replaces your current goals. Your current goals are backed up first, "
+			+ "so you can switch back with \"Before last import/restore\"."), BorderLayout.NORTH);
 		content.add(box, BorderLayout.CENTER);
-		if (JOptionPane.showConfirmDialog(parent, content, "Restore a backup", JOptionPane.OK_CANCEL_OPTION,
-			JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		if (!Modern.ask(parent, "Restore a backup", content, "Restore"))
 		{
 			return;
 		}
@@ -229,17 +217,15 @@ final class DataMenu
 		{
 			if (error != null)
 			{
-				JOptionPane.showMessageDialog(parent, error, "Restore a backup", JOptionPane.ERROR_MESSAGE);
+				Modern.message(parent, "Restore a backup", error);
 			}
 		});
 	}
 
 	static void confirmStartFresh(Component parent, SteadyGoalsPlugin plugin)
 	{
-		if (JOptionPane.showConfirmDialog(parent,
-			"<html><body style='width:220px'>Start with an empty goal list? The unreadable data stays saved as "
-				+ "a backup and can still be exported (... &gt; Export).</body></html>",
-			"Start fresh", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+		if (Modern.confirm(parent, "Start fresh?", "Start with an empty goal list? The unreadable data stays saved as "
+			+ "a backup and can still be exported (... > Export).", "Start fresh", true))
 		{
 			plugin.startFresh();
 		}

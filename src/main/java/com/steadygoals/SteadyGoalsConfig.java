@@ -24,6 +24,8 @@
  */
 package com.steadygoals;
 
+import com.steadygoals.model.OverlayContent;
+import com.steadygoals.model.PopupMode;
 import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -55,6 +57,49 @@ public interface SteadyGoalsConfig extends Config
 		position = 2
 	)
 	String notificationsSection = "notifications";
+
+	@ConfigSection(
+		name = "Overlay and pop-ups",
+		description = "The in-game overlay, pop-ups and the bar under the XP drops",
+		position = 3
+	)
+	String overlaySection = "overlay";
+
+	@ConfigItem(
+		keyName = "overlayContent",
+		name = "Overlay shows",
+		description = "Which goals get a small box on the in-game overlay. A card's own 'Show on overlay' choice wins.",
+		section = overlaySection,
+		position = 0
+	)
+	default OverlayContent overlayContent()
+	{
+		return OverlayContent.DAILIES_AND_FAVORITES;
+	}
+
+	@ConfigItem(
+		keyName = "popups",
+		name = "Pop-ups",
+		description = "A small ring that slides out from the left edge when a goal is done for today or complete",
+		section = overlaySection,
+		position = 1
+	)
+	default PopupMode popups()
+	{
+		return PopupMode.BOTH;
+	}
+
+	@ConfigItem(
+		keyName = "xpDropBar",
+		name = "Skill goal under XP drops",
+		description = "When you gain XP in a skill with a goal, briefly show that goal's bar for today",
+		section = overlaySection,
+		position = 2
+	)
+	default boolean xpDropBar()
+	{
+		return true;
+	}
 
 	@ConfigItem(
 		keyName = "compactNumbers",

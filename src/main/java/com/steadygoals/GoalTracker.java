@@ -35,11 +35,14 @@ import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Links;
+import com.steadygoals.model.Overdue;
 import com.steadygoals.model.ResetClock;
 import com.steadygoals.model.SourceType;
+import com.steadygoals.overlay.PopupOverlay;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.quest.QuestPlanner;
 import com.steadygoals.quest.QuestStates;
+import com.steadygoals.ui.GoalIcons;
 import com.steadygoals.util.CombatLevels;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.KillCountParser;
@@ -54,6 +57,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.ChatMessageType;
@@ -108,6 +112,11 @@ public class GoalTracker
 	private final List<Goal> goals = new ArrayList<>();
 
 	/**
+	 * Pop-ups waiting to be shown (v1.4), taken by the plugin each tick.
+	 */
+	private final List<PopupOverlay.Popup> popups = new ArrayList<>();
+
+	/**
 	 * The hand-arranged order of tasks and the custom groups.
 	 */
 	private DayOrder dayOrder = new DayOrder();
@@ -129,6 +138,7 @@ public class GoalTracker
 	@Inject
 	private ScheduledExecutorService executor;
 	private long lastFlush;
+	private boolean flushPending;
 
 	@Inject
 	GoalTracker(Client client, ConfigManager configManager, ChatMessageManager chatMessageManager,
@@ -149,6 +159,7 @@ public class GoalTracker
 	public synchronized void load()
 	{
 		profileKey = configManager.getRSProfileKey();
+		popups.clear();
 		GoalStore.Loaded loaded = store.load(profileKey, now());
 		goals.clear();
 		goals.addAll(loaded.goals);
@@ -365,6 +376,20 @@ public class GoalTracker
 	public synchronized boolean isLoaded()
 	{
 		return profileKey != null;
+	}
+
+	/**
+	 * Pop-ups for goals done for today or complete since the last call.
+	 */
+	public synchronized List<PopupOverlay.Popup> takePopups()
+	{
+		if (popups.isEmpty())
+		{
+			return Collections.emptyList();
+		}
+		List<PopupOverlay.Popup> out = new ArrayList<>(popups);
+		popups.clear();
+		return out;
 	}
 
 	public synchronized List<Goal> snapshot()
@@ -765,6 +790,20 @@ public class GoalTracker
 	}
 
 	/**
+	 * The card's own overlay choices (v1.4): show (null = follow the setting) and hide once done.
+	 */
+	public synchronized void setOverlay(String id, Boolean show, boolean hideDone)
+	{
+		Goal g = find(id);
+		if (g != null)
+		{
+			g.overlayShow = show;
+			g.overlayHideDone = hideDone;
+			saveChange();
+		}
+	}
+
+	/**
 	 * Daily tasks: count it as done today even if the plugin couldn't see it (or undo that). Resets tomorrow.
 	 */
 	public synchronized void setDoneToday(String id, boolean done)
@@ -811,6 +850,7 @@ public class GoalTracker
 		{
 			return;
 		}
+		boolean wasMissed = g.missed && g.kind == GoalKind.DEADLINE;
 		g.archived = false;
 		g.missed = false;
 		g.manualComplete = false;
@@ -831,6 +871,11 @@ public class GoalTracker
 			// Avoid a duplicate entry for today if it was archived and restored on the same day.
 			g.history.removeIf(r -> r.day == today);
 		}
+		if (wasMissed)
+		{
+			// Try again: same length and amount as before, starting today.
+			Overdue.restartMissed(g, today);
+		}
 		saveChange();
 	}
 
@@ -845,6 +890,21 @@ public class GoalTracker
 			return;
 		}
 		String name = KillCountParser.normalise(bossKey);
+		for (Goal g : goals)
+		{
+			if (!g.archived && g.source == SourceType.BOSS_KC && KillCountParser.normalise(g.sourceKey).equals(name))
+			{
+				applyRememberedKc(g, kc);
+			}
+		}
+	}
+
+	/**
+	 * A collection log page showed a KC (e.g. "Wintertodt kills: 12"): use it for matching boss goals (S33).
+	 */
+	public synchronized void onCollectionLogKc(String title, int kc)
+	{
+		String name = KillCountParser.normalise(title);
 		for (Goal g : goals)
 		{
 			if (!g.archived && g.source == SourceType.BOSS_KC && KillCountParser.normalise(g.sourceKey).equals(name))
@@ -1452,6 +1512,10 @@ public class GoalTracker
 			{
 				sendChat(g.name + " is done for today.");
 			}
+			if (config.popups().doneToday())
+			{
+				popups.add(new PopupOverlay.Popup(GoalIcons.iconFor(g), g.name, false));
+			}
 		}
 	}
 
@@ -1466,6 +1530,10 @@ public class GoalTracker
 		if (config.notifyComplete())
 		{
 			sendChat("Goal complete: " + g.name + "!");
+		}
+		if (config.popups().complete())
+		{
+			popups.add(new PopupOverlay.Popup(GoalIcons.iconFor(g), g.name, true));
 		}
 	}
 
@@ -1571,13 +1639,22 @@ public class GoalTracker
 	 */
 	public synchronized void flushToDisk()
 	{
-		long now = System.currentTimeMillis();
-		if (executor == null || now - lastFlush < 10_000)
+		if (executor == null || flushPending)
 		{
 			return;
 		}
-		lastFlush = now;
-		executor.execute(configManager::sendConfig);
+		// B17: a change within 10 seconds of the last write is written when the 10 seconds are up, not dropped.
+		long wait = Math.max(0, lastFlush + 10_000 - System.currentTimeMillis());
+		flushPending = true;
+		executor.schedule(() ->
+		{
+			synchronized (this)
+			{
+				flushPending = false;
+				lastFlush = System.currentTimeMillis();
+			}
+			configManager.sendConfig();
+		}, wait, TimeUnit.MILLISECONDS);
 	}
 
 	private void changed()

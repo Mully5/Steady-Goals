@@ -37,7 +37,9 @@ import com.steadygoals.quest.QuestData;
 import com.steadygoals.util.GoalText;
 import com.steadygoals.util.OsrsFormat;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -60,14 +62,13 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
 
 /**
  * The add/edit goal form. Plain Swing dialog; runs on the Swing thread.
@@ -112,8 +113,21 @@ final class GoalEditor
 	private final JButton requiresButton = new JButton();
 	private final JComboBox<ResetClock> resetBox = new JComboBox<>(ResetClock.values());
 
-	private final JLabel targetLabel = new JLabel();
-	private final JLabel currentLabel = new JLabel();
+	private final JLabel targetLabel = Modern.caps("");
+	private final JLabel currentLabel = Modern.caps("");
+	/**
+	 * S10: Daily | One-time instead of a drop-down (the drop-down still holds the choice).
+	 */
+	private final Modern.Segmented kindButtons = new Modern.Segmented(new String[]{"Daily", "One-time"},
+		i -> kindBox.setSelectedItem(i == 0 ? GoalKind.DAILY : GoalKind.DEADLINE));
+	/**
+	 * S10: quick picks under the amount box, e.g. +100k.
+	 */
+	private final JPanel quickPicks = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+	/**
+	 * S10: "= 100k XP a day" under the due date.
+	 */
+	private final JLabel perDay = new JLabel();
 
 	private final JComponent[] skillRow;
 	private final JComponent[] bossRow;
@@ -222,11 +236,23 @@ final class GoalEditor
 		addRequirementsRow = addRow(new JLabel(""), addRequirements);
 		addRequirements.setToolTipText("<html>Adds every skill level, quest, quest point and combat level requirement you<br>"
 			+ "haven't met yet as goals this one requires, the whole chain down, in a group named after it.</html>");
-		kindRow = addRow("Repeat", kindBox);
-		targetRow = addRow(targetLabel, targetField);
+		kindRow = addRow("Type", kindButtons);
+		kindBox.addActionListener(e -> kindButtons.select(kindBox.getSelectedItem() == GoalKind.DAILY ? 0 : 1));
+		JPanel targetWrap = new JPanel(new BorderLayout(0, 2));
+		targetWrap.setOpaque(false);
+		quickPicks.setOpaque(false);
+		targetWrap.add(targetField, BorderLayout.CENTER);
+		targetWrap.add(quickPicks, BorderLayout.SOUTH);
+		targetRow = addRow(targetLabel, targetWrap);
 		currentRow = addRow(currentLabel, currentField);
 		daysRow = addRow(existing == null ? "Number of days" : "Days left", daysField);
-		dueRow = addRow("Due date", dueWrap);
+		JPanel dueOuter = new JPanel(new BorderLayout(0, 3));
+		dueOuter.setOpaque(false);
+		dueOuter.add(dueWrap, BorderLayout.CENTER);
+		perDay.setFont(FontManager.getRunescapeSmallFont());
+		perDay.setForeground(new Color(76, 175, 80));
+		dueOuter.add(perDay, BorderLayout.SOUTH);
+		dueRow = addRow("Due date", dueOuter);
 		tomorrowRow = addRow(new JLabel(""), startTomorrow);
 		resetRow = addRow("Day resets at", resetBox);
 		addRow("Groups", groupsButton);
@@ -253,6 +279,7 @@ final class GoalEditor
 		sourceBox.addActionListener(e -> updateVisibility());
 		kindBox.addActionListener(e -> updateVisibility());
 		Ui.onTextChange(daysField, this::daysChanged);
+		Ui.onTextChange(targetField, this::updatePerDay);
 		startTomorrow.addActionListener(e -> daysChanged());
 		dueButton.addActionListener(e -> DatePickerPopup.show(dueButton, dueDate, startDay(), this::dateChosen));
 		currentField.setToolTipText("Leave blank to use the KC RuneLite remembers, or to wait for your next kill");
@@ -328,9 +355,7 @@ final class GoalEditor
 	{
 		while (true)
 		{
-			int result = JOptionPane.showConfirmDialog(parent, editor.form, title,
-				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-			if (result != JOptionPane.OK_OPTION)
+			if (!Modern.ask(parent, title, editor.form, editor.existing == null ? "Add goal" : "Save"))
 			{
 				return null;
 			}
@@ -341,7 +366,7 @@ final class GoalEditor
 				editor.futureNotice(parent, draft);
 				return draft;
 			}
-			JOptionPane.showMessageDialog(parent, error, title, JOptionPane.WARNING_MESSAGE);
+			Modern.message(parent, title, error);
 		}
 	}
 
@@ -427,6 +452,7 @@ final class GoalEditor
 		dueDate = date;
 		dueButton.setText((date == null ? "No due date" : DATE_FORMAT.format(date)) + "  ▾");
 		clearDueButton.setEnabled(date != null);
+		updatePerDay();
 	}
 
 	// ---------------------------------------------------------------- filling and visibility
@@ -509,6 +535,7 @@ final class GoalEditor
 		questBox.setEnabled(false);
 		diaryBox.setEnabled(false);
 		kindBox.setEnabled(false);
+		kindButtons.setEnabled(false);
 		startTomorrow.setEnabled(false);
 	}
 
@@ -548,6 +575,9 @@ final class GoalEditor
 
 		targetLabel.setText(totalLabel(existing, source, deadline));
 		currentLabel.setText(source == SourceType.BOSS_KC ? "Current KC" : "Current amount");
+		kindButtons.select(kind == GoalKind.DAILY ? 0 : 1);
+		fillQuickPicks(source, deadline);
+		updatePerDay();
 
 		// Only a pop-up form resizes its window; inside the side panel the window is RuneLite itself.
 		Window window = SwingUtilities.getWindowAncestor(form);
@@ -559,6 +589,57 @@ final class GoalEditor
 		{
 			form.revalidate();
 		}
+	}
+
+	/**
+	 * S10: quick-pick amounts for what the goal tracks.
+	 */
+	private void fillQuickPicks(SourceType source, boolean deadline)
+	{
+		quickPicks.removeAll();
+		String[] picks = null;
+		boolean gain = existing == null || existing.kind != GoalKind.DEADLINE || existing.targetIsGain;
+		if (source == SourceType.SKILL_XP && gain)
+		{
+			picks = deadline ? new String[]{"100k", "500k", "1m"} : new String[]{"10k", "50k", "100k"};
+		}
+		else if (source == SourceType.BOSS_KC && gain)
+		{
+			picks = deadline ? new String[]{"10", "50", "100"} : new String[]{"1", "5", "10"};
+		}
+		else if (source == SourceType.POINTS && gain)
+		{
+			picks = deadline ? new String[]{"250", "500", "1000"} : new String[]{"50", "100", "250"};
+		}
+		if (picks != null)
+		{
+			for (String p : picks)
+			{
+				quickPicks.add(Modern.chip("+" + p, () -> targetField.setText(p)));
+			}
+		}
+		quickPicks.setVisible(picks != null);
+	}
+
+	/**
+	 * S10: "= 100k XP a day" for a goal to gain an amount by a due date.
+	 */
+	private void updatePerDay()
+	{
+		SourceType source = (SourceType) sourceBox.getSelectedItem();
+		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
+		boolean gain = existing == null || existing.targetIsGain;
+		Long target = OsrsFormat.parse(targetField.getText());
+		String text = "";
+		if (deadline && gain && dueDate != null && target != null && target > 0
+			&& (source == SourceType.SKILL_XP || source == SourceType.BOSS_KC || source == SourceType.POINTS))
+		{
+			long days = Math.max(1, ChronoUnit.DAYS.between(startDay(), dueDate) + 1);
+			long each = (target + days - 1) / days;
+			text = "= " + GoalText.amount(source, each, true) + GoalText.unit(source) + " a day";
+		}
+		perDay.setText(text);
+		perDay.setVisible(!text.isEmpty());
 	}
 
 	/**
@@ -854,10 +935,11 @@ final class GoalEditor
 		}
 		JCheckBox dontShow = new JCheckBox("Do not show this message again");
 		JPanel panel = new JPanel(new BorderLayout(0, 8));
-		panel.add(new JLabel("<html>\"" + draft.name.replace("<", "&lt;") + "\" has no due date, so it will be placed in "
-			+ "<b>Future</b>.<br>Give it a due date any time with right-click > Edit.</html>"), BorderLayout.CENTER);
+		panel.add(Modern.text("\"" + draft.name + "\" has no due date, so it will be placed in Future.\n"
+			+ "Give it a due date any time with right-click > Edit."), BorderLayout.CENTER);
+		dontShow.setOpaque(false);
 		panel.add(dontShow, BorderLayout.SOUTH);
-		JOptionPane.showMessageDialog(parent, panel, "No due date", JOptionPane.INFORMATION_MESSAGE);
+		Modern.show(parent, "No due date", panel, new String[]{"OK"}, false);
 		if (dontShow.isSelected())
 		{
 			ctx.config.hideFutureNotice(true);
@@ -1016,7 +1098,7 @@ final class GoalEditor
 
 	private JComponent[] addRow(String label, JComponent field)
 	{
-		return addRow(new JLabel(label), field);
+		return addRow(Modern.caps(label), field);
 	}
 
 	/**
@@ -1037,7 +1119,6 @@ final class GoalEditor
 		// later (the target and current boxes change label with what the goal tracks).
 		if (!(field instanceof JCheckBox))
 		{
-			label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			c.gridy = rowCount++;
 			c.insets = new Insets(6, 0, 1, 0);
 			form.add(label, c);

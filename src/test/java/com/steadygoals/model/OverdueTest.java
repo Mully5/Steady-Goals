@@ -52,4 +52,34 @@ public class OverdueTest
 		g.history = new ArrayList<>();
 		assertEquals(-1, Overdue.suggestedEnd(g, 1000));
 	}
+
+	@Test
+	public void restartMissedKeepsLengthAndAmount()
+	{
+		// 5 KC in 1 day (day 100), missed; KC is now 13. Restarting on day 110: 5 more KC, due the same day.
+		Goal g = TaskOrderTest.deadline("a", 100, 0);
+		g.startEpochDay = 100;
+		g.endEpochDay = 100;
+		g.startValue = 10;
+		g.target = 15;
+		g.targetIsGain = true;
+		g.currentValue = 13;
+		Overdue.restartMissed(g, 110);
+		assertEquals(110, g.startEpochDay);
+		assertEquals(110, g.endEpochDay);
+		assertEquals(13, g.startValue);
+		assertEquals(18, g.target);
+
+		// A fixed target over 3 days keeps its target and gets 3 days again.
+		Goal h = TaskOrderTest.deadline("b", 102, 0);
+		h.startEpochDay = 100;
+		h.endEpochDay = 102;
+		h.startValue = 0;
+		h.target = 1000;
+		h.currentValue = 400;
+		Overdue.restartMissed(h, 110);
+		assertEquals(112, h.endEpochDay);
+		assertEquals(1000, h.target);
+		assertEquals(400, h.startValue);
+	}
 }

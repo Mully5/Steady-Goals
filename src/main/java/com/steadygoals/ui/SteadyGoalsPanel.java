@@ -65,12 +65,9 @@ import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -333,10 +330,9 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		bottom.add(error, BorderLayout.NORTH);
 		JPanel buttons = new JPanel(new GridLayout(1, 2, 6, 0));
 		buttons.setOpaque(false);
-		JButton saveButton = new JButton("Save");
-		JButton cancelButton = new JButton("Cancel");
-		saveButton.setFocusPainted(false);
-		cancelButton.setFocusPainted(false);
+		// S10: Cancel on the left in grey, the main action on the right in green.
+		JButton saveButton = Modern.button(title.startsWith("Add") ? "Add goal" : "Save", Modern.PRIMARY);
+		JButton cancelButton = Modern.button("Cancel", Modern.SECONDARY);
 		saveButton.addActionListener(e ->
 		{
 			String problem = save.get();
@@ -352,8 +348,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			}
 		});
 		cancelButton.addActionListener(e -> closeForm());
-		buttons.add(saveButton);
 		buttons.add(cancelButton);
+		buttons.add(saveButton);
 		bottom.add(buttons, BorderLayout.SOUTH);
 		view.add(bottom, BorderLayout.SOUTH);
 
@@ -905,8 +901,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 	private void showFilterMenu()
 	{
 		String current = config.homeFilter();
-		JPopupMenu menu = new JPopupMenu();
-		ButtonGroup group = new ButtonGroup();
+		JPopupMenu menu = Modern.menu();
 		String[][] items = {
 			{HomeFilter.ALL}, {HomeFilter.FAVORITES}, {HomeFilter.LONG_TERM}, null,
 			{HomeFilter.SKILLS}, {HomeFilter.BOSSES}, {HomeFilter.POINTS}, {HomeFilter.GAME_DAILIES},
@@ -916,7 +911,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		{
 			if (item == null)
 			{
-				menu.addSeparator();
+				Modern.separator(menu);
 				continue;
 			}
 			String f = item[0];
@@ -925,28 +920,24 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			{
 				label += " (due in more than " + config.longTermDays() + " d, or no date)";
 			}
-			JRadioButtonMenuItem mi = new JRadioButtonMenuItem(label, f.equals(current));
+			JMenuItem mi = Modern.item(label, Modern.Glyph.NONE, false, f.equals(current));
 			mi.addActionListener(e -> setFilter(f));
-			group.add(mi);
 			menu.add(mi);
 		}
-		menu.addSeparator();
-		JMenu groups = new JMenu("Group");
+		Modern.separator(menu);
 		if (lastGroups.isEmpty())
 		{
-			JMenuItem none = new JMenuItem("No groups yet");
+			JMenuItem none = Modern.item("Group: no groups yet", Modern.Glyph.NONE, false, null);
 			none.setEnabled(false);
-			groups.add(none);
+			menu.add(none);
 		}
 		for (GoalGroup g : sortedGroups())
 		{
 			String f = HomeFilter.GROUP_PREFIX + g.id;
-			JRadioButtonMenuItem mi = new JRadioButtonMenuItem(g.name, f.equals(current));
+			JMenuItem mi = Modern.item("Group: " + g.name, Modern.Glyph.NONE, false, f.equals(current));
 			mi.addActionListener(e -> setFilter(f));
-			group.add(mi);
-			groups.add(mi);
+			menu.add(mi);
 		}
-		menu.add(groups);
 		menu.show(filterButton, 0, filterButton.getHeight());
 	}
 
@@ -1101,8 +1092,8 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 
 	private void showGroupMenu()
 	{
-		JPopupMenu menu = new JPopupMenu();
-		JMenuItem add = new JMenuItem("New group...");
+		JPopupMenu menu = Modern.menu();
+		JMenuItem add = Modern.item("New group...", Modern.Glyph.ADD, false, null);
 		add.addActionListener(e ->
 		{
 			String name = GroupPicker.askName(this, lastGroups, null);
@@ -1116,7 +1107,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		menu.add(add);
 		String id = selectedGroup;
 		String name = id == null ? null : groupName(id);
-		JMenuItem rename = new JMenuItem("Rename group...");
+		JMenuItem rename = Modern.item("Rename group...", Modern.Glyph.EDIT, false, null);
 		rename.setEnabled(name != null);
 		rename.addActionListener(e ->
 		{
@@ -1127,7 +1118,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 			}
 		});
 		menu.add(rename);
-		JMenuItem delete = new JMenuItem("Delete group...");
+		JMenuItem delete = Modern.item("Delete group...", Modern.Glyph.DELETE, true, null);
 		delete.setEnabled(name != null);
 		delete.addActionListener(e -> confirmDeleteGroup(id, name));
 		menu.add(delete);
@@ -1162,9 +1153,7 @@ public class SteadyGoalsPanel extends PluginPanel implements FormHost
 		{
 			message += "\n" + shared + (shared == 1 ? " goal is" : " goals are") + " also in other groups and will be kept.";
 		}
-		int answer = JOptionPane.showConfirmDialog(this, message, "Delete group", JOptionPane.YES_NO_OPTION,
-			onlyHere > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE);
-		if (answer == JOptionPane.YES_OPTION && plugin != null)
+		if (Modern.confirm(this, "Delete group?", message, "Delete", true) && plugin != null)
 		{
 			selectedGroup = null;
 			plugin.deleteGroup(id);

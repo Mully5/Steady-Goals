@@ -32,6 +32,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.JComponent;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -61,8 +62,8 @@ class TodayBar extends JComponent
 	/**
 	 * S21: where each earlier day ended (in the same units as progress), and where today began; null / -1 for none.
 	 */
-	private long[] dayEnds;
-	private long todayFrom = -1;
+	private int sections;
+	private int todaySection;
 
 	TodayBar(long progress, long full, long marker, Color fill, String text,
 		String adjustText, Color adjustColour, boolean adjustBold)
@@ -106,12 +107,13 @@ class TodayBar extends JComponent
 	}
 
 	/**
-	 * Show each day's progress as a tick, with today's part brighter and its tick larger (S21).
+	 * Split the bar into the goal's planned days with a tick between each, and a white mark on
+	 * the tick for the end of today (S34). The fill shows how far ahead of today's mark you are.
 	 */
-	TodayBar withDayMarks(long[] dayEnds, long todayFrom)
+	TodayBar withSections(int sections, int todaySection)
 	{
-		this.dayEnds = dayEnds;
-		this.todayFrom = todayFrom;
+		this.sections = sections;
+		this.todaySection = todaySection;
 		return this;
 	}
 
@@ -123,8 +125,12 @@ class TodayBar extends JComponent
 		int w = getWidth();
 		int h = getHeight();
 
-		g.setColor(ColorScheme.DARK_GRAY_COLOR);
-		g.fillRect(0, 0, w, h);
+		// S9 A: a rounded bar. Everything below is clipped to its shape.
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(ColorScheme.DARKER_GRAY_COLOR.darker());
+		g.fillRoundRect(0, 0, w, h, h, h);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+		g.clip(new RoundRectangle2D.Float(0, 0, w, h, h, h));
 
 		if (full > 0)
 		{
@@ -132,26 +138,17 @@ class TodayBar extends JComponent
 			g.setColor(fill);
 			g.fillRect(0, 0, filled, h);
 
-			if (todayFrom >= 0)
+			if (sections > 1)
 			{
-				int from = (int) Math.min(w, Math.round((double) Math.max(0, todayFrom) / full * w));
-				g.setColor(fill.brighter());
-				g.fillRect(from, 0, Math.max(0, filled - from), h);
-				g.setColor(new Color(0, 0, 0, 200));
-				for (long end : dayEnds)
+				for (int i = 1; i < sections; i++)
 				{
-					int x = (int) Math.round((double) end / full * w);
-					if (x > 0 && x < filled)
-					{
-						g.fillRect(x, 0, 1, h);
-					}
+					int x = (int) Math.round((double) i / sections * w);
+					g.setColor(x < filled ? new Color(0, 0, 0, 200) : new Color(255, 255, 255, 60));
+					g.fillRect(x, 0, 1, h);
 				}
-				if (filled > 0 && progress > todayFrom)
-				{
-					// Today's mark: wider and the full height of the bar.
-					g.setColor(Color.WHITE);
-					g.fillRect(Math.max(0, Math.min(w - 3, filled - 2)), 0, 3, h);
-				}
+				int today = (int) Math.round((double) Math.min(sections, Math.max(1, todaySection)) / sections * w);
+				g.setColor(Color.WHITE);
+				g.fillRect(Math.max(0, Math.min(w - 3, today - 1)), 0, 3, h);
 			}
 
 			if (marker > 0 && marker < full)

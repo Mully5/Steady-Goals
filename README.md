@@ -15,15 +15,20 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Automatic progress.** XP, KC (from the kill count chat message), minigame points and dailies update on their own.
 - **Two reset times.** Game dailies reset at the game's daily reset (00:00 UTC); everything else at your local midnight.
 - **Today's bar** shows exactly what's needed today, with a marker for the original plan when you're behind or ahead.
-- **Color coded.** The outline and bar show the kind of task: daily tasks gray, custom goals tan, quests blue,
-  achievement diaries green, Tears of Guthix tasks light gray with a green box around the stone bowl (all can be
-  changed in the settings). Cards are shaded red when behind and green when ahead; favorites have a gold star and
-  title; done cards are half gray.
+- **Color coded.** A stripe down the left of each card and its bar show the kind of task: daily tasks gray, custom
+  goals tan, quests blue, achievement diaries green, Tears of Guthix tasks light gray with a green box around the stone
+  bowl (all can be changed in the settings). Cards are shaded red when behind and green when ahead; overdue goals get a
+  red OVERDUE tag; favorites have a gold star and title; done cards are half gray.
+- **In-game overlay:** a small box per goal with its icon and today's bar. Choose what it shows (Dailies, Favorites,
+  Dailies & Favorites, or Goals with due dates), or pick per goal with right-click > Show on overlay.
+- **Pop-ups:** a small ring card slides out from the left edge when a goal is done for today or complete.
+- **Skill goal under the XP drops:** when you gain XP in a skill with a goal, its bar for today shows for a few seconds.
 - **One Home page you arrange yourself** by dragging cards; it keeps its order day to day. A **filter**
   (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
   tasks or just the one-time goals, in the same order. A **Notes** tab holds your own notes for each account.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
 - **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed.
+  Restoring a missed goal tries again with the same amount and number of days.
 - **Groups and requirements:** put goals in your own groups (a goal can be in several), make a goal wait for others
   (it's locked until they're done), or add a completion goal that finishes itself when its requirements are done.
 - **Archive** with Finished and Missed sections, keeping each goal's history.
@@ -38,13 +43,14 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   tier you haven't claimed).
 - **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
-- Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`).
+- Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`) and from the
+  collection log page when you open it.
   A KC goal is the number of kills to get by the due date, like an XP gain. Points goals work the same way
   (points to gain from what you have now).
 - **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
 - **Expand** a goal for its overall progress, days left and a chart of your daily progress. Combat level goals show
   which single skill raises get you there. A multi-day goal that's done for today still shows how far along the whole
-  goal is, with a mark for each day.
+  goal is, split into its planned days with a mark for today.
 - **Icons** from the game on every card: the skill or boss by default, or pick any skill, boss, game icon or item (untradeable items too).
 - **OSRS-style numbers:** 100k, 1.23M. KC is always whole kills.
 - Goals are saved separately for each account, with automatic daily backups. **...** lets you export goals to a file,

@@ -124,6 +124,11 @@ public class GoalIcons
 	 */
 	private final Map<String, ImageIcon> cache = new ConcurrentHashMap<>();
 
+	/**
+	 * Images for the in-game overlay and pop-ups, by ref. Filled in as they load.
+	 */
+	private final Map<String, BufferedImage> images = new ConcurrentHashMap<>();
+
 	@Inject
 	GoalIcons(SkillIconManager skillIconManager, SpriteManager spriteManager, ItemManager itemManager)
 	{
@@ -321,6 +326,62 @@ public class GoalIcons
 		{
 			// Unknown skill/boss (e.g. renamed in a later RuneLite) or bad id: keep the plugin icon.
 		}
+	}
+
+	/**
+	 * A goal's icon as an image for the in-game overlay (v1.4). Shows the plugin icon until a slow image
+	 * has loaded. Safe from the client thread.
+	 */
+	public BufferedImage image(String ref)
+	{
+		String key = ref == null ? "" : ref;
+		BufferedImage known = images.get(key);
+		if (known != null)
+		{
+			return known;
+		}
+		BufferedImage placeholder = toImage(finish(fallback, false, null));
+		images.put(key, placeholder);
+		if (ref == null)
+		{
+			return placeholder;
+		}
+		try
+		{
+			if (ref.startsWith(SKILL))
+			{
+				Skill skill = Skill.valueOf(ref.substring(SKILL.length()));
+				images.put(key, toImage(finish(skillIconManager.getSkillImage(skill, false), false, null)));
+			}
+			else if (ref.startsWith(BOSS))
+			{
+				HiscoreSkill boss = HiscoreSkill.valueOf(ref.substring(BOSS.length()));
+				spriteManager.getSpriteAsync(boss.getSpriteId(), 0, img -> images.put(key, toImage(finish(img, false, null))));
+			}
+			else if (ref.startsWith(SPRITE))
+			{
+				GameIcon icon = GameIcon.valueOf(ref.substring(SPRITE.length()));
+				spriteManager.getSpriteAsync(icon.spriteId, 0, img -> images.put(key, toImage(finish(img, false, null))));
+			}
+			else if (ref.startsWith(ITEM))
+			{
+				AsyncBufferedImage img = itemManager.getImage(Integer.parseInt(ref.substring(ITEM.length())));
+				if (img != null)
+				{
+					img.onLoaded(() -> images.put(key, toImage(finish(img, false, null))));
+				}
+			}
+		}
+		catch (IllegalArgumentException e)
+		{
+			// Unknown skill/boss or bad id: keep the plugin icon.
+		}
+		return images.get(key);
+	}
+
+	private static BufferedImage toImage(ImageIcon icon)
+	{
+		return (BufferedImage) icon.getImage();
 	}
 
 	private static void setIfWanted(JLabel label, String key, ImageIcon icon)

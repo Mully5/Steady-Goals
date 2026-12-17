@@ -73,4 +73,28 @@ public final class Overdue
 		long days = Math.max(1, (long) Math.ceil(remaining / pace - 1e-9));
 		return today + days - 1;
 	}
+
+	/**
+	 * Restart a goal that was marked as missed: same length and same amount as before, from today.
+	 * A "gain X" goal gets X again from where you are now; a fixed target (e.g. level 80) keeps it.
+	 */
+	public static void restartMissed(Goal g, long today)
+	{
+		long length = g.endEpochDay > 0 ? Math.max(0, g.endEpochDay - g.startEpochDay) : 0;
+		long gain = g.target - g.startValue;
+		g.startEpochDay = today;
+		g.endEpochDay = g.endEpochDay > 0 ? today + length : 0;
+		if (g.hasValue())
+		{
+			g.startValue = g.currentValue;
+			g.dayStartValue = g.currentValue;
+			if (g.targetIsGain)
+			{
+				g.target = g.currentValue + Math.max(0, gain);
+			}
+		}
+		g.remindedOverdue = false;
+		g.remindedDueDay = 0;
+		g.notifiedToday = false;
+	}
 }

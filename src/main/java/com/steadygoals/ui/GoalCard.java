@@ -46,7 +46,6 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -54,6 +53,7 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.RescaleOp;
 import java.time.Instant;
@@ -61,7 +61,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -88,7 +87,11 @@ class GoalCard extends JPanel
 	private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
 	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 	private static final Font SYMBOL_FONT = new Font(Font.DIALOG, Font.PLAIN, 11);
-	private static final int ARC = 10;
+	private static final int ARC = 14;
+	/**
+	 * S9 A: the kind of goal shows as a stripe down the left edge instead of an outline.
+	 */
+	private static final int STRIPE = 5;
 	private static final int TEXT_WIDTH = 125;
 	private static final int DRAG_START = 6;
 	static final long CELEBRATE_MS = 1400;
@@ -175,7 +178,7 @@ class GoalCard extends JPanel
 		else if (!done && plan.isOverdue())
 		{
 			this.tint = config.behindColour();
-			this.tintAmount = 0.16f;
+			this.tintAmount = 0.26f;
 		}
 		else if (!dim && scheduleColour() != null)
 		{
@@ -192,14 +195,19 @@ class GoalCard extends JPanel
 
 		setOpaque(false);
 		setLayout(new BorderLayout(6, 0));
-		setBorder(new EmptyBorder(6, 6, 6, 6));
+		setBorder(new EmptyBorder(6, 6 + STRIPE, 6, 6));
 		add(iconColumn(onToggleExpand), BorderLayout.WEST);
 
 		JPanel column = new JPanel();
 		column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
 		column.setOpaque(false);
 		addRow(column, titleRow(onToggleExpand));
-		if (!done || expanded || goal.archived)
+		if (!done && !expanded && !goal.archived && plan.isOverdue())
+		{
+			// S9 A: an overdue goal says so with a red tag instead of the usual line.
+			addRow(column, overdueRow(onToggleExpand));
+		}
+		else if (!done || expanded || goal.archived)
 		{
 			String text = goal.archived ? archivedText() : descriptionText();
 			// One short line while collapsed (S2); the whole text, wrapped, once opened.
@@ -276,34 +284,9 @@ class GoalCard extends JPanel
 		return category;
 	}
 
-	/**
-	 * Outline and bar colour for each kind of task: ToG, quests, diaries, daily tasks, or custom goals.
-	 */
 	static Color typeColour(Goal goal, SteadyGoalsConfig config)
 	{
-		if (goal.tog)
-		{
-			return config.togColour();
-		}
-		// Anything added as a diary's requirement (quests too) takes the diary's green.
-		if (goal.source == SourceType.DIARY || "DIARY".equals(goal.madeFor))
-		{
-			return config.diaryColour();
-		}
-		if (goal.source == SourceType.QUEST || goal.source == SourceType.QUEST_POINTS)
-		{
-			return config.questColour();
-		}
-		// Skill, combat level and other goals added as requirements take their quest's or diary's colour.
-		if ("DIARY".equals(goal.madeFor))
-		{
-			return config.diaryColour();
-		}
-		if ("QUEST".equals(goal.madeFor))
-		{
-			return config.questColour();
-		}
-		return goal.kind == GoalKind.DAILY ? config.dailyColour() : config.customColour();
+		return CardColours.typeColour(goal, config);
 	}
 
 	/**
@@ -340,13 +323,12 @@ class GoalCard extends JPanel
 		{
 			base = mix(base, Color.WHITE, 0.05f);
 		}
-		// Soft shading: a touch lighter at the top, a touch darker at the bottom.
-		g2.setPaint(new GradientPaint(0, 0, mix(base, Color.WHITE, dim ? 0.04f : 0.06f),
-			0, h, mix(base, Color.BLACK, 0.12f)));
+		// S9 A: a flat rounded card with the kind of goal as a stripe down the left edge, no outline.
+		g2.setColor(base);
 		g2.fillRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
-		g2.setStroke(new BasicStroke(dim ? 1.2f : 1.6f));
+		g2.setClip(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, ARC, ARC));
 		g2.setColor(outline);
-		g2.drawRoundRect(1, 1, w - 3, h - 3, ARC, ARC);
+		g2.fillRect(0, 0, STRIPE, h);
 		g2.dispose();
 	}
 
@@ -512,6 +494,40 @@ class GoalCard extends JPanel
 		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		label.setComponentPopupMenu(menu);
 		return label;
+	}
+
+	/**
+	 * A red "OVERDUE" tag with the due date (S9 A).
+	 */
+	private JComponent overdueRow(Runnable onToggleExpand)
+	{
+		JPanel row = new JPanel(new BorderLayout(4, 0));
+		row.setOpaque(false);
+		JLabel tag = new JLabel("OVERDUE")
+		{
+			@Override
+			protected void paintComponent(Graphics g)
+			{
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(config.behindColour());
+				g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+				g2.dispose();
+				super.paintComponent(g);
+			}
+		};
+		tag.setFont(FontManager.getRunescapeSmallFont());
+		tag.setForeground(Color.WHITE);
+		tag.setBorder(new EmptyBorder(0, 4, 0, 4));
+		tag.setComponentPopupMenu(menu);
+		row.add(tag, BorderLayout.WEST);
+		String since = "since " + DUE_FORMAT.format(LocalDate.ofEpochDay(goal.endEpochDay));
+		JLabel when = oneLine(since, descriptionText());
+		when.setForeground(mix(config.behindColour(), Color.WHITE, 0.45f));
+		onClick(when, onToggleExpand);
+		onClick(tag, onToggleExpand);
+		row.add(when, BorderLayout.CENTER);
+		return row;
 	}
 
 	private JLabel oneLine(String shortText, String fullText)
@@ -903,41 +919,19 @@ class GoalCard extends JPanel
 	}
 
 	/**
-	 * The overall bar with a tick where each earlier day ended, and today's part brighter with a larger tick.
+	 * The overall bar split into the goal's planned days, with a white mark where today's part of the plan ends (S34).
 	 */
 	private JComponent dayMarksBar()
 	{
 		long span = goal.overallSpan();
 		long gained = goal.overallGained();
-		long today = goal.todayProgress();
-		long before = Math.max(0, Math.min(span, gained - today));
-		List<Long> ends = new ArrayList<>();
-		long sum = 0;
-		if (goal.history != null)
-		{
-			for (DayRecord r : goal.history)
-			{
-				if (r.day >= goal.startEpochDay && r.day < goal.dayEpochDay && r.gained > 0)
-				{
-					sum += r.gained;
-					if (sum < before)
-					{
-						ends.add(sum);
-					}
-				}
-			}
-		}
-		ends.add(before);
-		long[] marks = new long[ends.size()];
-		for (int i = 0; i < marks.length; i++)
-		{
-			marks[i] = ends.get(i);
-		}
+		int days = (int) Math.max(1, goal.endEpochDay - goal.startEpochDay + 1);
+		int todayIndex = (int) Math.max(1, Math.min(days, goal.dayEpochDay - goal.startEpochDay + 1));
 		int percent = (int) (gained * 100 / span);
 		String text = amount(gained) + " / " + amount(span) + unit() + " (" + percent + "%)";
 		return withMenu(new TodayBar(gained, span, -1, category, text, null, null, false)
 			.withShortText(percent + "% overall")
-			.withDayMarks(marks, before));
+			.withSections(days, todayIndex));
 	}
 
 	private ProgressBar overallBar()
