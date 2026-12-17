@@ -76,7 +76,6 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.components.ProgressBar;
 
 /**
  * One goal in the side panel, styled like the Leagues task list: icon on the left, bold title, grey description,
@@ -935,26 +934,30 @@ class GoalCard extends JPanel
 			.withSections(days, todayIndex));
 	}
 
-	private ProgressBar overallBar()
+	/**
+	 * The expanded card's overall bar (1.4.4: the same rounded style as the other bars, with the planned days marked).
+	 */
+	private JComponent overallBar()
 	{
 		// Progress toward this goal only (e.g. 125k / 250k gained), not the skill's total XP or the boss's total KC.
 		long span = goal.overallSpan();
 		long gained = goal.overallGained();
 		int percent = (int) (gained * 100 / span);
-		ProgressBar bar = new ProgressBar();
-		bar.setMaximumValue(100);
-		bar.setValue(percent);
-		bar.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		bar.setForeground(plan.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : category);
 		String label = amount(gained) + " / " + amount(span) + unit() + " (" + percent + "%)";
 		if (goal.source == SourceType.SKILL_LEVEL)
 		{
 			label = amount(gained) + " / " + amount(span) + " XP to lvl " + goal.targetLevel;
 		}
-		bar.setCenterLabel(label);
+		TodayBar bar = new TodayBar(gained, span, -1, plan.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : category,
+			label, null, null, false).withShortText(percent + "% overall");
+		int days = (int) (goal.endEpochDay - goal.startEpochDay + 1);
+		if (goal.endEpochDay > 0 && days > 1 && !plan.isComplete())
+		{
+			int todayIndex = (int) Math.max(1, Math.min(days, goal.dayEpochDay - goal.startEpochDay + 1));
+			bar.withSections(days, todayIndex);
+		}
 		bar.setToolTipText("Progress toward this goal: " + percent + "%");
-		bar.setComponentPopupMenu(menu);
-		return bar;
+		return withMenu(bar);
 	}
 
 	private String archivedText()

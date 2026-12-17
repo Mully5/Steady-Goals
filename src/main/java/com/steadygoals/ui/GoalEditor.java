@@ -680,6 +680,7 @@ final class GoalEditor
 				quickPicks.add(Modern.chip("+" + n + (n == 1 ? " lvl" : " lvls"), () -> addLevels(n)));
 			}
 			quickPicks.setVisible(true);
+			refreshQuickPicks();
 			return;
 		}
 		if (picks != null)
@@ -690,6 +691,20 @@ final class GoalEditor
 			}
 		}
 		quickPicks.setVisible(picks != null);
+		refreshQuickPicks();
+	}
+
+	/**
+	 * 1.4.4: lay out and repaint the quick picks right away, so the old chips don't stay drawn between the new ones.
+	 */
+	private void refreshQuickPicks()
+	{
+		quickPicks.revalidate();
+		quickPicks.repaint();
+		if (quickPicks.getParent() != null)
+		{
+			quickPicks.getParent().repaint();
+		}
 	}
 
 	/**

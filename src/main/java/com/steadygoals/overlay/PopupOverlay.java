@@ -25,6 +25,7 @@
 package com.steadygoals.overlay;
 
 import com.steadygoals.SteadyGoalsConfig;
+import com.steadygoals.model.OverlaySize;
 import com.steadygoals.ui.GoalIcons;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -150,27 +151,29 @@ public class PopupOverlay extends Overlay
 		{
 			out = 0;
 		}
-		// The "Pop-up size" setting (1.4.3) scales the whole card.
-		double scale = config.popupSize().scale;
-		if (scale != 1.0)
-		{
-			g.scale(scale, scale);
-		}
-		int x = (int) Math.round(-WIDTH * out);
-		int y = (int) (client.getCanvasHeight() * 0.35 / scale);
+		// The "Pop-up size" setting: each size is laid out at its real size with the game's own fonts (1.4.4;
+		// scaling the drawing made the text grainy).
+		OverlaySize size = config.popupSize();
+		boolean large = size == OverlaySize.LARGE;
+		int width = large ? WIDTH : size == OverlaySize.MEDIUM ? 170 : 140;
+		int height = large ? HEIGHT : size == OverlaySize.MEDIUM ? 42 : 34;
+		int r = large ? 19 : size == OverlaySize.MEDIUM ? 15 : 12;
+		int iconSize = large ? 0 : size == OverlaySize.MEDIUM ? 22 : 18;
+		int ringLeft = large ? 28 : r + 7;
+		int x = (int) Math.round(-width * out);
+		int y = (int) (client.getCanvasHeight() * 0.35);
 		double fill = Math.max(0, Math.min(1, (t - SLIDE_MS) / (double) FILL_MS));
 		Color colour = popup.complete ? config.favoriteColour() : config.aheadColour();
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		Draw.panel(g, x, y, WIDTH, HEIGHT);
+		Draw.panel(g, x, y, width, height);
 		g.setColor(colour);
-		g.fillRect(x + WIDTH - 3, y, 3, HEIGHT);
+		g.fillRect(x + width - 3, y, 3, height);
 
 		// The ring around the icon.
-		int r = 19;
-		int cx = x + 28;
-		int cy = y + HEIGHT / 2;
-		g.setStroke(new BasicStroke(4f));
+		int cx = x + ringLeft;
+		int cy = y + height / 2;
+		g.setStroke(new BasicStroke(large ? 4f : 3f));
 		g.setColor(Draw.TRACK);
 		g.drawOval(cx - r, cy - r, r * 2, r * 2);
 		g.setColor(colour);
@@ -179,19 +182,28 @@ public class PopupOverlay extends Overlay
 		BufferedImage img = icons.image(popup.ref);
 		if (img != null)
 		{
-			g.drawImage(img, cx - img.getWidth() / 2, cy - img.getHeight() / 2, null);
+			if (large)
+			{
+				g.drawImage(img, cx - img.getWidth() / 2, cy - img.getHeight() / 2, null);
+			}
+			else
+			{
+				Draw.icon(g, img, cx - iconSize / 2, cy - iconSize / 2, iconSize);
+			}
 		}
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-		Font bold = FontManager.getRunescapeBoldFont();
+		Font title = size == OverlaySize.SMALL ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeBoldFont();
 		Font small = FontManager.getRunescapeSmallFont();
-		int tx = x + 56;
-		int room = WIDTH - 56 - 8;
-		g.setFont(bold);
-		shadowed(g, popup.complete ? "Goal complete!" : "Done for today", tx, y + 20, colour);
+		int tx = cx + r + 9;
+		int room = x + width - 8 - tx;
+		g.setFont(title);
+		int titleY = large ? y + 20 : y + height / 2 - 3;
+		shadowed(g, popup.complete ? "Goal complete!" : "Done for today", tx, titleY, colour);
 		g.setFont(small);
-		shadowed(g, fit(g.getFontMetrics(), popup.name, room), tx, y + 38, Color.WHITE);
-		return new Dimension((int) Math.ceil(WIDTH * scale), (int) Math.ceil(HEIGHT * scale));
+		shadowed(g, fit(g.getFontMetrics(), popup.name, room), tx, large ? y + 38 : titleY + (size == OverlaySize.SMALL ? 12 : 15),
+			Color.WHITE);
+		return new Dimension(width, height);
 	}
 
 	private static double ease(double v)

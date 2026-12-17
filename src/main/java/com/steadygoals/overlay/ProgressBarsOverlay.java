@@ -113,8 +113,9 @@ public class ProgressBarsOverlay extends Overlay
 				continue;
 			}
 			Goal best = pick(moved, goals);
-			if (best == null)
+			if (best == null || isDoneToday(best))
 			{
+				// 1.4.4: no bar once every goal for this skill (or boss...) is done for today.
 				continue;
 			}
 			show(key(moved), best, now);
@@ -212,6 +213,11 @@ public class ProgressBarsOverlay extends Overlay
 			return due < bestDue;
 		}
 		return g.favorite && !best.favorite;
+	}
+
+	static boolean isDoneToday(Goal g)
+	{
+		return TodayStatus.of(g, DailyPlan.of(g, GoalTracker.todayFor(g)), true).tone == TodayStatus.Tone.DONE;
 	}
 
 	private static long dueOf(Goal g)

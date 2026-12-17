@@ -174,24 +174,19 @@ Everything still to test, newest first.
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T195 | 1.4.3 | — | Edit a goal you've made progress on (e.g. 100k into 500k XP): change the amount to 200k and Save, pick **Change goal amount**. Edit it again and pick **Reset goal** | You're asked which you want. Change goal amount keeps your progress (100k / 200k); Reset goal starts again from today (0 / 200k). Cancel goes back to the form. Changing only the name or icon doesn't ask |
+| T200 | 1.4.4 | — | Look at the text on the card bars at your usual window size | The text on the bars is smoother. Plain card text and in-game overlay text can still look grainy if Windows display scaling isn't 100% or 200%, or with Stretched mode on (see the 1.4.4 notes) |
+| T199 | 1.4.4 | — | Set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The smaller pop-ups are drawn at their real size: the text is as sharp as on Large (long names are cut with "...") |
+| T198 | 1.4.4 | — | Open (expand) the card of a multi-day goal with progress | The overall bar is rounded like the other bars, with a tick for each planned day and the white mark on today's |
+| T197 | 1.4.4 | — | Finish today's amount on a skill goal, then keep training that skill | No progress bar shows for it once it's done for today (if another goal for that skill isn't done yet, that one shows) |
+| T196 | 1.4.4 | — | **+ Add goal**: pick Skill XP, then switch **Tracks** to Skill level, One-time | Only the four chips +1 lvl, +3 lvls, +5 lvls, +10 lvls show, with nothing left over between them (B21) |
 | T194 | 1.4.3 | — | Get a kill on a boss you have a KC goal for (or earn points for a points goal), and gain XP in a skill with a goal soon after | A bar shows for each, stacked below each other (up to 3). The setting is now called **Progress bars**. Logging in doesn't pop up bars for progress made elsewhere |
-| T193 | 1.4.3 | — | Have two goals for the same skill (e.g. two Woodcutting goals), then gain XP in it | The bar shows the goal closest to done for today; if they are level, the one due sooner. Goals already done for today come last |
-| T192 | 1.4.3 | — | RuneLite settings > Steady Goals > Overlay and pop-ups: set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The pop-up gets smaller with each step (Large is the 1.4.2 size). The box setting is now called **Overlay box size** |
 | T187 | 1.4.2 | — (retest in 1.4.3) | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
-| T183 | 1.4.2 | — | Finish today's amount on a daily (or right-click it > **Mark complete for today**) while the overlay shows it | Its box disappears from the overlay once it's done. Right-click a card > **Keep on overlay once done** keeps that goal's box (with a green check) after it's done (replaces "Hide on overlay once done") |
-| T173 | 1.4.1 | — (retest in 1.4.2) | Finish today's amount on a goal, then finish a whole goal (Mark complete works too) | A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show |
 | T182 | 1.4.1 | — | Add a goal, move cards around within a few seconds, wait 15 seconds, then close RuneLite with IntelliJ's red Stop button and start it again (B17) | The new card order is kept |
-| T177 | 1.4.1 | — | A multi-day goal that is done for today, card closed (S34) | The bar is split into the planned days with evenly spaced black ticks (a 3-day goal has 2), and a white mark on the tick for the end of today. The fill shows how far past today's mark you are |
-| T165 | 1.3.6 | — | With a Miscellania approval goal, after the game reset (00:00 UTC) go to Miscellania when approval is already 100% and stay a minute | The goal is done for today even though the approval didn't change (B14) |
 | T130 | 1.3.1 | — | Add **Recipe for Disaster** (if not done) | Each subquest you haven't finished is its own goal (e.g. "Recipe for Disaster - Pirate Pete"), shown as "RFD - Pirate Pete" on collapsed cards |
-| T127 | 1.3.1 | — | **B1**: finish a daily task, switch to another account and back | The finished task stays finished (it doesn't flash back to not done) |
 | T119 | 1.3.1 | — | Add a quest goal while logged out | It's saved; its requirement goals appear when you log in |
 | T116 | 1.3.1 | — | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
 | T112 | 1.3.1 | — | A quest that needs another quest only **started** | The requirement goal is named "Start (quest name)" and completes when you start it |
 | T111 | 1.3.1 | — | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
-| T32 | 1.1.5 | — | Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses | The KC is picked up from kill messages, `!kc` and the Boss Kill Log |
-| T18 | 1.1.1 | — | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on) |
 | T17 | 1.1 | — | Earn Slayer, NMZ or Tithe Farm points on mobile, then log in with the plugin | Points goals catch up straight away |
 
 ### Tests by version

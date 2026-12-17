@@ -2,20 +2,41 @@
 
 Every test, under the version it was added in (and the version it was done in). Open tests are listed in GUIDE.md.
 
-## 1.4.3 (5 tests, 5 open)
+## 1.4.4 (6 tests, 6 open)
+
+From the 1.4.3 test: no leftover bits between the level quick picks (B21), no progress bar for goals already done for today (B22), the expanded card's overall bar in the rounded style, pop-up sizes drawn at their real size (sharp text), and smoother text on the bars. Replace the whole **src** folder as usual.
+
+| # | Added in | Done in | Try this | You should see |
+|---|---|---|---|---|
+| T200 | 1.4.4 | — | Look at the text on the card bars at your usual window size | The text on the bars is smoother. Plain card text and in-game overlay text can still look grainy if Windows display scaling isn't 100% or 200%, or with Stretched mode on (see the 1.4.4 notes) |
+| T199 | 1.4.4 | — | Set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The smaller pop-ups are drawn at their real size: the text is as sharp as on Large (long names are cut with "...") |
+| T198 | 1.4.4 | — | Open (expand) the card of a multi-day goal with progress | The overall bar is rounded like the other bars, with a tick for each planned day and the white mark on today's |
+| T197 | 1.4.4 | — | Finish today's amount on a skill goal, then keep training that skill | No progress bar shows for it once it's done for today (if another goal for that skill isn't done yet, that one shows) |
+| T196 | 1.4.4 | — | **+ Add goal**: pick Skill XP, then switch **Tracks** to Skill level, One-time | Only the four chips +1 lvl, +3 lvls, +5 lvls, +10 lvls show, with nothing left over between them (B21) |
+| T187 | 1.4.2 | — | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
+
+
+## 1.4.3 (12 tests, 2 open)
 
 From the 1.4.2 test: **Pop-up size** setting, **Overlay box size** (renamed), all four skill level quick picks, progress bars for KC and points too (stacked, the goal closest to done for today first), and a choice between **Change goal amount** and **Reset goal** when you edit a goal you've made progress on. Replace the whole **src** folder as usual (XpGoalOverlay.java is gone: it's now ProgressBarsOverlay.java).
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T195 | 1.4.3 | — | Edit a goal you've made progress on (e.g. 100k into 500k XP): change the amount to 200k and Save, pick **Change goal amount**. Edit it again and pick **Reset goal** | You're asked which you want. Change goal amount keeps your progress (100k / 200k); Reset goal starts again from today (0 / 200k). Cancel goes back to the form. Changing only the name or icon doesn't ask |
+| ~~T195~~ | ~~1.4.3~~ | ~~1.4.3~~ | ~~Edit a goal you've made progress on (e.g. 100k into 500k XP): change the amount to 200k and Save, pick **Change goal amount**. Edit it again and pick **Reset goal**~~ | ~~You're asked which you want. Change goal amount keeps your progress (100k / 200k); Reset goal starts again from today (0 / 200k). Cancel goes back to the form. Changing only the name or icon doesn't ask~~ |
 | T194 | 1.4.3 | — | Get a kill on a boss you have a KC goal for (or earn points for a points goal), and gain XP in a skill with a goal soon after | A bar shows for each, stacked below each other (up to 3). The setting is now called **Progress bars**. Logging in doesn't pop up bars for progress made elsewhere |
-| T193 | 1.4.3 | — | Have two goals for the same skill (e.g. two Woodcutting goals), then gain XP in it | The bar shows the goal closest to done for today; if they are level, the one due sooner. Goals already done for today come last |
-| T192 | 1.4.3 | — | RuneLite settings > Steady Goals > Overlay and pop-ups: set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The pop-up gets smaller with each step (Large is the 1.4.2 size). The box setting is now called **Overlay box size** |
+| ~~T193~~ | ~~1.4.3~~ | ~~1.4.3~~ | ~~Have two goals for the same skill (e.g. two Woodcutting goals), then gain XP in it~~ | ~~The bar shows the goal closest to done for today; if they are level, the one due sooner. Goals already done for today come last~~ |
+| ~~T192~~ | ~~1.4.3~~ | ~~1.4.3~~ | ~~RuneLite settings > Steady Goals > Overlay and pop-ups: set **Pop-up size** to Medium, then Small, and finish a goal for today each time~~ | ~~The pop-up gets smaller with each step (Large is the 1.4.2 size). The box setting is now called **Overlay box size**~~ |
 | T187 | 1.4.2 | — | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
+| ~~T183~~ | ~~1.4.2~~ | ~~1.4.3~~ | ~~Finish today's amount on a daily (or right-click it > **Mark complete for today**) while the overlay shows it~~ | ~~Its box disappears from the overlay once it's done. Right-click a card > **Keep on overlay once done** keeps that goal's box (with a green check) after it's done (replaces "Hide on overlay once done")~~ |
+| ~~T177~~ | ~~1.4.1~~ | ~~1.4.3~~ | ~~A multi-day goal that is done for today, card closed (S34)~~ | ~~The bar is split into the planned days with evenly spaced black ticks (a 3-day goal has 2), and a white mark on the tick for the end of today. The fill shows how far past today's mark you are~~ |
+| ~~T173~~ | ~~1.4.1~~ | ~~1.4.3~~ | ~~Finish today's amount on a goal, then finish a whole goal (Mark complete works too)~~ | ~~A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show~~ |
+| ~~T165~~ | ~~1.3.6~~ | ~~1.4.3~~ | ~~With a Miscellania approval goal, after the game reset (00:00 UTC) go to Miscellania when approval is already 100% and stay a minute~~ | ~~The goal is done for today even though the approval didn't change (B14)~~ |
+| ~~T127~~ | ~~1.3.1~~ | ~~1.4.3~~ | ~~**B1**: finish a daily task, switch to another account and back~~ | ~~The finished task stays finished (it doesn't flash back to not done)~~ |
+| ~~T32~~ | ~~1.1.5~~ | ~~1.4.3~~ | ~~Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses~~ | ~~The KC is picked up from kill messages, `!kc` and the Boss Kill Log~~ |
+| ~~T18~~ | ~~1.1.1~~ | ~~1.4.3~~ | ~~Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`)~~ | ~~KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on)~~ |
 
 
-## 1.4.2 (15 tests, 3 open)
+## 1.4.2 (15 tests, 1 open)
 
 Fixes from the 1.4.1 test: pop-ups now show (B19), done goals hide from the overlay unless you tick **Keep on overlay once done**, smaller shaded overlay boxes, a thinner bar under the XP drops, smoother card edges, skill level quick picks, the ToG countdown on the game reset, and new settings **Overlay size** and **Pop-up time** plus the due date in the overlay hover. Replace the whole **src** folder as usual.
 
@@ -29,8 +50,8 @@ Fixes from the 1.4.1 test: pop-ups now show (B19), done goals hide from the over
 | ~~T186~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Look closely at the cards' rounded corners, the colored stripe and the bars (S9)~~ | ~~Smooth edges, no jagged steps along the curves~~ |
 | ~~T185~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Gain XP in a skill that has a goal (S28)~~ | ~~The bar under the XP drops is one thin row: the bar with "goal name: today's amount" written on it~~ |
 | ~~T184~~ | ~~1.4.2~~ | ~~1.4.2~~ | ~~Look at the overlay boxes with a goal behind, one ahead and one overdue (e.g. make the overdue one a favorite)~~ | ~~Boxes are about a third smaller. Each box takes the card's shade: slight red when behind, stronger red when overdue, slight green when ahead~~ |
-| T183 | 1.4.2 | — | Finish today's amount on a daily (or right-click it > **Mark complete for today**) while the overlay shows it | Its box disappears from the overlay once it's done. Right-click a card > **Keep on overlay once done** keeps that goal's box (with a green check) after it's done (replaces "Hide on overlay once done") |
-| T173 | 1.4.1 | — | Finish today's amount on a goal, then finish a whole goal (Mark complete works too) | A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show |
+| ~~T183~~ | ~~1.4.2~~ | ~~1.4.3~~ | ~~Finish today's amount on a daily (or right-click it > **Mark complete for today**) while the overlay shows it~~ | ~~Its box disappears from the overlay once it's done. Right-click a card > **Keep on overlay once done** keeps that goal's box (with a green check) after it's done (replaces "Hide on overlay once done")~~ |
+| ~~T173~~ | ~~1.4.1~~ | ~~1.4.3~~ | ~~Finish today's amount on a goal, then finish a whole goal (Mark complete works too)~~ | ~~A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show~~ |
 | ~~T169~~ | ~~1.3.6~~ | ~~1.4.2~~ | ~~Right-click an overdue goal that has had progress in the last 7 days and pick **Suggested extension (due ...)**~~ | ~~The goal starts again from today: what's left becomes the goal, due on the date the menu showed (what's left divided by your average per day over the last 7 days, rounded up). The red overdue shade is gone and the card's bar starts from 0~~ |
 | ~~T85~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Switch to another account~~ | ~~Its Last visit isn't set to today by mistake~~ |
 | ~~T84~~ | ~~1.2.1-fix3~~ | ~~1.4.2~~ | ~~Walk into Juna's cave and out without playing~~ | ~~Last visit doesn't change~~ |
@@ -38,7 +59,7 @@ Fixes from the 1.4.1 test: pop-ups now show (B19), done goals hide from the over
 | ~~T65~~ | ~~1.2.1~~ | ~~1.4.2~~ | ~~Visit the Tears of Guthix cave~~ | ~~Last visit updates by itself when you leave. **Set...** lets you type a visit the plugin missed~~ |
 
 
-## 1.4.1 (15 tests, 3 open)
+## 1.4.1 (15 tests, 1 open)
 
 Version 1.4 starts here: the in-game overlay (style A boxes), the ring pop-up, the skill bar under the XP drops (S28), KC from the collection log page (S33), Restore of missed goals (B18), planned day marks (S34), the new card style (S9 A), modern menus, pop-up windows and form (S10), and the save fix B17. New settings are under RuneLite settings > Steady Goals > **Overlay and pop-ups**. Do the dev branch steps in GUIDE.md and replace the whole **src** folder as usual (there's a new **overlay** folder).
 
@@ -49,11 +70,11 @@ Version 1.4 starts here: the in-game overlay (style A boxes), the ring pop-up, t
 | ~~T180~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Delete a test goal, archive a daily, and set a KC (S10)~~ | ~~Dark pop-up windows with a bold title and buttons that say what they do (Cancel / Delete in red, Cancel / Archive in green). Escape closes them~~ |
 | ~~T179~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Right-click a card, the **Filter** button, the Groups tab's **...** menu and the top **...** menu (S10)~~ | ~~Dark rounded menus with small icons, the row under the mouse in blue, Delete in red~~ |
 | ~~T178~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Look at the cards on Home (S9 A)~~ | ~~Rounded cards with no outline and a colored stripe down the left edge for the kind of goal. Rounded bars. Behind = slight red shade, ahead = slight green, overdue = stronger red with a red OVERDUE tag and "since <date>"~~ |
-| T177 | 1.4.1 | — | A multi-day goal that is done for today, card closed (S34) | The bar is split into the planned days with evenly spaced black ticks (a 3-day goal has 2), and a white mark on the tick for the end of today. The fill shows how far past today's mark you are |
+| ~~T177~~ | ~~1.4.1~~ | ~~1.4.3~~ | ~~A multi-day goal that is done for today, card closed (S34)~~ | ~~The bar is split into the planned days with evenly spaced black ticks (a 3-day goal has 2), and a white mark on the tick for the end of today. The fill shows how far past today's mark you are~~ |
 | ~~T176~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Mark an overdue goal as missed, then in **Archive** > Missed right-click it > **Restore (try again)** (B18)~~ | ~~It comes back starting today with the same amount and number of days it had (e.g. 5 KC in 1 day again), not overdue~~ |
 | ~~T175~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Open the collection log page of a boss you have a KC goal for (e.g. Wintertodt) after killing it on mobile (S33)~~ | ~~The goal's KC updates to the number shown on the page~~ |
 | ~~T174~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~With a skill XP goal, gain XP in that skill (S28)~~ | ~~A small bar with the goal's name and today's progress shows at the top right (under the XP drops area) for about 8 seconds, then fades. Setting **Skill goal under XP drops** turns it off~~ |
-| T173 | 1.4.1 | — | Finish today's amount on a goal, then finish a whole goal (Mark complete works too) | A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show |
+| ~~T173~~ | ~~1.4.1~~ | ~~1.4.3~~ | ~~Finish today's amount on a goal, then finish a whole goal (Mark complete works too)~~ | ~~A small card slides out from the middle of the left edge, its ring fills (green "Done for today", gold "Goal complete!"), then it slides back after about 4 seconds. Setting **Pop-ups** chooses which ones show~~ |
 | ~~T172~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Right-click a card: tick **Show on overlay** on a goal that isn't showing, and untick it on one that is. Then tick **Hide on overlay once done** on a daily you finish~~ | ~~The card's own choice wins over the setting. The daily's box disappears once it's done for today~~ |
 | ~~T171~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Change **Overlay shows** to Dailies, then Favorites, then Goals with due dates, then Off~~ | ~~The boxes change to match each setting; Off hides the overlay. Alt+drag moves it~~ |
 | ~~T170~~ | ~~1.4.1~~ | ~~1.4.1~~ | ~~Make sure **Overlay shows** (RuneLite settings > Steady Goals > Overlay and pop-ups) is "Dailies & Favorites", then log in~~ | ~~A small box per daily task and favorite at the top left of the game: the goal's icon with today's bar under it, red when behind, green when ahead or done (with a green check). Hover a box for its name and numbers~~ |
@@ -61,7 +82,7 @@ Version 1.4 starts here: the in-game overlay (style A boxes), the ring pop-up, t
 | ~~T19~~ | ~~1.1.1~~ | ~~1.4.1~~ | ~~Kill a boss on mobile, then log in with the plugin~~ | ~~The KC updates on your next kill, or when you open the Boss Kill Log or type `!kc` (the game doesn't send KC at login)~~ |
 
 
-## 1.3.6 (10 tests, 1 open)
+## 1.3.6 (10 tests, 0 open)
 
 Miscellania fix (B14), saving right away so a crash doesn't lose goals (B16), the Notes tab (S31) and the colored ToG visit days (S32). T163 (day marks) carries over. Close RuneLite with the window's X, not IntelliJ's Stop button. Do the dev branch steps in GUIDE.md and replace the whole **src** folder as usual.
 
@@ -71,7 +92,7 @@ Miscellania fix (B14), saving right away so a crash doesn't lose goals (B16), th
 | ~~T168~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~Click the **Notes** tab (second row, next to Goals), type a few lines, switch tabs, then log out and back in~~ | ~~Your text is still there. Another account has its own notes. Gaining XP while typing doesn't interrupt you (S31)~~ |
 | ~~T167~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~Add a test goal, wait about 15 seconds, then close RuneLite with IntelliJ's red Stop button (a forced close) and start it again~~ | ~~The new goal is still there (B16). Normally close RuneLite with the window's X~~ |
 | ~~T166~~ | ~~1.3.6~~ | ~~1.3.6~~ | ~~**ToG** tab, before and after the day you can go again~~ | ~~Only the "(2 d)" part of "Next visit: ..." is colored: red while you still have to wait, and "(now!)" in green once you can go (S32)~~ |
-| T165 | 1.3.6 | — | With a Miscellania approval goal, after the game reset (00:00 UTC) go to Miscellania when approval is already 100% and stay a minute | The goal is done for today even though the approval didn't change (B14) |
+| ~~T165~~ | ~~1.3.6~~ | ~~1.4.3~~ | ~~With a Miscellania approval goal, after the game reset (00:00 UTC) go to Miscellania when approval is already 100% and stay a minute~~ | ~~The goal is done for today even though the approval didn't change (B14)~~ |
 | ~~T163~~ | ~~1.3.5~~ | ~~1.3.6~~ | ~~Make a goal over several days (e.g. Woodcutting +300k XP, due in 5 days), train past today's amount, then open **Completed today**~~ | ~~The closed card shows the whole goal's bar, e.g. 190k / 300k XP (63%). Thin dark lines mark where each earlier day ended, today's part is brighter, and a thicker white mark shows where you are now (S21)~~ |
 | ~~T47~~ | ~~1.2.1~~ | ~~1.3.6~~ | ~~**Rebuild...**, 3 days~~ | ~~What's left spread over 3 days (300k left = 100k a day)~~ |
 | ~~T46~~ | ~~1.2.1~~ | ~~1.3.6~~ | ~~**Suggested extension** on a goal with no progress in the last 7 days~~ | ~~Grayed out; hover says "Average daily rate unknown"~~ |
@@ -164,7 +185,7 @@ Your notes from testing 1.3.1. Several files changed, so do the dev branch steps
 | ~~T131~~ | ~~1.3.2~~ | ~~1.3.2~~ | ~~**+ Add goal**~~ | ~~The form opens **inside the side panel** (labels above each box), with **Save** and **Cancel** at the bottom. Click the game: the form stays open and the game works normally~~ |
 
 
-## 1.3.1 (26 tests, 6 open)
+## 1.3.1 (26 tests, 5 open)
 
 Quests, miniquests and achievement diaries, plus B1, B3, S2, S3, S5, S7, S11, S12. New files were added (a `quest` folder and a few more), so do step 2 above and delete the old **src** folder
 first. Export your goals before you start (**...** > **Export goals to file...**).
@@ -178,7 +199,7 @@ game marks a finished tier.
 | T130 | 1.3.1 | — | Add **Recipe for Disaster** (if not done) | Each subquest you haven't finished is its own goal (e.g. "Recipe for Disaster - Pirate Pete"), shown as "RFD - Pirate Pete" on collapsed cards |
 | ~~T129~~ | ~~1.3.1~~ | ~~1.3.1~~ | ~~**B3**: a Miscellania goal on an account that hasn't been to Miscellania since the update~~ | ~~"Not done (visit Miscellania to check)"~~ |
 | ~~T128~~ | ~~1.3.1~~ | ~~1.3.1~~ | ~~**B3**: Miscellania approval goal, check it in Miscellania at 100%, then leave~~ | ~~Done for today. On a later day, away from Miscellania, it says "Not done (approx. N%)" and the number drops each day~~ |
-| T127 | 1.3.1 | — | **B1**: finish a daily task, switch to another account and back | The finished task stays finished (it doesn't flash back to not done) |
+| ~~T127~~ | ~~1.3.1~~ | ~~1.4.3~~ | ~~**B1**: finish a daily task, switch to another account and back~~ | ~~The finished task stays finished (it doesn't flash back to not done)~~ |
 | ~~T126~~ | ~~1.3.1~~ | ~~1.3.1~~ | ~~Look at collapsed cards~~ | ~~The gray description is one line, with short names (Con, lvl, Corp, reqs...). Hover shows the whole text; click the card to see it in full~~ |
 | ~~T125~~ | ~~1.3.1~~ | ~~1.3.1~~ | ~~**ToG** tab~~ | ~~Skill icons in the skill drop-down and beside each skill to catch up~~ |
 | ~~T124~~ | ~~1.3.1~~ | ~~1.3.1~~ | ~~A ToG goal's card~~ | ~~The small stone bowl is lighter, easier to see on the dark card~~ |
@@ -352,7 +373,7 @@ Your requests from testing 1.1.5.
 | ~~T33~~ | ~~1.1.6~~ | ~~1.1.6~~ | ~~**+ Add goal**, pick **Boss KC** > Zulrah, set a due date~~ | ~~The box is called **Kills to get**. Type `50`: the goal is 50 more kills by that date. If RuneLite knows you're on 300 KC, the card shows 300 / 350 KC~~ |
 
 
-## 1.1.5 (1 test, 1 open)
+## 1.1.5 (1 test, 0 open)
 
 **1.1.5** = the 1.1.4 clean-up plus a fix: Boss KC from RuneLite (`!kc`, Boss Kill Log, kill messages) now also
 matches bosses whose names differ slightly, such as **Barrows** (RuneLite calls it "Barrows Chests"),
@@ -360,7 +381,7 @@ matches bosses whose names differ slightly, such as **Barrows** (RuneLite calls 
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
-| T32 | 1.1.5 | — | Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses | The KC is picked up from kill messages, `!kc` and the Boss Kill Log |
+| ~~T32~~ | ~~1.1.5~~ | ~~1.4.3~~ | ~~Boss KC goals for bosses with different names (Barrows, The Leviathan, The Whisperer) and other bosses~~ | ~~The KC is picked up from kill messages, `!kc` and the Boss Kill Log~~ |
 
 
 ## 1.1.3 (7 tests, 0 open)
@@ -391,14 +412,14 @@ Data safety checks.
 | ~~T20~~ | ~~1.1.2~~ | ~~1.1.2~~ | ~~Start 1.1.2 with goals you made in 1.1.1~~ | ~~All your goals are still there, no warning~~ |
 
 
-## 1.1.1 (2 tests, 1 open)
+## 1.1.1 (2 tests, 0 open)
 
 Boss KC from RuneLite (needs RuneLite's Chat Commands plugin on).
 
 | # | Added in | Done in | Try this | You should see |
 |---|---|---|---|---|
 | ~~T19~~ | ~~1.1.1~~ | ~~1.4.1~~ | ~~Kill a boss on mobile, then log in with the plugin~~ | ~~The KC updates on your next kill, or when you open the Boss Kill Log or type `!kc` (the game doesn't send KC at login)~~ |
-| T18 | 1.1.1 | — | Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`) | KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on) |
+| ~~T18~~ | ~~1.1.1~~ | ~~1.4.3~~ | ~~Add **Boss KC** goal, then open the in-game Adventure Log > Boss Kill Log (or type `!kc Barrows`)~~ | ~~KC fills in automatically if RuneLite knows it (needs RuneLite's Chat Commands plugin on)~~ |
 
 
 ## 1.1 (17 tests, 1 open)
