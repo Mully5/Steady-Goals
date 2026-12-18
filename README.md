@@ -38,8 +38,15 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Archive** with Finished and Missed sections, keeping each goal's history.
 - **Mark complete** on any goal, with Undo.
 - **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
+- **Farming and bird house runs:** a daily goal for herb, allotment, tree, fruit tree, hardwood, special tree or
+  bird house runs. Plant the set number of different patches (5 herb patches, 4 bird houses...) and the run counts;
+  replanting a patch already in the run starts a new one. Choose how many runs a day and whether Farming Guild patches
+  count. The card shows when the next run is ready; a ready run moves to the top of Home, gets a blue outline on the
+  overlay, and can show a pop-up and a chat message.
+- **Check farming contract:** checks a day on your Farming Guild contract plant (planting it, clearing a dead plant,
+  checking or inspecting it). On days the plant can't be ready again, the goal waits instead of being missed.
 - **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next
-  (counted to the game reset, with hours in the last day; it also reads the Tears of Guthix quest journal).
+  (counted to the game reset, with hours in the last day; it also reads the Tears of Guthix quest journal). Catch-up tasks keep up: if the skill you picked gains XP, their targets rise to still pass it.
 - **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
   are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
   each sub-quest in its own group, in the quest's or diary's color. Also **quest point** and **combat level** goals.
@@ -62,6 +69,9 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 
 Quest and diary requirements come from the [Quest Helper](https://github.com/Zoinkwiz/quest-helper) plugin's data
 (BSD 2-Clause, Copyright (c) 2020, Zoinkwiz), copied into this plugin; nothing is looked up online.
+
+Farming patch data (patches, crops and growth times) is copied from RuneLite's own Time Tracking plugin
+(BSD 2-Clause, copyright notices kept in each file).
 
 This plugin only reads game information. It never clicks, types or acts in the game for you.
 

@@ -211,6 +211,62 @@ public class Goal
 	public boolean remindedOverdue;
 
 	/**
+	 * FARMING_RUN: different patches (or bird houses) planted that make one run.
+	 */
+	public int runSize;
+
+	/**
+	 * FARMING_RUN: whether Farming Guild patches count (off by default: they are for contracts).
+	 */
+	public boolean runCountGuild;
+
+	/**
+	 * FARMING_RUN: the patches planted so far in the run in progress (RuneLite Time Tracking keys).
+	 */
+	public List<String> runPatches = new ArrayList<>();
+
+	/**
+	 * FARMING_RUN: when the crops of the run in progress will all be grown (epoch millis, 0 = unknown).
+	 */
+	public long runPartReadyAt;
+
+	/**
+	 * FARMING_RUN: when the last finished run's crops are grown, so the next run is ready (epoch millis, 0 = none).
+	 */
+	public long runReadyAt;
+
+	/**
+	 * FARMING_RUN: the runReadyAt already announced, so "run ready" only pops up once.
+	 */
+	public long runReadyNotified;
+
+	/**
+	 * FARMING_CONTRACT: when the contract plant will be ready to check (epoch millis, 0 = unknown).
+	 */
+	public long contractReadyAt;
+
+	/**
+	 * FARMING_CONTRACT: when the last check was counted (checks a few minutes apart count once).
+	 */
+	public long contractLastCheck;
+
+	/**
+	 * FARMING_CONTRACT: on day capEpochDay, at most capTarget checks are possible (the plant can't be ready more often).
+	 */
+	public long capEpochDay;
+	public long capTarget;
+
+	/**
+	 * ToG task (S50): the chosen ToG skill this task has to pass. When that skill gains XP the target rises with it.
+	 */
+	public String togPass;
+
+	/**
+	 * FARMING_CONTRACT: how long the contract crop takes to grow (millis), learned when it's planted.
+	 */
+	public long contractGrowMillis;
+
+	/**
 	 * Worked out by the tracker from the other goals each time something changes; never saved.
 	 * {@code locked}: something it requires isn't done yet. {@code requirementsDone}: everything it requires is done.
 	 */
@@ -293,6 +349,35 @@ public class Goal
 	/**
 	 * Required goal ids, never null (older saves don't have the field).
 	 */
+	public List<String> runPatchKeys()
+	{
+		if (runPatches == null)
+		{
+			runPatches = new ArrayList<>();
+		}
+		return runPatches;
+	}
+
+	/**
+	 * FARMING_RUN: the next run's crops are grown and no new run has been started yet.
+	 */
+	public boolean runReady(long nowMillis)
+	{
+		return source == SourceType.FARMING_RUN && runReadyAt > 0 && nowMillis >= runReadyAt && runPatchKeys().isEmpty();
+	}
+
+	/**
+	 * Today's target for a daily goal: lower on days the farming contract plant can't be ready that often.
+	 */
+	public long dailyTarget(long today)
+	{
+		if (source == SourceType.FARMING_CONTRACT && capEpochDay == today && capTarget < target)
+		{
+			return Math.max(0, capTarget);
+		}
+		return target;
+	}
+
 	public List<String> requiredIds()
 	{
 		if (requires == null)
@@ -348,6 +433,18 @@ public class Goal
 		g.requires = new ArrayList<>(requiredIds());
 		g.remindedDueDay = remindedDueDay;
 		g.remindedOverdue = remindedOverdue;
+		g.runSize = runSize;
+		g.runCountGuild = runCountGuild;
+		g.runPatches = new ArrayList<>(runPatchKeys());
+		g.runPartReadyAt = runPartReadyAt;
+		g.runReadyAt = runReadyAt;
+		g.runReadyNotified = runReadyNotified;
+		g.contractReadyAt = contractReadyAt;
+		g.contractLastCheck = contractLastCheck;
+		g.capEpochDay = capEpochDay;
+		g.capTarget = capTarget;
+		g.togPass = togPass;
+		g.contractGrowMillis = contractGrowMillis;
 		g.boostable = boostable;
 		g.pendingRequirements = pendingRequirements;
 		g.seenValue = seenValue;

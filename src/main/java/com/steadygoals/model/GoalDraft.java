@@ -78,6 +78,11 @@ public class GoalDraft
 	 * Made from the Tears of Guthix tab (new goals only).
 	 */
 	public boolean tog;
+	// FARMING_RUN: patches per run and whether Farming Guild patches count.
+	public int runSize;
+	public boolean runCountGuild;
+	// ToG task: the chosen ToG skill it has to pass (S50).
+	public String togPass;
 
 	/**
 	 * Custom groups the goal is in, and goals it requires (ids). Null = leave unchanged when editing.

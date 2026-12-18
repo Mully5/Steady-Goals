@@ -65,6 +65,7 @@ public final class DailyPlan
 	private final boolean notStarted;
 	private boolean future;
 	private boolean locked;
+	private boolean waiting;
 
 	private DailyPlan(long baseDaily, long adjustment, long todayProgress, long remaining, long daysLeft,
 		Schedule schedule, boolean doneToday, boolean complete, boolean overdue, boolean hasData)
@@ -120,9 +121,13 @@ public final class DailyPlan
 
 		if (goal.kind == GoalKind.DAILY)
 		{
-			boolean done = todayProgress >= goal.target || markedDone;
-			return new DailyPlan(goal.target, 0, todayProgress, Math.max(0, goal.target - todayProgress), 1,
+			long dayTarget = goal.dailyTarget(today);
+			boolean done = todayProgress >= dayTarget || markedDone;
+			DailyPlan plan = new DailyPlan(goal.target, 0, todayProgress, Math.max(0, dayTarget - todayProgress), 1,
 				Schedule.ON_TRACK, done, false, false, true);
+			// Contract plant not ready again before the reset: not missed, just waiting.
+			plan.waiting = dayTarget < goal.target && todayProgress < goal.target && !markedDone;
+			return plan;
 		}
 
 		long remaining = Math.max(0, goal.target - goal.currentValue);
@@ -196,6 +201,14 @@ public final class DailyPlan
 	/**
 	 * The original even-split daily amount (the number shown in normal text).
 	 */
+	/**
+	 * A farming contract day capped below its target because the plant can't be ready more often.
+	 */
+	public boolean isWaiting()
+	{
+		return waiting;
+	}
+
 	public long getBaseDaily()
 	{
 		return baseDaily;

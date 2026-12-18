@@ -37,6 +37,7 @@ import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Links;
 import com.steadygoals.model.Overdue;
 import com.steadygoals.model.ResetClock;
+import com.steadygoals.model.RunType;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.overlay.PopupOverlay;
 import com.steadygoals.quest.QuestData;
@@ -93,6 +94,10 @@ public class GoalTracker
 	 * Keep about a year of daily history per goal.
 	 */
 	private static final int HISTORY_DAYS = 366;
+	/**
+	 * Contract checks closer together than this are one visit and count once.
+	 */
+	static final long CONTRACT_CHECK_GAP = 10 * 60_000L;
 
 	/**
 	 * Config group and key format used by RuneLite's Chat Commands plugin to remember KC.
@@ -472,6 +477,14 @@ public class GoalTracker
 			g.kind = GoalKind.DEADLINE;
 		}
 
+		if (g.source.isDailyOnly())
+		{
+			// Farming runs and contract checks are daily tasks (1.5.1).
+			g.kind = GoalKind.DAILY;
+		}
+		applyRunSettings(g, draft);
+		g.togPass = draft.tog ? draft.togPass : null;
+
 		if (g.source == SourceType.SKILL_LEVEL && g.kind == GoalKind.DAILY)
 		{
 			// "Levels per day" does not make sense; a daily skill goal is XP per day.
@@ -597,6 +610,7 @@ public class GoalTracker
 		g.name = draft.name;
 		g.icon = draft.icon;
 		applyTarget(g, draft.target);
+		applyRunSettings(g, draft);
 		// Use the goal's own setting: older "total KC" goals keep a total target when edited.
 		if (g.targetIsGain && g.kind == GoalKind.DEADLINE)
 		{
@@ -1254,6 +1268,13 @@ public class GoalTracker
 			{
 				continue;
 			}
+			if (g.tog && g.source == SourceType.SKILL_XP && skill.name().equals(g.togPass) && !g.isComplete()
+				&& xp + 1L > g.target)
+			{
+				// S50: the ToG skill gained XP, so this task needs more to still pass it (one XP more than it has).
+				g.target = xp + 1L;
+				changed();
+			}
 			if ((g.source == SourceType.SKILL_XP || g.source == SourceType.SKILL_LEVEL)
 				&& skill.name().equals(g.sourceKey))
 			{
@@ -1343,6 +1364,171 @@ public class GoalTracker
 				applyValue(g, value);
 			}
 		}
+	}
+
+	/**
+	 * Patches per run and the Farming Guild tick box (FARMING_RUN only). A run already in progress is
+	 * judged by the new size from its next patch; runs finished today stay counted.
+	 */
+	private static void applyRunSettings(Goal g, GoalDraft draft)
+	{
+		if (g.source != SourceType.FARMING_RUN)
+		{
+			return;
+		}
+		RunType type = RunType.fromName(g.sourceKey);
+		int max = type == null ? 20 : type.maxSize();
+		int size = draft.runSize > 0 ? draft.runSize : type == null ? 1 : type.defaultSize();
+		g.runSize = Math.max(1, Math.min(max, size));
+		g.runCountGuild = draft.runCountGuild && type != RunType.BIRD_HOUSE;
+	}
+
+	/**
+	 * A farming patch or bird house was planted (FarmingRuns). X different patches make a run; planting a
+	 * patch already in the run in progress starts a new run (the unfinished one isn't counted).
+	 */
+	public synchronized void onPatchPlanted(RunType type, String key, boolean inGuild, long readyAt)
+	{
+		for (Goal g : goals)
+		{
+			if (g.archived || g.source != SourceType.FARMING_RUN || !type.name().equals(g.sourceKey))
+			{
+				continue;
+			}
+			if (inGuild && !g.runCountGuild)
+			{
+				continue;
+			}
+			rollover(g, true);
+			List<String> run = g.runPatchKeys();
+			if (run.contains(key))
+			{
+				run.clear();
+				g.runPartReadyAt = 0;
+			}
+			run.add(key);
+			g.runPartReadyAt = Math.max(g.runPartReadyAt, readyAt);
+			if (run.size() >= Math.max(1, g.runSize))
+			{
+				run.clear();
+				g.runReadyAt = g.runPartReadyAt;
+				g.runPartReadyAt = 0;
+				applyValue(g, Math.max(0, g.currentValue) + 1);
+			}
+			changed();
+		}
+	}
+
+	/**
+	 * The farming contract plant was checked, inspected, cleared or (re)planted. Checks within
+	 * CONTRACT_CHECK_GAP of the last one are the same visit and count once.
+	 *
+	 * @param readyAt    when the contract plant will be ready again, or 0 if unknown from this event
+	 * @param growMillis how long the contract crop takes to grow
+	 */
+	public synchronized void onContractCheck(long readyAt, long growMillis)
+	{
+		long now = now();
+		for (Goal g : goals)
+		{
+			if (g.archived || g.source != SourceType.FARMING_CONTRACT)
+			{
+				continue;
+			}
+			if (readyAt > 0)
+			{
+				g.contractReadyAt = readyAt;
+				g.contractGrowMillis = growMillis;
+			}
+			rollover(g, true);
+			if (g.contractLastCheck > 0 && now - g.contractLastCheck < CONTRACT_CHECK_GAP)
+			{
+				changed();
+				continue;
+			}
+			g.contractLastCheck = now;
+			applyValue(g, Math.max(0, g.currentValue) + 1);
+			updateContractCap(g);
+			changed();
+		}
+	}
+
+	/**
+	 * Every minute: announce runs that just became ready, and cap contract days that can't reach their target.
+	 */
+	public synchronized void checkRuns()
+	{
+		long now = now();
+		for (Goal g : goals)
+		{
+			if (g.archived)
+			{
+				continue;
+			}
+			if (g.source == SourceType.FARMING_RUN && g.runReady(now) && g.runReadyNotified != g.runReadyAt)
+			{
+				g.runReadyNotified = g.runReadyAt;
+				dirty = true;
+				uiDirty = true;
+				DailyPlan plan = DailyPlan.of(g, todayFor(g));
+				if (plan.isDoneToday() || !loggedIn())
+				{
+					continue;
+				}
+				if (config.notifyRunReady())
+				{
+					sendChat(g.name + " is ready: your crops are grown.");
+				}
+				if (config.runReadyPopup())
+				{
+					popups.add(PopupOverlay.Popup.runReady(GoalIcons.iconFor(g), g.name));
+				}
+			}
+			if (g.source == SourceType.FARMING_RUN && (g.runReadyAt > now || !g.runPatchKeys().isEmpty()))
+			{
+				// "Next run ready in 52 min" counts down on the card.
+				uiDirty = true;
+			}
+			if (g.source == SourceType.FARMING_CONTRACT)
+			{
+				if (g.contractReadyAt > now)
+				{
+					uiDirty = true;
+				}
+				long cap = g.capTarget;
+				long day = g.capEpochDay;
+				updateContractCap(g);
+				if (cap != g.capTarget || day != g.capEpochDay)
+				{
+					dirty = true;
+					uiDirty = true;
+				}
+			}
+		}
+	}
+
+	/**
+	 * How many contract checks today can still have: the plant can only be ready so often before the reset.
+	 */
+	private void updateContractCap(Goal g)
+	{
+		long today = todayFor(g);
+		if (g.contractReadyAt <= 0)
+		{
+			g.capEpochDay = 0;
+			return;
+		}
+		long now = now();
+		long progress = g.dayEpochDay == today ? g.todayProgress() : 0;
+		long reset = g.resetClock.nextReset(Instant.ofEpochMilli(now), clock.getZone()).toEpochMilli();
+		long grow = Math.max(60_000L, g.contractGrowMillis);
+		long possible = 0;
+		if (g.contractReadyAt < reset)
+		{
+			possible = 1 + (reset - Math.max(now, g.contractReadyAt)) / grow;
+		}
+		g.capEpochDay = today;
+		g.capTarget = Math.min(g.target, progress + possible);
 	}
 
 	public synchronized void onKillCount(String boss, int kc)
@@ -1642,8 +1828,9 @@ public class GoalTracker
 			Integer kc = rememberedKc(g.sourceKey);
 			return kc == null ? null : (long) kc;
 		}
-		if (g.source == SourceType.MANUAL)
+		if (g.source == SourceType.MANUAL || g.source.isFarming())
 		{
+			// Counted by the plugin from here on (runs finished, contract checks).
 			return 0L;
 		}
 		if (!loggedIn())

@@ -84,6 +84,10 @@ public class GoalsOverlay extends Overlay
 		 * "Due Sat Dec 19" or "Overdue since Fri Dec 18" for goals with a due date, else null (1.4.2).
 		 */
 		final String due;
+		/**
+		 * A farming run that's ready to do (1.5.1): blue outline, "Run ready" in the hover.
+		 */
+		boolean ready;
 
 		Item(String ref, String name, TodayStatus status, Color type, String due)
 		{
@@ -124,13 +128,19 @@ public class GoalsOverlay extends Overlay
 			plans.add(DailyPlan.of(g, GoalTracker.todayFor(g)));
 		}
 		List<Item> shown = new ArrayList<>();
+		long now = System.currentTimeMillis();
 		for (TaskOrder.Entry e : TaskOrder.order(goals, plans, savedOrder, null))
 		{
-			if (content.shows(e.goal, e.plan))
+			// A run that's ready shows even if the setting would hide it, unless the card says not to (1.5.1).
+			boolean ready = config.runReadyPopup() && e.goal.runReady(now) && !e.plan.isDoneToday()
+				&& !e.goal.archived && !Boolean.FALSE.equals(e.goal.overlayShow);
+			if (ready || content.shows(e.goal, e.plan))
 			{
-				shown.add(new Item(GoalIcons.iconFor(e.goal), e.goal.name,
+				Item item = new Item(GoalIcons.iconFor(e.goal), e.goal.name,
 					TodayStatus.of(e.goal, e.plan, config.compactNumbers()), CardColours.typeColour(e.goal, config),
-					dueText(e.goal, e.plan)));
+					dueText(e.goal, e.plan));
+				item.ready = ready;
+				shown.add(item);
 			}
 		}
 		items = shown;
@@ -192,10 +202,19 @@ public class GoalsOverlay extends Overlay
 				Draw.check(g, x + box, PAD, config.aheadColour());
 			}
 			Draw.bar(g, x, PAD + box + 2, box, bar, item.status.fraction, fill);
+			if (item.ready)
+			{
+				g.setColor(PopupOverlay.READY);
+				g.drawRect(x, PAD, box - 1, box - 1);
+			}
 
 			if (mx >= x && mx < x + box && my >= PAD && my < PAD + box + 2 + bar)
 			{
 				String due = item.due == null ? "" : "</br>" + item.due;
+				if (item.ready)
+				{
+					due += "</br><col=" + Draw.hex(PopupOverlay.READY) + ">Run ready</col>";
+				}
 				tooltips.add(new Tooltip(item.name + "</br><col=" + Draw.hex(fill) + ">" + item.status.text + "</col>" + due));
 			}
 		}

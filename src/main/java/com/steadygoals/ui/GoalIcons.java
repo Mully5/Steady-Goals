@@ -27,6 +27,7 @@ package com.steadygoals.ui;
 import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
 import com.steadygoals.model.Goal;
+import com.steadygoals.model.RunType;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -187,6 +188,13 @@ public class GoalIcons
 				return sprite(GameIcon.ACHIEVEMENT_DIARIES);
 			case "COMBAT_LEVEL":
 				return sprite(GameIcon.COMBAT);
+			case "FARMING_RUN":
+			{
+				RunType type = RunType.fromName(sourceKey);
+				return type == null ? null : ITEM + type.iconItemId();
+			}
+			case "FARMING_CONTRACT":
+				return ITEM + RunType.CONTRACT_ICON;
 			default:
 				return null;
 		}

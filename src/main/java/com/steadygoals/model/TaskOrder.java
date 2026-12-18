@@ -111,6 +111,7 @@ public final class TaskOrder
 
 	/**
 	 * Sort into sections, each in the saved order; tasks not in the saved order follow in the order they were added.
+	 * Farming runs that are ready to do come first in their section.
 	 *
 	 * @param holdBack ids of tasks that are done but haven't been shown moving to Completed today yet
 	 *                 (they stay where they were until the side panel is open)
@@ -133,7 +134,10 @@ public final class TaskOrder
 			saved.putIfAbsent(savedOrder.get(i), i);
 		}
 		int last = savedOrder.size();
+		long now = System.currentTimeMillis();
+		// A farming run that's ready to do goes to the top (1.5.1), and back to its place once it's started.
 		entries.sort(Comparator.<Entry, Section>comparing(e -> e.section)
+			.thenComparing(e -> !(e.section == Section.ACTIVE && e.goal.runReady(now)))
 			.thenComparingInt(e -> saved.getOrDefault(e.goal.id, last))
 			.thenComparingInt(e -> created.get(e.goal.id)));
 		return entries;
