@@ -231,6 +231,12 @@ public class Goal
 	public long runPartReadyAt;
 
 	/**
+	 * FARMING_RUN: the patches of the last finished run (S55). The run size is a minimum, so more different patches
+	 * planted before its crops are grown join that run instead of starting the next one.
+	 */
+	public List<String> runDonePatches = new ArrayList<>();
+
+	/**
 	 * FARMING_RUN: when the last finished run's crops are grown, so the next run is ready (epoch millis, 0 = none).
 	 */
 	public long runReadyAt;
@@ -347,6 +353,18 @@ public class Goal
 	}
 
 	/**
+	 * The last finished run's patches, never null (older saves don't have the field).
+	 */
+	public List<String> runDoneKeys()
+	{
+		if (runDonePatches == null)
+		{
+			runDonePatches = new ArrayList<>();
+		}
+		return runDonePatches;
+	}
+
+	/**
 	 * Required goal ids, never null (older saves don't have the field).
 	 */
 	public List<String> runPatchKeys()
@@ -436,6 +454,7 @@ public class Goal
 		g.runSize = runSize;
 		g.runCountGuild = runCountGuild;
 		g.runPatches = new ArrayList<>(runPatchKeys());
+		g.runDonePatches = new ArrayList<>(runDoneKeys());
 		g.runPartReadyAt = runPartReadyAt;
 		g.runReadyAt = runReadyAt;
 		g.runReadyNotified = runReadyNotified;

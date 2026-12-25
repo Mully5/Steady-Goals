@@ -412,6 +412,12 @@ public class SteadyGoalsPlugin extends Plugin
 			{
 				questsChanged = true;
 			}
+			if (event.getVarpId() == VarPlayerID.DOM_LEVEL_HIGHSCORES && event.getValue() > 0)
+			{
+				// Doom of Mokhaiotl sends no kill count message; RuneLite's Chat Commands plugin reads its KC
+				// from this game value, so we do too (S56b).
+				tracker.onKnownKc("Doom of Mokhaiotl", event.getValue());
+			}
 			if (tracker.watchesVarp(event.getVarpId()))
 			{
 				tracker.onVarpChanged(event.getVarpId(), event.getValue());

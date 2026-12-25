@@ -33,10 +33,10 @@ public enum RunType
 {
 	HERB("Herb run", "herb patches", 5, ResetClock.GAME_RESET, ItemID.UNIDENTIFIED_RANARR),
 	ALLOTMENT("Allotment run", "allotment patches", 6, ResetClock.GAME_RESET, ItemID.CABBAGE),
-	TREE("Tree run", "tree patches", 5, ResetClock.LOCAL_MIDNIGHT, ItemID.YEW_LOGS),
-	FRUIT_TREE("Fruit tree run", "fruit tree patches", 5, ResetClock.LOCAL_MIDNIGHT, ItemID.PINEAPPLE),
-	HARDWOOD_TREE("Hardwood tree run", "hardwood tree patches", 3, ResetClock.LOCAL_MIDNIGHT, ItemID.MAHOGANY_LOGS),
-	SPECIAL_TREE("Special tree run", "special tree patches", 3, ResetClock.LOCAL_MIDNIGHT, ItemID.SPIRIT_TREE_SEED),
+	TREE("Tree run", "trees", 5, ResetClock.LOCAL_MIDNIGHT, ItemID.YEW_LOGS),
+	FRUIT_TREE("Fruit tree run", "fruit trees", 5, ResetClock.LOCAL_MIDNIGHT, ItemID.PINEAPPLE),
+	HARDWOOD_TREE("Hardwood tree run", "hardwood trees", 3, ResetClock.LOCAL_MIDNIGHT, ItemID.MAHOGANY_LOGS),
+	SPECIAL_TREE("Special tree run", "special trees", 3, ResetClock.LOCAL_MIDNIGHT, ItemID.SPIRIT_TREE_SEED),
 	BIRD_HOUSE("Bird house run", "bird houses", 4, ResetClock.LOCAL_MIDNIGHT, ItemID.BIRDHOUSE_OAK);
 
 	/**
@@ -60,11 +60,45 @@ public enum RunType
 	}
 
 	/**
-	 * What the patches are called, e.g. "herb patches".
+	 * What one run is made of, e.g. "herb patches", "trees" or "bird houses".
 	 */
 	public String patches()
 	{
 		return patches;
+	}
+
+	/**
+	 * The short word for counting them: "patches", "trees" or "bird houses".
+	 */
+	public String unit()
+	{
+		switch (this)
+		{
+			case HERB:
+			case ALLOTMENT:
+				return "patches";
+			case BIRD_HOUSE:
+				return "bird houses";
+			default:
+				return "trees";
+		}
+	}
+
+	/**
+	 * Form label, e.g. "Trees per run".
+	 */
+	public String perRunLabel()
+	{
+		String u = unit();
+		return Character.toUpperCase(u.charAt(0)) + u.substring(1) + " per run";
+	}
+
+	/**
+	 * What doing one of them is called on the card: "planted", or "seeded" for bird houses.
+	 */
+	public String doneWord()
+	{
+		return this == BIRD_HOUSE ? "seeded" : "planted";
 	}
 
 	public int iconItemId()

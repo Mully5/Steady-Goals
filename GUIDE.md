@@ -235,8 +235,8 @@ The whole cycle at a glance:
 | Put each new zip in the project folder, commit and push (Part 2, dev branch steps) | GitHub Desktop | **dev** |
 | Test it in IntelliJ, send me the results, repeat with the next patch zip | IntelliJ | **dev** |
 | When a version passes: merge dev into main and push (step 16) | GitHub Desktop | **main** |
-| New pull request with the new commit ID (steps 17 to 21) | github.com | your plugin-hub fork |
-| Switch back to dev for the next version (step 22) | GitHub Desktop | **dev** |
+| New pull request into **runelite/plugin-hub** with the new commit ID (steps 17 to 22) | github.com | from your fork's branch |
+| Switch back to dev for the next version (step 23) | GitHub Desktop | **dev** |
 
 Do this once a new version has passed your tests in IntelliJ. Until the new pull request is merged, Plugin Hub
 users keep the version they have; pushing to your own repository alone changes nothing for them.
@@ -248,13 +248,44 @@ users keep the version they have; pushing to your own repository alone changes n
 18. **Update your fork.** Open github.com/Mully5/plugin-hub. If it says your fork is behind, click
     **Sync fork > Update branch**.
 19. **Change the commit line.** Open **plugins > steady-goals**, click the pencil, replace only the `commit=` value
-    with the new ID, click **Commit changes...**, choose **Create a new branch** (e.g. `steady-goals-1.5.1`) and
-    **Propose changes**.
-20. **Open the pull request** into runelite/plugin-hub **master**, titled like `Update Steady Goals to 1.5.1`, with a
-    short list of what's new. End the description with `Generated-by: Claude Code`, then **Create pull request**.
-21. Wait for the checks and the review as in steps 12 to 15. If a reviewer asks for changes, paste their comment
-    to me; after the fix, push to main and update the `commit=` line on the **same** pull request (step 14).
-22. Back in GitHub Desktop, switch to **dev** again for the next version's work.
+    with the new ID, click **Commit changes...**, choose **Create a new branch**, name it like `steady-goals-1.5.1`
+    and click **Propose changes**.
+20. **Stop: don't use the page GitHub opens next.** After step 19 GitHub shows a pull request page inside *your own
+    fork* (it says "wants to merge into **master** from ..." and the `master` there is **your** copy). A pull request
+    there only changes your fork; RuneLite never sees it. If you already made one by mistake, see **F** below.
+21. **Open the pull request on RuneLite's list instead.** Go to https://github.com/runelite/plugin-hub/compare
+    and click **compare across forks**. Set the four boxes to:
+    - **base repository:** `runelite/plugin-hub`  **base:** `master`
+    - **head repository:** `Mully5/plugin-hub`  **compare:** your branch from step 19
+    Check the top of the page says **runelite/plugin-hub** and that **Files changed** is 1 file, the
+    `plugins/steady-goals` line with your new commit ID (if it shows more files, do step 18 again first).
+    Click **Create pull request**, title it like `Update Steady Goals to 1.5.1`, write a short list of what's new,
+    and end the description with exactly `Generated-by: Claude Code` (with the hyphen). Click **Create pull request**.
+    The finished pull request's page should say "Mully5 wants to merge 1 commit into **runelite:master** from
+    **Mully5:...**". If it says only `master` without `runelite:`, it's in your fork again: close it and redo this step.
+22. Wait for the checks and the review as in steps 12 to 15. If a reviewer asks for changes, paste their comment
+    to me; after the fix, push to main and update the `commit=` line on the **same** branch of your fork (step 14):
+    the pull request updates itself.
+23. Back in GitHub Desktop, switch to **dev** again for the next version's work.
+
+**F. Fix: I opened the pull request in my own fork by mistake**
+
+You'll know because the pull request is on `github.com/Mully5/plugin-hub/pull/...` and says "wants to merge into
+**master** from ..." (not **runelite:master**). Nobody at RuneLite sees it. To fix it:
+
+1. On that pull request, scroll to the bottom and click **Close pull request**. Never click **Merge pull request**
+   there. (If you merged it already, that's OK: it only changed your fork. Carry on with step 2.)
+2. Note the branch name shown after "from" (for example `Mully5-patch-2` or `steady-goals-1.5.1`).
+3. Open this link in your browser, with your branch name in place of `BRANCH` at the end:
+   `https://github.com/runelite/plugin-hub/compare/master...Mully5:plugin-hub:BRANCH`
+4. Check the four boxes at the top: **base repository** `runelite/plugin-hub`, **base** `master`,
+   **head repository** `Mully5/plugin-hub`, **compare** your branch. **Files changed** should be 1 file,
+   `plugins/steady-goals`, with the new commit ID. If more files show, open github.com/Mully5/plugin-hub, click
+   **Sync fork > Update branch**, and reload the link.
+5. Click **Create pull request**, give it a title like `Update Steady Goals to 1.5.1` and a short list of what's new,
+   end the description with exactly `Generated-by: Claude Code`, and click **Create pull request**.
+6. Check the new page says "wants to merge 1 commit into **runelite:master** from **Mully5:BRANCH**". That one is in
+   RuneLite's review queue.
 
 ---
 

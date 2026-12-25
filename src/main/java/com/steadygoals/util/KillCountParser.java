@@ -129,6 +129,8 @@ public final class KillCountParser
 		keys.add(n);
 		keys.add("the " + n);
 		keys.add(n + " chests");
+		// Chat Commands stores Moons of Peril as "lunar chest" (S56).
+		keys.add(n + " chest");
 		return new ArrayList<>(keys);
 	}
 }

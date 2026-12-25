@@ -257,6 +257,17 @@ public class GoalIcons
 		{
 			return null;
 		}
+		// S56d: bosses with no hiscore icon of their own borrow the closest one.
+		key = ICON_ALIASES.getOrDefault(key, key);
+		if (key.startsWith("the") && findExact(key) == null)
+		{
+			// "The Mimic" is "Mimic" on the hiscores.
+			HiscoreSkill plain = findExact(key.substring(3));
+			if (plain != null)
+			{
+				return plain;
+			}
+		}
 		HiscoreSkill startsWith = null;
 		for (HiscoreSkill s : HiscoreSkill.values())
 		{
@@ -275,6 +286,23 @@ public class GoalIcons
 			}
 		}
 		return startsWith;
+	}
+
+	private static final Map<String, String> ICON_ALIASES = Map.of(
+		"theatreofbloodentrymode", "theatreofblood",
+		"tombsofamascutentrymode", "tombsofamascut",
+		"fortiscolosseum", "solheredit");
+
+	private static HiscoreSkill findExact(String key)
+	{
+		for (HiscoreSkill s : HiscoreSkill.values())
+		{
+			if (s.getType() == HiscoreSkillType.BOSS && normalise(s.getName()).equals(key))
+			{
+				return s;
+			}
+		}
+		return null;
 	}
 
 	private static String normalise(String name)

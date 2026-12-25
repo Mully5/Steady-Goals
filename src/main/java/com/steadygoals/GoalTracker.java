@@ -963,7 +963,16 @@ public class GoalTracker
 	 */
 	public synchronized void onCollectionLogKc(String title, int kc)
 	{
-		String name = KillCountParser.normalise(title);
+		onKnownKc(title, kc);
+	}
+
+	/**
+	 * A KC the game told us without a kill just happening (collection log page, or a game value such as
+	 * Doom of Mokhaiotl's, S56b): use it for matching boss goals, never lowering what they already have.
+	 */
+	public synchronized void onKnownKc(String boss, int kc)
+	{
+		String name = KillCountParser.normalise(boss);
 		for (Goal g : goals)
 		{
 			if (!g.archived && g.source == SourceType.BOSS_KC && KillCountParser.normalise(g.sourceKey).equals(name))
@@ -1384,8 +1393,9 @@ public class GoalTracker
 	}
 
 	/**
-	 * A farming patch or bird house was planted (FarmingRuns). X different patches make a run; planting a
-	 * patch already in the run in progress starts a new run (the unfinished one isn't counted).
+	 * A farming patch or bird house was planted (FarmingRuns). At least X different patches make a run; planting a
+	 * patch already in the run in progress starts a new run (the unfinished one isn't counted). Once a run is
+	 * counted, more different patches join it until its crops are grown or a patch repeats.
 	 */
 	public synchronized void onPatchPlanted(RunType type, String key, boolean inGuild, long readyAt)
 	{
@@ -1401,6 +1411,17 @@ public class GoalTracker
 			}
 			rollover(g, true);
 			List<String> run = g.runPatchKeys();
+			List<String> done = g.runDoneKeys();
+			if (run.isEmpty() && !done.isEmpty() && !done.contains(key) && now() < g.runReadyAt)
+			{
+				// S55: the run size is a minimum. Another patch while the finished run's crops are still growing is
+				// part of that run, not the start of the next one.
+				done.add(key);
+				g.runReadyAt = Math.max(g.runReadyAt, readyAt);
+				changed();
+				continue;
+			}
+			done.clear();
 			if (run.contains(key))
 			{
 				run.clear();
@@ -1410,6 +1431,7 @@ public class GoalTracker
 			g.runPartReadyAt = Math.max(g.runPartReadyAt, readyAt);
 			if (run.size() >= Math.max(1, g.runSize))
 			{
+				done.addAll(run);
 				run.clear();
 				g.runReadyAt = g.runPartReadyAt;
 				g.runPartReadyAt = 0;

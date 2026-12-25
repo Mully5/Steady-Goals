@@ -93,4 +93,27 @@ public class KillCountParserTest
 		assertTrue(KillCountParser.chatCommandsKeys("Kree'Arra").contains("kree'arra"));
 		assertEquals("zulrah", KillCountParser.chatCommandsKeys("Zulrah").get(0));
 	}
+
+	@Test
+	public void s56NewBossMessagesMatchTheList()
+	{
+		// Moons of Peril: "Your Lunar Chest count is: 14." must update a "Lunar Chests" goal.
+		KillCountParser.Result lunar = KillCountParser.parse("Your Lunar Chest count is: <col=ff0000>14</col>.");
+		assertEquals(14, lunar.kc);
+		assertEquals(KillCountParser.normalise("Lunar Chests"), KillCountParser.normalise(lunar.boss));
+		assertTrue(KillCountParser.chatCommandsKeys("Lunar Chests").contains("lunar chest"));
+
+		KillCountParser.Result hmt = KillCountParser.parse("Your completed Theatre of Blood: Hard Mode count is: 3.");
+		assertEquals(KillCountParser.normalise("Theatre of Blood: Hard Mode"), KillCountParser.normalise(hmt.boss));
+		assertTrue(!KillCountParser.normalise("Theatre of Blood").equals(KillCountParser.normalise(hmt.boss)));
+
+		KillCountParser.Result cm = KillCountParser.parse("Your completed Chambers of Xeric Challenge Mode count is: 7.");
+		assertEquals(KillCountParser.normalise("Chambers of Xeric: Challenge Mode"), KillCountParser.normalise(cm.boss));
+
+		KillCountParser.Result huey = KillCountParser.parse("Your Hueycoatl kill count is: 21.");
+		assertEquals(KillCountParser.normalise("The Hueycoatl"), KillCountParser.normalise(huey.boss));
+
+		KillCountParser.Result pnm = KillCountParser.parse("Your Phosani's Nightmare kill count is: 5.");
+		assertEquals(KillCountParser.normalise("Phosani's Nightmare"), KillCountParser.normalise(pnm.boss));
+	}
 }

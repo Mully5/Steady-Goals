@@ -683,7 +683,8 @@ class GoalCard extends JPanel
 		int planted = goal.runPatchKeys().size();
 		if (planted > 0)
 		{
-			return planted + " / " + Math.max(1, goal.runSize) + (RunType.BIRD_HOUSE.name().equals(goal.sourceKey) ? " houses" : " patches") + " planted";
+			RunType rt = RunType.fromName(goal.sourceKey);
+			return planted + " / " + Math.max(1, goal.runSize) + " " + (rt == null ? "patches planted" : rt.unit() + " " + rt.doneWord());
 		}
 		if (goal.runReady(now))
 		{

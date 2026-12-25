@@ -81,14 +81,21 @@ final class GoalEditor
 {
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.US);
 
+	// S56 (1.5.2): every Combat Achievements boss, plus RuneLite hiscore bosses.
 	static final String[] BOSSES = {
-		"Abyssal Sire", "Alchemical Hydra", "Araxxor", "Barrows", "Callisto", "Cerberus", "Chambers of Xeric",
-		"Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet", "Dagannoth Prime", "Dagannoth Rex",
-		"Dagannoth Supreme", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
-		"K'ril Tsutsaroth", "Kalphite Queen", "King Black Dragon", "Kraken", "Kree'Arra", "Nex", "Nightmare",
-		"Phantom Muspah", "Sarachnis", "Scurrius", "Tempoross", "The Leviathan", "The Whisperer",
-		"Theatre of Blood", "Thermonuclear Smoke Devil", "Tombs of Amascut", "TzKal-Zuk", "TzTok-Jad",
-		"Vardorvis", "Venenatis", "Vet'ion", "Vorkath", "Wintertodt", "Zalcano", "Zulrah",
+		"Abyssal Sire", "Alchemical Hydra", "Amoxliatl", "Araxxor", "Artio", "Barrows", "Brutus", "Bryophyta",
+		"Callisto", "Calvar'ion", "Cerberus", "Chambers of Xeric", "Chambers of Xeric: Challenge Mode",
+		"Chaos Elemental", "Chaos Fanatic", "Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet",
+		"Crazy Archaeologist", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Deranged Archaeologist",
+		"Doom of Mokhaiotl", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
+		"Hespori", "K'ril Tsutsaroth", "Kalphite Queen", "King Black Dragon", "Kraken", "Kree'Arra", "Lunar Chests",
+		"Mad Angel", "Maggot King", "Nex", "Nightmare", "Obor", "Phantom Muspah", "Phosani's Nightmare", "Sarachnis",
+		"Scorpia", "Scurrius", "Shellbane Gryphon", "Skotizo", "Sol Heredit", "Spindel", "Tempoross",
+		"The Fractured Archive", "The Hueycoatl", "The Leviathan", "The Mimic", "The Royal Titans", "The Whisperer",
+		"Theatre of Blood", "Theatre of Blood: Entry Mode", "Theatre of Blood: Hard Mode",
+		"Thermonuclear Smoke Devil", "Tombs of Amascut", "Tombs of Amascut: Entry Mode",
+		"Tombs of Amascut: Expert Mode", "TzKal-Zuk", "TzTok-Jad", "Vardorvis", "Venenatis", "Vet'ion", "Vorkath",
+		"Wintertodt", "Yama", "Zalcano", "Zulrah",
 	};
 
 	private final JPanel form = new JPanel(new GridBagLayout());
@@ -256,7 +263,8 @@ final class GoalEditor
 		runRow = addRow("Run", runBox);
 		runSizeRow = addRow("Patches per run", runSizeField);
 		countGuildRow = addRow(new JLabel(""), countGuild);
-		runSizeField.setToolTipText("<html>Plant this many different patches and it counts as one run (no timer).<br>"
+		runSizeField.setToolTipText("<html>The least you plant for a run: this many different patches (or bird houses) count as one run.<br>"
+			+ "Extra patches planted before that run's crops are grown join the same run.<br>"
 			+ "Planting a patch that's already in the run starts a new run.</html>");
 		countGuild.setToolTipText("Off by default: Farming Guild patches are usually for farming contracts");
 		runBox.addActionListener(e -> runChanged());
@@ -672,6 +680,11 @@ final class GoalEditor
 	private void runChanged()
 	{
 		RunType type = (RunType) runBox.getSelectedItem();
+		if (type != null && runSizeRow[0] instanceof JLabel)
+		{
+			// "Patches per run", "Trees per run" or "Bird houses per run".
+			((JLabel) runSizeRow[0]).setText(type.perRunLabel());
+		}
 		if (existing == null && !syncing && type != null)
 		{
 			runSizeField.setText(Integer.toString(type.defaultSize()));
@@ -933,7 +946,7 @@ final class GoalEditor
 			int max = ((RunType) runBox.getSelectedItem()).maxSize();
 			if (size == null || size < 1 || size > max)
 			{
-				return "Patches per run must be a whole number from 1 to " + max + ".";
+				return ((RunType) runBox.getSelectedItem()).perRunLabel() + " must be a whole number from 1 to " + max + ".";
 			}
 		}
 		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;

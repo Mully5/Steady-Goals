@@ -253,6 +253,12 @@ final class FarmingRuns
 					// A dead contract plant cleared.
 					events.add(new Event(null, key, true, 0, true, 0, 0));
 				}
+				else if (contractPatch && before != null && before.getCropState() == CropState.HARVESTABLE)
+				{
+					// B24: a grown contract plant harvested (herbs, allotments and other crops have no Check-health;
+					// each pick changes the patch, and picks within 10 minutes count once).
+					events.add(new Event(null, key, true, 0, true, 0, 0));
+				}
 			}
 		}
 		return events;
@@ -268,8 +274,8 @@ final class FarmingRuns
 	}
 
 	/**
-	 * Read the four bird house spaces once a tick. A space counts when it becomes seeded (the house
-	 * was built and filled with seeds); its birds are caught about 50 minutes later.
+	 * Read the four bird house spaces once a tick. A space counts when a built house gets its seeds;
+	 * its birds are caught about 50 minutes later.
 	 *
 	 * @param varps reads a varp
 	 */
@@ -284,13 +290,23 @@ final class FarmingRuns
 			{
 				continue;
 			}
-			if (seeded(value) && !seeded(before))
+			// Only a built house getting its seeds counts. Values that jump from nothing (0) straight to seeded are the
+			// game sending the houses' state when you arrive or log in, not you filling them (B23).
+			if (seeded(value) && built(before))
 			{
 				events.add(new Event(RunType.BIRD_HOUSE, "birdhouse." + varp, false, now + BIRD_HOUSE_MILLIS, false, 0,
 					BIRD_HOUSE_MILLIS));
 			}
 		}
 		return events;
+	}
+
+	/**
+	 * Same rule as RuneLite's BirdHouseState: any other value from 1 up is a house built but not seeded yet.
+	 */
+	static boolean built(int value)
+	{
+		return value > 0 && value <= 3 * BIRD_HOUSE_KINDS && value % 3 != 0;
 	}
 
 	/**
