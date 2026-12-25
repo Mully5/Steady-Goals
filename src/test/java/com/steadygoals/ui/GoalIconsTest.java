@@ -51,6 +51,13 @@ public class GoalIconsTest
 		assertEquals(HiscoreSkill.THE_GAUNTLET, GoalIcons.findBoss("Gauntlet"));
 		assertEquals(HiscoreSkill.KREEARRA, GoalIcons.findBoss("Kree'Arra"));
 		assertEquals(HiscoreSkill.VETION, GoalIcons.findBoss("Vet'ion"));
+		// S56d: bosses with no icon of their own borrow the closest one.
+		assertEquals(HiscoreSkill.MIMIC, GoalIcons.findBoss("The Mimic"));
+		assertEquals(HiscoreSkill.THEATRE_OF_BLOOD, GoalIcons.findBoss("Theatre of Blood: Entry Mode"));
+		assertEquals(HiscoreSkill.THEATRE_OF_BLOOD_HARD_MODE, GoalIcons.findBoss("Theatre of Blood: Hard Mode"));
+		assertEquals(HiscoreSkill.TOMBS_OF_AMASCUT, GoalIcons.findBoss("Tombs of Amascut: Entry Mode"));
+		assertEquals(HiscoreSkill.LUNAR_CHESTS, GoalIcons.findBoss("Lunar Chests"));
+		assertEquals(HiscoreSkill.THERMONUCLEAR_SMOKE_DEVIL, GoalIcons.findBoss("Thermonuclear Smoke Devil"));
 		assertNull(GoalIcons.findBoss("My made-up boss"));
 		assertNull(GoalIcons.findBoss(""));
 	}

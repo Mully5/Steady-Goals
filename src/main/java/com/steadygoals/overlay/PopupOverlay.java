@@ -75,14 +75,39 @@ public class PopupOverlay extends Overlay
 		final String ref;
 		final String name;
 		final boolean complete;
+		/**
+		 * A farming or bird house run whose crops are grown (1.5.1): blue, "Run ready".
+		 */
+		final boolean ready;
 
 		public Popup(String ref, String name, boolean complete)
+		{
+			this(ref, name, complete, false);
+		}
+
+		private Popup(String ref, String name, boolean complete, boolean ready)
 		{
 			this.ref = ref;
 			this.name = name;
 			this.complete = complete;
+			this.ready = ready;
+		}
+
+		public static Popup runReady(String ref, String name)
+		{
+			return new Popup(ref, name, false, true);
+		}
+
+		String title()
+		{
+			return ready ? "Run ready" : complete ? "Goal complete!" : "Done for today";
 		}
 	}
+
+	/**
+	 * Ring and accent color of a "Run ready" pop-up.
+	 */
+	public static final Color READY = new Color(90, 170, 255);
 
 	@Inject
 	PopupOverlay(Client client, SteadyGoalsConfig config, GoalIcons icons)
@@ -163,7 +188,7 @@ public class PopupOverlay extends Overlay
 		int x = (int) Math.round(-width * out);
 		int y = (int) (client.getCanvasHeight() * 0.35);
 		double fill = Math.max(0, Math.min(1, (t - SLIDE_MS) / (double) FILL_MS));
-		Color colour = popup.complete ? config.favoriteColour() : config.aheadColour();
+		Color colour = popup.ready ? READY : popup.complete ? config.favoriteColour() : config.aheadColour();
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		Draw.panel(g, x, y, width, height);
@@ -199,7 +224,7 @@ public class PopupOverlay extends Overlay
 		int room = x + width - 8 - tx;
 		g.setFont(title);
 		int titleY = large ? y + 20 : y + height / 2 - 3;
-		shadowed(g, popup.complete ? "Goal complete!" : "Done for today", tx, titleY, colour);
+		shadowed(g, popup.title(), tx, titleY, colour);
 		g.setFont(small);
 		shadowed(g, fit(g.getFontMetrics(), popup.name, room), tx, large ? y + 38 : titleY + (size == OverlaySize.SMALL ? 12 : 15),
 			Color.WHITE);

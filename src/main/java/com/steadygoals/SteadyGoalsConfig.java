@@ -143,6 +143,18 @@ public interface SteadyGoalsConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "runReadyPopup",
+		name = "Run ready pop-ups",
+		description = "A pop-up (and a box on the overlay) when a farming or bird house run is ready to do again",
+		section = overlaySection,
+		position = 6
+	)
+	default boolean runReadyPopup()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "compactNumbers",
 		name = "Short numbers",
 		description = "Show amounts like 100k and 1.23M instead of 100,000 and 1,230,000",
@@ -318,6 +330,18 @@ public interface SteadyGoalsConfig extends Config
 		position = 3
 	)
 	default boolean notifyOverdue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "notifyRunReady",
+		name = "Run ready in Chat Box",
+		description = "Chat box message when a farming or bird house run's crops are grown and it's ready to do again",
+		section = notificationsSection,
+		position = 4
+	)
+	default boolean notifyRunReady()
 	{
 		return true;
 	}

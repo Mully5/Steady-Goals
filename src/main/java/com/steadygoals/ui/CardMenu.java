@@ -191,9 +191,30 @@ final class CardMenu
 		{
 			addOverdueItems();
 		}
+		else if (!plan.isComplete() && !goal.locked)
+		{
+			// S57: the same due date resets as overdue goals, before the goal is overdue (no Mark as missed).
+			addDueDateItems();
+		}
 	}
 
 	private void addOverdueItems()
+	{
+		addDueDateItems();
+		item("Mark as missed...", null, () ->
+		{
+			if (Modern.confirm(parent, "Mark as missed?", "\"" + goal.name + "\" moves to the Archive's Missed section. "
+				+ "Restore it there to try again with the same amount and length.", "Mark as missed", false))
+			{
+				plugin.markMissed(goal.id);
+			}
+		});
+	}
+
+	/**
+	 * Due tomorrow, Suggested extension and Rebuild: what's left becomes the goal, from today.
+	 */
+	private void addDueDateItems()
 	{
 		Modern.separator(m);
 		long today = goal.dayEpochDay;
@@ -214,14 +235,6 @@ final class CardMenu
 		}
 
 		item("Rebuild...", "What's left becomes a new goal with a due date you choose.", () -> promptRebuild(today));
-		item("Mark as missed...", null, () ->
-		{
-			if (Modern.confirm(parent, "Mark as missed?", "\"" + goal.name + "\" moves to the Archive's Missed section. "
-				+ "Restore it there to try again with the same amount and length.", "Mark as missed", false))
-			{
-				plugin.markMissed(goal.id);
-			}
-		});
 	}
 
 	private void addDelete()

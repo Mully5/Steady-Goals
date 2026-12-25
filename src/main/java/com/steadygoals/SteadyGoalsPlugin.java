@@ -31,6 +31,8 @@ import com.steadygoals.data.SaveCodec;
 import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalDraft;
 import com.steadygoals.model.GoalGroup;
+import com.steadygoals.farming.FarmingRegion;
+import com.steadygoals.farming.FarmingWorld;
 import com.steadygoals.model.TogStatus;
 import com.steadygoals.overlay.GoalsOverlay;
 import com.steadygoals.overlay.PopupOverlay;
@@ -56,16 +58,19 @@ import net.runelite.api.Experience;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
@@ -136,6 +141,12 @@ public class SteadyGoalsPlugin extends Plugin
 	@Inject
 	private TearsOfGuthix tears;
 
+	/**
+	 * Farming patches and bird houses (1.5.1), read only. Made in startUp.
+	 */
+	private FarmingWorld farmingWorld;
+	private FarmingRuns farming;
+
 	private static final String ADD_GOAL_OPTION = "Add a goal to Steady Goals";
 
 	// Tears of Guthix tab contents, rebuilt on the client thread.
@@ -167,6 +178,8 @@ public class SteadyGoalsPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		farmingWorld = new FarmingWorld();
+		farming = new FarmingRuns(farmingWorld);
 		panel = injector.getInstance(SteadyGoalsPanel.class);
 		panel.setPlugin(this);
 
@@ -198,6 +211,8 @@ public class SteadyGoalsPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		farming = null;
+		farmingWorld = null;
 		overlayManager.remove(goalsOverlay);
 		overlayManager.remove(popupOverlay);
 		overlayManager.remove(progressBars);
@@ -220,6 +235,7 @@ public class SteadyGoalsPlugin extends Plugin
 	{
 		// Switching accounts: save the old account's goals, load the new one's.
 		tears.reset();
+		resetFarming();
 		tracker.unload();
 		tracker.load();
 		refreshOnNextTick = true;
@@ -243,6 +259,7 @@ public class SteadyGoalsPlugin extends Plugin
 		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
 		{
 			tears.reset();
+			resetFarming();
 			lastXp.clear();
 			progressBars.clear();
 			popupOverlay.clear();
@@ -270,6 +287,7 @@ public class SteadyGoalsPlugin extends Plugin
 			tracker.refreshQuests();
 		}
 		readCollectionLog();
+		readFarming();
 		for (PopupOverlay.Popup popup : tracker.takePopups())
 		{
 			popupOverlay.show(popup);
@@ -305,6 +323,71 @@ public class SteadyGoalsPlugin extends Plugin
 		}
 	}
 
+	private void resetFarming()
+	{
+		FarmingRuns f = farming;
+		if (f != null)
+		{
+			f.reset();
+		}
+	}
+
+	/**
+	 * Farming runs (1.5.1): look at the patches around the player and the bird houses once a tick.
+	 */
+	private void readFarming()
+	{
+		FarmingRuns f = farming;
+		Player player = client.getLocalPlayer();
+		if (f == null || player == null || client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		long now = System.currentTimeMillis();
+		List<FarmingRuns.Event> events = new ArrayList<>(
+			f.observe(farmingWorld.getRegionsForLocation(player.getWorldLocation()), client::getVarbitValue, now));
+		events.addAll(f.observeBirdHouses(client::getVarpValue, now));
+		for (FarmingRuns.Event e : events)
+		{
+			if (e.type != null)
+			{
+				tracker.onPatchPlanted(e.type, e.key, e.inGuild, e.readyAt);
+			}
+			if (e.contractCheck)
+			{
+				tracker.onContractCheck(e.contractReadyAt, e.growMillis);
+			}
+		}
+	}
+
+	/**
+	 * Farming contract (1.5.1): inspecting or checking the health of a plant in the Farming Guild while a
+	 * contract is running counts as a check. Only reads the click; never changes it.
+	 */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		String option = event.getMenuOption();
+		if (option == null || !("Inspect".equalsIgnoreCase(option) || "Check-health".equalsIgnoreCase(option)))
+		{
+			return;
+		}
+		Player player = client.getLocalPlayer();
+		FarmingWorld world = farmingWorld;
+		if (player == null || world == null || client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_TYPE) == 0)
+		{
+			return;
+		}
+		for (FarmingRegion region : world.getRegionsForLocation(player.getWorldLocation()))
+		{
+			if (region == world.getFarmingGuildRegion())
+			{
+				tracker.onContractCheck(0, 0);
+				return;
+			}
+		}
+	}
+
 	@Subscribe
 	public void onStatChanged(StatChanged event)
 	{
@@ -328,6 +411,12 @@ public class SteadyGoalsPlugin extends Plugin
 			if (event.getVarpId() == VarPlayerID.QP)
 			{
 				questsChanged = true;
+			}
+			if (event.getVarpId() == VarPlayerID.DOM_LEVEL_HIGHSCORES && event.getValue() > 0)
+			{
+				// Doom of Mokhaiotl sends no kill count message; RuneLite's Chat Commands plugin reads its KC
+				// from this game value, so we do too (S56b).
+				tracker.onKnownKc("Doom of Mokhaiotl", event.getValue());
 			}
 			if (tracker.watchesVarp(event.getVarpId()))
 			{
@@ -626,6 +715,7 @@ public class SteadyGoalsPlugin extends Plugin
 		{
 			tracker.rolloverAll();
 			tracker.checkKingdom();
+			tracker.checkRuns();
 			tracker.refreshQuests();
 			tracker.sendReminders();
 			tracker.save();

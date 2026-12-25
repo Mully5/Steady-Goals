@@ -27,6 +27,7 @@ package com.steadygoals.util;
 import com.steadygoals.GameDaily;
 import com.steadygoals.PointSystem;
 import com.steadygoals.model.Goal;
+import com.steadygoals.model.RunType;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.quest.QuestStates;
@@ -57,6 +58,10 @@ public final class GoalText
 				return " pts";
 			case QUEST_POINTS:
 				return " QP";
+			case FARMING_RUN:
+				return " runs";
+			case FARMING_CONTRACT:
+				return " checks";
 			default:
 				return "";
 		}
@@ -127,6 +132,13 @@ public final class GoalText
 				return "Quest points";
 			case COMBAT_LEVEL:
 				return "Combat level";
+			case FARMING_RUN:
+			{
+				RunType type = RunType.fromName(sourceKey);
+				return (type == null ? "Farming run" : type.toString()) + " farming";
+			}
+			case FARMING_CONTRACT:
+				return "Farming contract guild";
 			default:
 				return "Your own count";
 		}

@@ -60,6 +60,15 @@ public enum ResetClock
 		return instant.atZone(zone).toLocalDate();
 	}
 
+	/**
+	 * When the day after the one containing this instant starts.
+	 */
+	public Instant nextReset(Instant instant, ZoneId localZone)
+	{
+		ZoneId zone = this == GAME_RESET ? ZoneOffset.UTC : localZone;
+		return dayOf(instant, localZone).plusDays(1).atStartOfDay(zone).toInstant();
+	}
+
 	@Override
 	public String toString()
 	{

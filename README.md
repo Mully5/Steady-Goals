@@ -31,15 +31,23 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
   (type, group, favorites, long-term) and a **search** box. **Dailies** and **Goals** tabs show just the every-day
   tasks or just the one-time goals, in the same order. A **Notes** tab holds your own notes for each account.
 - **Future goals:** no due date needed. Set one later and what's left becomes the daily plan.
-- **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed.
+- **Overdue help:** right-click for Due tomorrow, a suggested extension from your last 7 days, Rebuild, or Mark as missed
+  (the first three work on goals that aren't overdue too).
   Restoring a missed goal tries again with the same amount and number of days.
 - **Groups and requirements:** put goals in your own groups (a goal can be in several), make a goal wait for others
   (it's locked until they're done), or add a completion goal that finishes itself when its requirements are done.
 - **Archive** with Finished and Missed sections, keeping each goal's history.
 - **Mark complete** on any goal, with Undo.
 - **Chat reminders** the day before a goal is due and when it becomes overdue (each can be turned off).
+- **Farming and bird house runs:** a daily goal for herb, allotment, tree, fruit tree, hardwood, special tree or
+  bird house runs. Plant at least the set number of different patches (5 herb patches, 4 bird houses...) and the
+  run counts (extra patches join it); replanting a patch already in the run starts a new one. Choose how many runs a day and whether Farming Guild patches
+  count. The card shows when the next run is ready; a ready run moves to the top of Home, gets a blue outline on the
+  overlay, and can show a pop-up and a chat message.
+- **Check farming contract:** checks a day on your Farming Guild contract plant (planting it, harvesting it, clearing a dead
+  plant, checking or inspecting it). On days the plant can't be ready again, the goal waits instead of being missed.
 - **Tears of Guthix helper:** pick the skill you want it to train, see what to catch up first, and when you can go next
-  (counted to the game reset, with hours in the last day; it also reads the Tears of Guthix quest journal).
+  (counted to the game reset, with hours in the last day; it also reads the Tears of Guthix quest journal). Catch-up tasks keep up: if the skill you picked gains XP, their targets rise to still pass it.
 - **Quest, miniquest and achievement diary goals** that complete by themselves and show how many requirements
   are done. Missing skill levels, quests, quest points and combat levels can be added as goals automatically,
   each sub-quest in its own group, in the quest's or diary's color. Also **quest point** and **combat level** goals.
@@ -48,7 +56,7 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 - **Search understands OSRS short names** such as `rc`, `cox`, `mm2` and `ds2`.
 - **Due date or number of days**, a calendar picker, and "Start tomorrow".
 - Boss KC also fills in from what RuneLite already remembers (kill messages, the Boss Kill Log, `!kc`) and from the
-  collection log page when you open it.
+  collection log page when you open it. The boss list has over 70 bosses, raids and chests (such as Lunar Chests).
   A KC goal is the number of kills to get by the due date, like an XP gain. Points goals work the same way
   (points to gain from what you have now).
 - **Mark complete for today** (right-click a daily task) for anything the plugin can't see.
@@ -62,6 +70,9 @@ panel tells you what to do today: 50 points. Fall behind and it shows how much e
 
 Quest and diary requirements come from the [Quest Helper](https://github.com/Zoinkwiz/quest-helper) plugin's data
 (BSD 2-Clause, Copyright (c) 2020, Zoinkwiz), copied into this plugin; nothing is looked up online.
+
+Farming patch data (patches, crops and growth times) is copied from RuneLite's own Time Tracking plugin
+(BSD 2-Clause, copyright notices kept in each file).
 
 This plugin only reads game information. It never clicks, types or acts in the game for you.
 

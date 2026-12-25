@@ -42,7 +42,9 @@ public enum SourceType
 	/**
 	 * Done when everything it requires is done, e.g. "Barrows prep done".
 	 */
-	COMPLETION("Completion (when its requirements are done)");
+	COMPLETION("Completion (when its requirements are done)"),
+	FARMING_RUN("Farming / bird house run"),
+	FARMING_CONTRACT("Farming contract check");
 
 	private final String label;
 
@@ -64,7 +66,7 @@ public enum SourceType
 	 */
 	public boolean isWholeCount()
 	{
-		return this == BOSS_KC || this == QUEST_POINTS || this == COMBAT_LEVEL;
+		return this == BOSS_KC || this == QUEST_POINTS || this == COMBAT_LEVEL || isFarming();
 	}
 
 	/**
@@ -80,6 +82,22 @@ public enum SourceType
 	/**
 	 * Quests and diaries: done or not done (quests also "started"), read from the game.
 	 */
+	/**
+	 * Counted by the plugin itself (patches planted, contract checks): starts at 0 and only goes up.
+	 */
+	public boolean isFarming()
+	{
+		return this == FARMING_RUN || this == FARMING_CONTRACT;
+	}
+
+	/**
+	 * Farming runs and contract checks only make sense as daily tasks.
+	 */
+	public boolean isDailyOnly()
+	{
+		return isFarming();
+	}
+
 	public boolean isQuestLike()
 	{
 		return this == QUEST || this == DIARY;

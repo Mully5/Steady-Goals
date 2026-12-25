@@ -353,6 +353,8 @@ final class TogView
 		preset.resetClock = ResetClock.GAME_RESET;
 		preset.name = gap.label + " +" + OsrsFormat.amount(gap.xp, true) + " XP";
 		preset.tog = true;
+		// S50: the task follows the chosen ToG skill, so it still passes it after that skill gains XP.
+		preset.togPass = tog.skill;
 		openEditor.accept(preset);
 	}
 

@@ -33,6 +33,7 @@ import com.steadygoals.model.Goal;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Overdue;
 import com.steadygoals.model.ResetClock;
+import com.steadygoals.model.RunType;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.quest.QuestStates;
@@ -586,6 +587,10 @@ class GoalCard extends JPanel
 		{
 			return "Game daily, resets " + gameResetLocalTime();
 		}
+		if (goal.source.isFarming())
+		{
+			return farmingStatus();
+		}
 		if (goal.kind == GoalKind.DAILY)
 		{
 			return what + ", every day";
@@ -634,6 +639,13 @@ class GoalCard extends JPanel
 				return "Quest points";
 			case COMBAT_LEVEL:
 				return "Combat level " + goal.target;
+			case FARMING_RUN:
+			{
+				RunType type = RunType.fromName(goal.sourceKey);
+				return Math.max(1, goal.runSize) + " " + (type == null ? "patches" : type.patches()) + " a run";
+			}
+			case FARMING_CONTRACT:
+				return "Farming contract";
 			default:
 				break;
 		}
@@ -642,7 +654,67 @@ class GoalCard extends JPanel
 		{
 			return what + " " + goal.targetLevel + (goal.boostable ? " (boostable)" : "");
 		}
+		if (goal.tog && goal.togPass != null)
+		{
+			// S50: the target rises with the ToG skill.
+			return what + " to pass " + GoalText.skillName(goal.togPass);
+		}
 		return what;
+	}
+
+	/**
+	 * Farming runs and the contract (1.5.1): where the run stands, or when the next one is ready.
+	 */
+	private String farmingStatus()
+	{
+		long now = System.currentTimeMillis();
+		if (goal.source == SourceType.FARMING_CONTRACT)
+		{
+			if (plan.isWaiting() && goal.contractReadyAt > now)
+			{
+				return "Waiting: ready in " + duration(goal.contractReadyAt - now);
+			}
+			if (goal.contractReadyAt > now)
+			{
+				return "Farming contract, next check in " + duration(goal.contractReadyAt - now);
+			}
+			return goal.contractReadyAt > 0 ? "Farming contract: ready to check" : "Farming contract, every day";
+		}
+		int planted = goal.runPatchKeys().size();
+		if (planted > 0)
+		{
+			RunType rt = RunType.fromName(goal.sourceKey);
+			return planted + " / " + Math.max(1, goal.runSize) + " " + (rt == null ? "patches planted" : rt.unit() + " " + rt.doneWord());
+		}
+		if (goal.runReady(now))
+		{
+			return "Run ready!";
+		}
+		if (goal.runReadyAt > now)
+		{
+			return "Next run ready in " + duration(goal.runReadyAt - now);
+		}
+		return whatText() + ", every day";
+	}
+
+	/**
+	 * "52 min", "1 h 5 min" or "1 d 4 h".
+	 */
+	static String duration(long millis)
+	{
+		long minutes = Math.max(1, (millis + 59_999) / 60_000);
+		if (minutes < 60)
+		{
+			return minutes + " min";
+		}
+		long hours = minutes / 60;
+		if (hours < 24)
+		{
+			long rest = minutes % 60;
+			return rest == 0 ? hours + " h" : hours + " h " + rest + " min";
+		}
+		long rest = hours % 24;
+		return rest == 0 ? hours / 24 + " d" : hours / 24 + " d " + rest + " h";
 	}
 
 	private JLabel symbol(String text, String tooltip)
@@ -791,6 +863,11 @@ class GoalCard extends JPanel
 		if (plan.isComplete())
 		{
 			return plainBar(1, 1, fill, "Complete!");
+		}
+		if (plan.isWaiting())
+		{
+			// Farming contract plant not ready again before the reset: not missed (1.5.1).
+			return plainBar(0, 1, fill, "Waiting for the contract plant");
 		}
 		if (!plan.hasData())
 		{

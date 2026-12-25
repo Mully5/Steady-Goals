@@ -32,6 +32,7 @@ import com.steadygoals.model.GoalGroup;
 import com.steadygoals.model.GoalKind;
 import com.steadygoals.model.Links;
 import com.steadygoals.model.ResetClock;
+import com.steadygoals.model.RunType;
 import com.steadygoals.model.SourceType;
 import com.steadygoals.quest.QuestData;
 import com.steadygoals.util.GoalText;
@@ -80,14 +81,21 @@ final class GoalEditor
 {
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.US);
 
+	// S56 (1.5.2): every Combat Achievements boss, plus RuneLite hiscore bosses.
 	static final String[] BOSSES = {
-		"Abyssal Sire", "Alchemical Hydra", "Araxxor", "Barrows", "Callisto", "Cerberus", "Chambers of Xeric",
-		"Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet", "Dagannoth Prime", "Dagannoth Rex",
-		"Dagannoth Supreme", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
-		"K'ril Tsutsaroth", "Kalphite Queen", "King Black Dragon", "Kraken", "Kree'Arra", "Nex", "Nightmare",
-		"Phantom Muspah", "Sarachnis", "Scurrius", "Tempoross", "The Leviathan", "The Whisperer",
-		"Theatre of Blood", "Thermonuclear Smoke Devil", "Tombs of Amascut", "TzKal-Zuk", "TzTok-Jad",
-		"Vardorvis", "Venenatis", "Vet'ion", "Vorkath", "Wintertodt", "Zalcano", "Zulrah",
+		"Abyssal Sire", "Alchemical Hydra", "Amoxliatl", "Araxxor", "Artio", "Barrows", "Brutus", "Bryophyta",
+		"Callisto", "Calvar'ion", "Cerberus", "Chambers of Xeric", "Chambers of Xeric: Challenge Mode",
+		"Chaos Elemental", "Chaos Fanatic", "Commander Zilyana", "Corporeal Beast", "Corrupted Gauntlet",
+		"Crazy Archaeologist", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Deranged Archaeologist",
+		"Doom of Mokhaiotl", "Duke Sucellus", "Gauntlet", "General Graardor", "Giant Mole", "Grotesque Guardians",
+		"Hespori", "K'ril Tsutsaroth", "Kalphite Queen", "King Black Dragon", "Kraken", "Kree'Arra", "Lunar Chests",
+		"Mad Angel", "Maggot King", "Nex", "Nightmare", "Obor", "Phantom Muspah", "Phosani's Nightmare", "Sarachnis",
+		"Scorpia", "Scurrius", "Shellbane Gryphon", "Skotizo", "Sol Heredit", "Spindel", "Tempoross",
+		"The Fractured Archive", "The Hueycoatl", "The Leviathan", "The Mimic", "The Royal Titans", "The Whisperer",
+		"Theatre of Blood", "Theatre of Blood: Entry Mode", "Theatre of Blood: Hard Mode",
+		"Thermonuclear Smoke Devil", "Tombs of Amascut", "Tombs of Amascut: Entry Mode",
+		"Tombs of Amascut: Expert Mode", "TzKal-Zuk", "TzTok-Jad", "Vardorvis", "Venenatis", "Vet'ion", "Vorkath",
+		"Wintertodt", "Yama", "Zalcano", "Zulrah",
 	};
 
 	private final JPanel form = new JPanel(new GridBagLayout());
@@ -102,6 +110,12 @@ final class GoalEditor
 	private final SearchableComboBox<QuestData.Entry> questBox;
 	private final SearchableComboBox<QuestData.Entry> diaryBox;
 	private final JCheckBox addRequirements = new JCheckBox("Add missing requirements", true);
+	/**
+	 * Farming runs (1.5.1): which run, how many different patches make one, and the Farming Guild tick box.
+	 */
+	private final JComboBox<RunType> runBox = new JComboBox<>(RunType.values());
+	private final JTextField runSizeField = new JTextField(5);
+	private final JCheckBox countGuild = new JCheckBox("Count Farming Guild patches");
 	private final JComboBox<GoalKind> kindBox = new JComboBox<>(GoalKind.values());
 	private final JTextField targetField = new JTextField(10);
 	private final JTextField currentField = new JTextField(10);
@@ -139,6 +153,9 @@ final class GoalEditor
 	private final JComponent[] questRow;
 	private final JComponent[] diaryRow;
 	private final JComponent[] addRequirementsRow;
+	private final JComponent[] runRow;
+	private final JComponent[] runSizeRow;
+	private final JComponent[] countGuildRow;
 	private final JComponent[] kindRow;
 	private final JComponent[] targetRow;
 	private final JComponent[] currentRow;
@@ -160,6 +177,7 @@ final class GoalEditor
 	private final Goal existing;
 	private final CardContext ctx;
 	private final boolean fromTog;
+	private final String togPass;
 	/**
 	 * Chosen group ids and requirement ids, plus groups made in this form (saved with the goal).
 	 */
@@ -192,6 +210,10 @@ final class GoalEditor
 		 * Quest or diary to pick (QuestData key).
 		 */
 		String questKey;
+		/**
+		 * ToG task: the chosen ToG skill it has to pass (S50).
+		 */
+		String togPass;
 	}
 
 	private static List<QuestData.Entry> unfinished(List<QuestData.Entry> all, Set<String> finished, String keep)
@@ -212,6 +234,7 @@ final class GoalEditor
 		this.existing = existing;
 		this.ctx = ctx;
 		this.fromTog = existing == null && preset != null && preset.tog;
+		this.togPass = fromTog ? preset.togPass : null;
 		this.icons = ctx == null ? null : ctx.icons;
 		this.itemManager = ctx == null ? null : ctx.itemManager;
 		// Finished quests and claimed diary tiers are left out of the lists (S19), except the one being edited or
@@ -237,6 +260,14 @@ final class GoalEditor
 		questRow = addRow("Quest", questBox);
 		diaryRow = addRow("Diary", diaryBox);
 		addRequirementsRow = addRow(new JLabel(""), addRequirements);
+		runRow = addRow("Run", runBox);
+		runSizeRow = addRow("Patches per run", runSizeField);
+		countGuildRow = addRow(new JLabel(""), countGuild);
+		runSizeField.setToolTipText("<html>The least you plant for a run: this many different patches (or bird houses) count as one run.<br>"
+			+ "Extra patches planted before that run's crops are grown join the same run.<br>"
+			+ "Planting a patch that's already in the run starts a new run.</html>");
+		countGuild.setToolTipText("Off by default: Farming Guild patches are usually for farming contracts");
+		runBox.addActionListener(e -> runChanged());
 		addRequirements.setToolTipText("<html>Adds every skill level, quest, quest point and combat level requirement you<br>"
 			+ "haven't met yet as goals this one requires, the whole chain down, in a group named after it.</html>");
 		kindRow = addRow("Type", kindButtons);
@@ -279,7 +310,7 @@ final class GoalEditor
 		questBox.addActionListener(e -> updateIcon());
 		diaryBox.addActionListener(e -> updateIcon());
 
-		sourceBox.addActionListener(e -> updateVisibility());
+		sourceBox.addActionListener(e -> sourceChanged());
 		kindBox.addActionListener(e -> updateVisibility());
 		Ui.onTextChange(daysField, this::daysChanged);
 		Ui.onTextChange(targetField, this::updatePerDay);
@@ -298,6 +329,16 @@ final class GoalEditor
 			diaryBox.select(null);
 			// New goals reset at local midnight; only game dailies (and Tears of Guthix tasks) use the game reset.
 			resetBox.setSelectedItem(ResetClock.LOCAL_MIDNIGHT);
+			syncing = true;
+			runBox.setSelectedItem(RunType.HERB);
+			syncing = false;
+			runSizeField.setText(Integer.toString(RunType.HERB.defaultSize()));
+			if (preset == null)
+			{
+				// S49: a new goal starts on Skill level, one-time.
+				sourceBox.setSelectedItem(SourceType.SKILL_LEVEL);
+				kindBox.setSelectedItem(GoalKind.DEADLINE);
+			}
 			setDue(null);
 			if (preset != null)
 			{
@@ -553,6 +594,13 @@ final class GoalEditor
 			case DIARY:
 				diaryBox.select(QuestData.get(g.sourceKey));
 				break;
+			case FARMING_RUN:
+				syncing = true;
+				runBox.setSelectedItem(RunType.fromName(g.sourceKey));
+				syncing = false;
+				runSizeField.setText(Integer.toString(Math.max(1, g.runSize)));
+				countGuild.setSelected(g.runCountGuild);
+				break;
 			default:
 				break;
 		}
@@ -595,9 +643,54 @@ final class GoalEditor
 		pointsBox.setEnabled(false);
 		questBox.setEnabled(false);
 		diaryBox.setEnabled(false);
+		runBox.setEnabled(false);
 		kindBox.setEnabled(false);
 		kindButtons.setEnabled(false);
 		startTomorrow.setEnabled(false);
+	}
+
+	/**
+	 * Tracks changed: farming goals start with sensible defaults (1 run a day, 1 contract check, the run's reset).
+	 */
+	private void sourceChanged()
+	{
+		SourceType source = (SourceType) sourceBox.getSelectedItem();
+		if (existing == null && !syncing && source != null && source.isFarming())
+		{
+			kindBox.setSelectedItem(GoalKind.DAILY);
+			if (OsrsFormat.parse(targetField.getText()) == null)
+			{
+				targetField.setText("1");
+			}
+			if (source == SourceType.FARMING_RUN)
+			{
+				runChanged();
+			}
+			else
+			{
+				resetBox.setSelectedItem(ResetClock.LOCAL_MIDNIGHT);
+			}
+		}
+		updateVisibility();
+	}
+
+	/**
+	 * A different run picked: its usual number of patches and reset (herbs and allotments follow the game reset).
+	 */
+	private void runChanged()
+	{
+		RunType type = (RunType) runBox.getSelectedItem();
+		if (type != null && runSizeRow[0] instanceof JLabel)
+		{
+			// "Patches per run", "Trees per run" or "Bird houses per run".
+			((JLabel) runSizeRow[0]).setText(type.perRunLabel());
+		}
+		if (existing == null && !syncing && type != null)
+		{
+			runSizeField.setText(Integer.toString(type.defaultSize()));
+			resetBox.setSelectedItem(type.defaultReset());
+		}
+		updateVisibility();
 	}
 
 	private void updateVisibility()
@@ -609,9 +702,16 @@ final class GoalEditor
 		boolean completion = source == SourceType.COMPLETION;
 		boolean oneTime = source != null && source.isOneTimeOnly();
 		boolean questLike = source != null && source.isQuestLike();
+		boolean farming = source != null && source.isFarming();
 		if (oneTime && kind != GoalKind.DEADLINE)
 		{
 			kindBox.setSelectedItem(GoalKind.DEADLINE);
+			return;
+		}
+		if (farming && kind != GoalKind.DAILY)
+		{
+			// Runs and contract checks are daily tasks.
+			kindBox.setSelectedItem(GoalKind.DAILY);
 			return;
 		}
 		boolean deadline = kind == GoalKind.DEADLINE && !gameDaily;
@@ -623,7 +723,11 @@ final class GoalEditor
 		setRowVisible(questRow, source == SourceType.QUEST);
 		setRowVisible(diaryRow, source == SourceType.DIARY);
 		setRowVisible(addRequirementsRow, questLike && existing == null);
-		setRowVisible(kindRow, !gameDaily && !oneTime);
+		boolean run = source == SourceType.FARMING_RUN;
+		setRowVisible(runRow, run);
+		setRowVisible(runSizeRow, run);
+		setRowVisible(countGuildRow, run && runBox.getSelectedItem() != RunType.BIRD_HOUSE);
+		setRowVisible(kindRow, !gameDaily && !oneTime && !farming);
 		setRowVisible(targetRow, !gameDaily && !completion && !questLike);
 		setRowVisible(currentRow, source == SourceType.BOSS_KC || source == SourceType.MANUAL);
 		setRowVisible(daysRow, deadline);
@@ -776,6 +880,10 @@ final class GoalEditor
 					return "XP per day";
 				case POINTS:
 					return "Points per day";
+				case FARMING_RUN:
+					return "Runs per day";
+				case FARMING_CONTRACT:
+					return "Checks per day";
 				default:
 					return "Amount per day";
 			}
@@ -827,6 +935,19 @@ final class GoalEditor
 		if (source == SourceType.DIARY && diaryBox.selectedValue() == null)
 		{
 			return "Pick an achievement diary tier from the list.";
+		}
+		if (source == SourceType.FARMING_RUN)
+		{
+			if (runBox.getSelectedItem() == null)
+			{
+				return "Pick a run from the list.";
+			}
+			Long size = OsrsFormat.parse(runSizeField.getText());
+			int max = ((RunType) runBox.getSelectedItem()).maxSize();
+			if (size == null || size < 1 || size > max)
+			{
+				return ((RunType) runBox.getSelectedItem()).perRunLabel() + " must be a whole number from 1 to " + max + ".";
+			}
 		}
 		boolean deadline = kindBox.getSelectedItem() == GoalKind.DEADLINE;
 		if (deadline && !daysField.getText().trim().isEmpty() && parseDays() == null)
@@ -898,6 +1019,17 @@ final class GoalEditor
 		}
 		d.icon = chosenIcon;
 		d.tog = fromTog;
+		d.togPass = togPass;
+		if (d.source.isDailyOnly())
+		{
+			d.kind = GoalKind.DAILY;
+		}
+		if (d.source == SourceType.FARMING_RUN)
+		{
+			Long size = OsrsFormat.parse(runSizeField.getText());
+			d.runSize = size == null ? 0 : size.intValue();
+			d.runCountGuild = countGuild.isSelected() && runBox.getSelectedItem() != RunType.BIRD_HOUSE;
+		}
 
 		Long target = OsrsFormat.parse(targetField.getText());
 		d.target = target == null || d.source == SourceType.COMPLETION ? 1 : target;
@@ -950,6 +1082,8 @@ final class GoalEditor
 				return questBox.selectedValue() == null ? "" : questBox.selectedValue().key;
 			case DIARY:
 				return diaryBox.selectedValue() == null ? "" : diaryBox.selectedValue().key;
+			case FARMING_RUN:
+				return runBox.getSelectedItem() == null ? "" : ((RunType) runBox.getSelectedItem()).name();
 			default:
 				return "";
 		}
@@ -1020,6 +1154,14 @@ final class GoalEditor
 				return d.target + " quest points";
 			case COMBAT_LEVEL:
 				return "Combat level " + d.target;
+			case FARMING_RUN:
+			{
+				RunType type = RunType.fromName(d.sourceKey);
+				String label = type == null ? "Farming run" : type.toString();
+				return d.target > 1 ? label + " x" + d.target : label;
+			}
+			case FARMING_CONTRACT:
+				return "Check farming contract";
 			default:
 				return "Goal";
 		}

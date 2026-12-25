@@ -153,45 +153,18 @@ separate folder: your one project folder shows whichever branch is picked in Git
    (next to the developer tools icon, which only appears in this test copy). Click it, choose **Add Jagex Account**,
    sign in in the window that pops up, pick your character, then click **Play Now** on the login screen.
    Next time you only pick the character and click Play Now.
-9. Open the plugin from the sidebar (the calendar icon) and try the checks below.
+9. Open the plugin from the sidebar (the calendar icon) and try the tests in the Developer testing document.
    When you're done, close RuneLite with the window's **X** (not IntelliJ's red Stop button): a forced stop can
    lose the last few minutes of changes.
 
 **If something goes wrong:** the **Run** window at the bottom of IntelliJ shows what happened. Copy the red
 text (click in it, **Ctrl+A**, **Ctrl+C**) and paste it to me.
 
-**Things to check**
+**What to test**
 
-Every test has its own number (T1, T2...) so you can reply by number. Tests that are done are ~~crossed out~~. Newest tests are at the top of each table.
-
-- **Added in**: the version the test first appeared in.
-- **Done in**: the version you confirmed it working in ("—" means still open).
-- A test that was added in one version but done in a later one shows in both versions' tables in [TEST-HISTORY.md](TEST-HISTORY.md).
-
-### Open tests (all versions)
-
-Everything still to test, newest first. 
-
-| # | Added in | Done in | Try this | You should see |
-|---|---|---|---|---|
-| T200 | 1.4.4 | — | Look at the text on the card bars at your usual window size | The text on the bars is smoother. Plain card text and in-game overlay text can still look grainy if Windows display scaling isn't 100% or 200%, or with Stretched mode on (see the 1.4.4 notes) |
-| T199 | 1.4.4 | — | Set **Pop-up size** to Medium, then Small, and finish a goal for today each time | The smaller pop-ups are drawn at their real size: the text is as sharp as on Large (long names are cut with "...") |
-| T198 | 1.4.4 | — | Open (expand) the card of a multi-day goal with progress | The overall bar is rounded like the other bars, with a tick for each planned day and the white mark on today's |
-| T197 | 1.4.4 | — | Finish today's amount on a skill goal, then keep training that skill | No progress bar shows for it once it's done for today (if another goal for that skill isn't done yet, that one shows) |
-| T196 | 1.4.4 | — | **+ Add goal**: pick Skill XP, then switch **Tracks** to Skill level, One-time | Only the four chips +1 lvl, +3 lvls, +5 lvls, +10 lvls show, with nothing left over between them (B21) |
-| T194 | 1.4.3 | — | Get a kill on a boss you have a KC goal for (or earn points for a points goal), and gain XP in a skill with a goal soon after | A bar shows for each, stacked below each other (up to 3). The setting is now called **Progress bars**. Logging in doesn't pop up bars for progress made elsewhere |
-| T187 | 1.4.2 | — (retest in 1.4.3) | **+ Add goal** > Skill level, One-time, pick a skill, click **+1 lvl**, **+3 lvls**, **+5 lvls**, **+10 lvls** (all four show in 1.4.3) | The target level becomes your current level plus that many (never above 99) |
-| T182 | 1.4.1 | — | Add a goal, move cards around within a few seconds, wait 15 seconds, then close RuneLite with IntelliJ's red Stop button and start it again (B17) | The new card order is kept |
-| T130 | 1.3.1 | — | Add **Recipe for Disaster** (if not done) | Each subquest you haven't finished is its own goal (e.g. "Recipe for Disaster - Pirate Pete"), shown as "RFD - Pirate Pete" on collapsed cards |
-| T119 | 1.3.1 | — | Add a quest goal while logged out | It's saved; its requirement goals appear when you log in |
-| T116 | 1.3.1 | — | Claim a diary reward from the diary NPC (if you have one ready) | That tier's goal completes |
-| T112 | 1.3.1 | — | A quest that needs another quest only **started** | The requirement goal is named "Start (quest name)" and completes when you start it |
-| T111 | 1.3.1 | — | Start a quest that has a goal, then finish it | The card changes to "Started", then completes by itself (within a minute at most) |
-| T17 | 1.1 | — | Earn Slayer, NMZ or Tithe Farm points on mobile, then log in with the plugin | Points goals catch up straight away |
-
-### Tests by version
-
-All tests by version, done ones included, are in [TEST-HISTORY.md](TEST-HISTORY.md).
+All tests (open ones first, with the full history by version), open bugs and open small updates are in the
+[Developer testing document](https://claude.ai/artifact/1pxUaXSksc4ygM1vVAU1rc). Every test has its own number
+(T1, T2...) so you can reply by number.
 
 ## Part 4. Submit to the Plugin Hub (when you're happy with it)
 
@@ -255,6 +228,16 @@ the exact commit named in that file.
 
 **E. Release a new version (after the first one is live)**
 
+The whole cycle at a glance:
+
+| Step | Where | Branch |
+|---|---|---|
+| Put each new zip in the project folder, commit and push (Part 2, dev branch steps) | GitHub Desktop | **dev** |
+| Test it in IntelliJ, send me the results, repeat with the next patch zip | IntelliJ | **dev** |
+| When a version passes: merge dev into main and push (step 16) | GitHub Desktop | **main** |
+| New pull request into **runelite/plugin-hub** with the new commit ID (steps 17 to 22) | github.com | from your fork's branch |
+| Switch back to dev for the next version (step 23) | GitHub Desktop | **dev** |
+
 Do this once a new version has passed your tests in IntelliJ. Until the new pull request is merged, Plugin Hub
 users keep the version they have; pushing to your own repository alone changes nothing for them.
 
@@ -265,13 +248,44 @@ users keep the version they have; pushing to your own repository alone changes n
 18. **Update your fork.** Open github.com/Mully5/plugin-hub. If it says your fork is behind, click
     **Sync fork > Update branch**.
 19. **Change the commit line.** Open **plugins > steady-goals**, click the pencil, replace only the `commit=` value
-    with the new ID, click **Commit changes...**, choose **Create a new branch** (e.g. `steady-goals-1.3.6`) and
-    **Propose changes**.
-20. **Open the pull request** into runelite/plugin-hub **master**, titled like `Update Steady Goals to 1.3.6`, with a
-    short list of what's new. End the description with `Generated-by: Claude Code`, then **Create pull request**.
-21. Wait for the checks and the review as in steps 12 to 15. If a reviewer asks for changes, paste their comment
-    to me; after the fix, push to main and update the `commit=` line on the **same** pull request (step 14).
-22. Back in GitHub Desktop, switch to **dev** again for the next version's work.
+    with the new ID, click **Commit changes...**, choose **Create a new branch**, name it like `steady-goals-1.5.1`
+    and click **Propose changes**.
+20. **Stop: don't use the page GitHub opens next.** After step 19 GitHub shows a pull request page inside *your own
+    fork* (it says "wants to merge into **master** from ..." and the `master` there is **your** copy). A pull request
+    there only changes your fork; RuneLite never sees it. If you already made one by mistake, see **F** below.
+21. **Open the pull request on RuneLite's list instead.** Go to https://github.com/runelite/plugin-hub/compare
+    and click **compare across forks**. Set the four boxes to:
+    - **base repository:** `runelite/plugin-hub`  **base:** `master`
+    - **head repository:** `Mully5/plugin-hub`  **compare:** your branch from step 19
+    Check the top of the page says **runelite/plugin-hub** and that **Files changed** is 1 file, the
+    `plugins/steady-goals` line with your new commit ID (if it shows more files, do step 18 again first).
+    Click **Create pull request**, title it like `Update Steady Goals to 1.5.1`, write a short list of what's new,
+    and end the description with exactly `Generated-by: Claude Code` (with the hyphen). Click **Create pull request**.
+    The finished pull request's page should say "Mully5 wants to merge 1 commit into **runelite:master** from
+    **Mully5:...**". If it says only `master` without `runelite:`, it's in your fork again: close it and redo this step.
+22. Wait for the checks and the review as in steps 12 to 15. If a reviewer asks for changes, paste their comment
+    to me; after the fix, push to main and update the `commit=` line on the **same** branch of your fork (step 14):
+    the pull request updates itself.
+23. Back in GitHub Desktop, switch to **dev** again for the next version's work.
+
+**F. Fix: I opened the pull request in my own fork by mistake**
+
+You'll know because the pull request is on `github.com/Mully5/plugin-hub/pull/...` and says "wants to merge into
+**master** from ..." (not **runelite:master**). Nobody at RuneLite sees it. To fix it:
+
+1. On that pull request, scroll to the bottom and click **Close pull request**. Never click **Merge pull request**
+   there. (If you merged it already, that's OK: it only changed your fork. Carry on with step 2.)
+2. Note the branch name shown after "from" (for example `Mully5-patch-2` or `steady-goals-1.5.1`).
+3. Open this link in your browser, with your branch name in place of `BRANCH` at the end:
+   `https://github.com/runelite/plugin-hub/compare/master...Mully5:plugin-hub:BRANCH`
+4. Check the four boxes at the top: **base repository** `runelite/plugin-hub`, **base** `master`,
+   **head repository** `Mully5/plugin-hub`, **compare** your branch. **Files changed** should be 1 file,
+   `plugins/steady-goals`, with the new commit ID. If more files show, open github.com/Mully5/plugin-hub, click
+   **Sync fork > Update branch**, and reload the link.
+5. Click **Create pull request**, give it a title like `Update Steady Goals to 1.5.1` and a short list of what's new,
+   end the description with exactly `Generated-by: Claude Code`, and click **Create pull request**.
+6. Check the new page says "wants to merge 1 commit into **runelite:master** from **Mully5:BRANCH**". That one is in
+   RuneLite's review queue.
 
 ---
 
